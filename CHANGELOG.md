@@ -11,6 +11,8 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.18.0] - 2026-12-12
+
 ### Added
 - Swipe sideways with two fingers across the top of the open Dynamic Island to change pages. The same gesture works on the page itself outside the music player, where swipes still change tracks. Thanks to @itsonlyjames and @ilim-cell.
 - With Click to open, turn on Close when the pointer leaves to close Dynamic Island after your chosen delay. Thanks to @daifuku700 and @suhrudsh.

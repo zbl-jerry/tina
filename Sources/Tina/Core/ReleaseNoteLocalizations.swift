@@ -102,7 +102,7 @@ enum ReleaseNoteLocalization {
         "Finder’s New File toolbar button opens a folder chooser so you can confirm where the document goes.": "点击 Finder 工具栏中的「新建文件」会打开文件夹选择器，供你确认文档的保存位置。",
         "Restore a removed New File toolbar button from Finder settings, with guided steps when Finder needs you to finish the placement.": "在 Finder 功能设置中恢复已移除的「新建文件」工具栏按钮。如果需要在 Finder 中手动放置按钮，Tina 会显示操作步骤。",
 
-        // Unreleased
+        // 3.18.0
         "Clicking a reading in the combined menu bar item opens the panel again, so the panel stays within reach when the app icon is hidden. To open a reading's details instead, turn on “Click a metric to open its details” in Monitor settings. Thanks to @Memphizzz, @Valexander7 and @meng-zui.": "点击菜单栏组合项目中的读数会再次打开面板，即使隐藏了应用图标也能使用面板。若要打开对应详情，请在监控设置中启用“点击指标以打开详情”。感谢 @Memphizzz、@Valexander7、@meng-zui。",
         "With “Hide content in full screen” on, Dynamic Island no longer hides in the middle of a file drag, so the place to drop the file stays put. App Switcher also keeps Command-Tab while you drag. Thanks to @Valexander7 and @yusrmuttaqien.": "启用“全屏时隐藏内容”后，拖动文件时灵动岛会保持可见，投放位置也会保持稳定。拖动时仍可用 Command-Tab 切换应用。感谢 @Valexander7、@yusrmuttaqien。",
         "On macOS 27, Dynamic Island opens again by click, swipe or hover when a menu bar item sits at the edge of the notch or behind it. This also holds with “Show outline”, a wider “Notch fit” or “Hide gap below notch” turned on. Thanks to @signingoff-dubey and @Acfufu.": "在 macOS 27 上，即使菜单栏项目位于刘海边缘或后方，仍可点击、轻扫或悬停来打开灵动岛。启用轮廓、加宽刘海贴合范围或隐藏刘海下方间隙时也适用。感谢 @signingoff-dubey、@Acfufu。",
@@ -315,7 +315,7 @@ enum ReleaseNoteLocalization {
         "Finder’s New File toolbar button opens a folder chooser so you can confirm where the document goes.": "點一下 Finder 工具列中的「新增檔案」會開啟資料夾選擇器，讓你確認文件的儲存位置。",
         "Restore a removed New File toolbar button from Finder settings, with guided steps when Finder needs you to finish the placement.": "在 Finder 功能設定中復原已移除的「新增檔案」工具列按鈕。如果需要在 Finder 中手動放置按鈕，Tina 會顯示操作步驟。",
 
-        // Unreleased
+        // 3.18.0
         "Clicking a reading in the combined menu bar item opens the panel again, so the panel stays within reach when the app icon is hidden. To open a reading's details instead, turn on “Click a metric to open its details” in Monitor settings. Thanks to @Memphizzz, @Valexander7 and @meng-zui.": "點按選單列組合項目中的讀數會再次開啟面板，即使隱藏了應用程式圖示也能使用面板。若要開啟對應詳情，請在監控設定中啟用「點按指標以開啟詳情」。感謝 @Memphizzz、@Valexander7、@meng-zui。",
         "With “Hide content in full screen” on, Dynamic Island no longer hides in the middle of a file drag, so the place to drop the file stays put. App Switcher also keeps Command-Tab while you drag. Thanks to @Valexander7 and @yusrmuttaqien.": "啟用「全螢幕時隱藏內容」後，拖移檔案時動態島會保持可見，放置位置也會保持穩定。拖移時仍可用 Command-Tab 切換應用程式。感謝 @Valexander7、@yusrmuttaqien。",
         "On macOS 27, Dynamic Island opens again by click, swipe or hover when a menu bar item sits at the edge of the notch or behind it. This also holds with “Show outline”, a wider “Notch fit” or “Hide gap below notch” turned on. Thanks to @signingoff-dubey and @Acfufu.": "在 macOS 27 上，即使選單列項目位於瀏海邊緣或後方，仍可點按、滑動或暫留來開啟動態島。啟用外框、加寬瀏海貼合範圍或隱藏瀏海下方間隙時也適用。感謝 @signingoff-dubey、@Acfufu。",
