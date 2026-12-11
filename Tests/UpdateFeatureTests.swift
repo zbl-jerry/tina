@@ -995,12 +995,7 @@ enum UpdateFeatureTests {
                "installer requires the signed app to match the offered release version")
         suite.expect(installerScript.contains("chown -R"),
                "an elevated install hands the bundle back to the user")
-        suite.expect(installerScript.contains("update-old.$PID"),
-               "the swap backup name is unique per run so a stale root-owned one never blocks it")
-        suite.expect(installerScript.contains("STAGE=\"$DIR/.$NAME.update-new\""),
-               "the staged copy is hidden so search never lists it under the staging name")
-        suite.expect(installerScript.contains("/bin/rm -rf \"$STAGE\" \"$DEST.update-new\""),
-               "a staged copy left under the old visible name is removed along with the hidden one")
+        checkInstallerSwap(suite, installerScript: installerScript)
         suite.expect(installerScript.contains("launchctl asuser"),
                "installer script relaunches as the user when running as root")
         suite.expect(installerScript.contains("$RESULT.progress") && installerScript.contains("finalize"),
@@ -2266,5 +2261,103 @@ enum UpdateFeatureTests {
                 .contains(.appUpdates),
                "with the schedule off, app updates need no notification permission")
 
+    }
+
+    private static func checkInstallerSwap(_ suite: TestSuite, installerScript: String) {
+        let fm = FileManager.default
+        for failPublish in [false, true] {
+            let root = fm.temporaryDirectory.appendingPathComponent("TinaInstallerTest-\(UUID())")
+            let installed = root.appendingPathComponent("Applications/Fixture.app")
+            let source = root.appendingPathComponent("DiskImage/Fixture.app")
+            let dmg = root.appendingPathComponent("Fixture.dmg")
+            let script = root.appendingPathComponent("installer.sh")
+            let result = root.appendingPathComponent("result")
+            defer { try? fm.removeItem(at: root) }
+
+            do {
+                for (bundle, version) in [(installed, "1.0.0"), (source, "2.0.0")] {
+                    let contents = bundle.appendingPathComponent("Contents")
+                    try fm.createDirectory(at: contents, withIntermediateDirectories: true)
+                    let info = try PropertyListSerialization.data(
+                        fromPropertyList: ["CFBundleShortVersionString": version], format: .xml, options: 0)
+                    try info.write(to: contents.appendingPathComponent("Info.plist"))
+                }
+                try Data().write(to: dmg)
+                let probes = #"""
+                #!/bin/sh
+                test_id() { echo 501; }
+                test_hdiutil() {
+                    case "$1" in
+                        attach) for mount in "$@"; do :; done
+                            /usr/bin/ditto "$FIXTURE_SOURCE" "$mount/Fixture.app" ;;
+                        detach) /bin/rm -R "$2/Fixture.app" ;;
+                    esac
+                }
+                test_codesign() {
+                    for subject in "$@"; do :; done
+                    if [ "$subject" != "$FIXTURE_DMG" ]; then
+                        printf 'STAGED %s\n' "$subject" >> "$FIXTURE_LEDGER"
+                    fi
+                }
+                test_mv() {
+                    if [ "$1" = "$FIXTURE_APP" ]; then
+                        printf 'BACKUP %s\n' "$2" >> "$FIXTURE_LEDGER"
+                    fi
+                    if [ "$2" = "$FIXTURE_APP" ] && [ "$FIXTURE_FAIL_PUBLISH" = yes ] \
+                        && [ "$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$1/Contents/Info.plist")" = '2.0.0' ]; then
+                        return 1
+                    fi
+                    /bin/mv "$@"
+                }
+                test_open() { printf 'LAUNCHED %s\n' "$1" >> "$FIXTURE_LEDGER"; }
+                """#
+                // Run the production flow on real directories. Simulate the mounted
+                // image, macOS trust decisions, relaunch, and an optional failed publish.
+                let patched = installerScript
+                    .replacingOccurrences(of: "/usr/bin/id", with: "test_id")
+                    .replacingOccurrences(of: "/usr/bin/hdiutil", with: "test_hdiutil")
+                    .replacingOccurrences(of: "/usr/bin/codesign", with: "test_codesign")
+                    .replacingOccurrences(of: "/usr/bin/open", with: "test_open")
+                    .replacingOccurrences(of: "/bin/mv", with: "test_mv")
+                try (probes + "\n" + patched).write(to: script, atomically: true, encoding: .utf8)
+                let ledger = root.appendingPathComponent("ledger")
+                let run = BoundedProcessRunner.run(
+                    "/bin/sh", [script.path, installed.path, dmg.path, "2147483647", result.path, "501", "2.0.0", "test"],
+                    timeout: 10, maxOutputBytes: 2_048, environment: [
+                        "FIXTURE_SOURCE": source.path, "FIXTURE_DMG": dmg.path, "FIXTURE_APP": installed.path,
+                        "FIXTURE_LEDGER": ledger.path, "FIXTURE_FAIL_PUBLISH": failPublish ? "yes" : "no",
+                    ])
+                suite.expect(!run.timedOut && run.status == 0,
+                             "fixture installer finishes: \(String(decoding: run.output, as: UTF8.self))")
+                let marker = try String(contentsOf: result, encoding: .utf8).trimmingCharacters(in: .whitespacesAndNewlines)
+                suite.expect(marker == (failPublish ? "fail-swap" : "ok"),
+                             "the installer reports the swap outcome")
+                let installedInfo = try Data(contentsOf: installed.appendingPathComponent("Contents/Info.plist"))
+                let properties = try PropertyListSerialization.propertyList(from: installedInfo, format: nil) as? [String: String]
+                suite.expect(properties?["CFBundleShortVersionString"] == (failPublish ? "1.0.0" : "2.0.0"),
+                             "the upgrade publishes the new bundle or restores the prior bundle after failure")
+                let events = try String(contentsOf: ledger, encoding: .utf8).split(separator: "\n").map(String.init)
+                suite.expect(events.last == "LAUNCHED \(installed.path)", "the installer relaunches the installed bundle")
+                var workspaces: Set<URL> = []
+                for event in ["STAGED ", "BACKUP "] {
+                    guard let line = events.first(where: { $0.hasPrefix(event) }) else {
+                        suite.expect(false, "the fixture observed \(event.trimmingCharacters(in: .whitespaces))")
+                        continue
+                    }
+                    let copy = URL(fileURLWithPath: String(line.dropFirst(event.count)))
+                    let copyDirectory = copy.deletingLastPathComponent()
+                    suite.expect(copy.lastPathComponent == installed.lastPathComponent
+                                 && copyDirectory.pathExtension == "noindex"
+                                 && copyDirectory.path != installed.deletingLastPathComponent().path,
+                                 "the \(event.trimmingCharacters(in: .whitespaces).lowercased()) bundle is stored in a .noindex subdirectory")
+                    suite.expect(!fm.fileExists(atPath: copy.path), "the installer cleans temporary bundle copies")
+                    workspaces.insert(copyDirectory.deletingLastPathComponent())
+                }
+                suite.expect(workspaces.count == 1 && workspaces.allSatisfy { !fm.fileExists(atPath: $0.path) },
+                             "staging and backup share one workspace that is removed after success or rollback")
+            } catch {
+                suite.expect(false, "installer fixture failed: \(error.localizedDescription)")
+            }
+        }
     }
 }
