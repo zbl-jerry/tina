@@ -99,18 +99,24 @@ enum UpdateInstallerSupport {
             DIR="$(/usr/bin/dirname "$APP")"
             NAME="$(/usr/bin/basename "$SRC")"
             DEST="$DIR/$NAME"
-            # Stage the full copy FIRST; the old app is only removed after the
-            # copy completed, so a failure mid-copy never leaves the user with no
-            # app at all. The staging name is hidden: Spotlight recognizes the
-            # copy as an app bundle whatever its suffix, and when the swap lands
-            # while that copy is still being indexed, the installed app keeps
-            # showing up in search as "Tina.app.update-new".
-            STAGE="$DIR/.$NAME.update-new"
-            # A copy an earlier build left behind under the visible name is the
-            # same leftover, still indexed; it goes with this one.
-            /bin/rm -rf "$STAGE" "$DEST.update-new"
+            # A hidden sibling bundle can still be discovered during an
+            # update. Keep the staged app and rollback copy in a private
+            # workspace, outside the install directory when possible.
+            # Stay on the destination filesystem so publishing is a rename.
+            WORK_ROOT="$DIR"
+            DEST_DEVICE="$(/usr/bin/stat -Lf %d "$DIR")"
+            if [ -n "$DEST_DEVICE" ] && [ "$DEST_DEVICE" = "$(/usr/bin/stat -Lf %d /private/tmp)" ]; then
+                WORK_ROOT=/private/tmp
+            fi
             note fail-copy
-            if /usr/bin/ditto "$SRC" "$STAGE"; then
+            WORK="$(/usr/bin/mktemp -d "$WORK_ROOT/.tina-update.XXXXXXXX")"
+            STAGE="$WORK/stage.noindex/$NAME"
+            BACKUP="$WORK/backup.noindex/$NAME"
+            # Sweep the sibling artifacts made by older installers.
+            /bin/rm -rf "$DIR/.$NAME.update-new" "$DEST.update-new"
+            if [ -n "$WORK" ] \\
+                && /bin/mkdir "$WORK/stage.noindex" "$WORK/backup.noindex" \\
+                && /usr/bin/ditto "$SRC" "$STAGE"; then
                 # Clear ALL xattrs (quarantine + FinderInfo the DMG round-trip
                 # adds): FinderInfo breaks strict signature verification.
                 /usr/bin/xattr -cr "$STAGE" 2>/dev/null
@@ -124,13 +130,6 @@ enum UpdateInstallerSupport {
                     note fail-verify
                     if /usr/bin/codesign -v --deep --strict -R="$VERIFY_REQ" "$STAGE" 2>/dev/null; then
                         note fail-swap
-                        # The backup name is unique per run: after an elevated
-                        # install the old bundle is root-owned, a later user-run
-                        # cannot delete that backup, and reusing a fixed name
-                        # would make the NEXT swap fail on it. Strays from
-                        # earlier runs are swept best-effort (an elevated run
-                        # clears even the root-owned ones).
-                        BACKUP="$DEST.update-old.$PID"
                         /bin/rm -rf "$DEST".update-old "$DEST".update-old.* 2>/dev/null
                         if { [ ! -d "$DEST" ] || /bin/mv "$DEST" "$BACKUP"; } \
                             && /bin/mv "$STAGE" "$DEST"; then
@@ -151,7 +150,10 @@ enum UpdateInstallerSupport {
                     fi
                 fi
             fi
-            /bin/rm -rf "$STAGE"
+            # Keep the old bundle if rolling back could not restore it.
+            if [ -n "$WORK" ] && [ ! -e "$BACKUP" ]; then
+                /bin/rm -rf "$WORK"
+            fi
         fi
         /usr/bin/hdiutil detach "$MNT" -quiet 2>/dev/null \
             || /usr/bin/hdiutil detach "$MNT" -force -quiet 2>/dev/null \
