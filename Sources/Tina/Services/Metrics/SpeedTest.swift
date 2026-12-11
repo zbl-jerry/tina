@@ -37,6 +37,7 @@ final class SpeedTest: NSObject, ObservableObject {
     private let sampleSeconds: TimeInterval
     private let clock: Clock
     private let scheduleTimeBox: TimeBoxScheduler
+    private let onDownloadBytes: ((Int64) -> Void)?
     // Cloudflare's __down caps the size just under 100 MB (100 MB+ returns ~nothing),
     // so request under that and loop chunks back-to-back until the time box — that
     // keeps a fast link's pipe full for a full measurement window.
@@ -59,10 +60,12 @@ final class SpeedTest: NSObject, ObservableObject {
              let work = DispatchWorkItem { queue.addOperation(action) }
              DispatchQueue.global().asyncAfter(deadline: .now() + delay, execute: work)
              return { work.cancel() }
-         }) {
+         },
+         onDownloadBytes: ((Int64) -> Void)? = nil) {
         self.sampleSeconds = sampleSeconds
         self.clock = clock
         self.scheduleTimeBox = scheduleTimeBox
+        self.onDownloadBytes = onDownloadBytes
         super.init()
         queue.maxConcurrentOperationCount = 1
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
@@ -219,7 +222,10 @@ extension SpeedTest: URLSessionDataDelegate {
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        if dataTask === task, kind == .download { transferred += Int64(data.count) }
+        if dataTask === task, kind == .download {
+            transferred += Int64(data.count)
+            onDownloadBytes?(transferred)
+        }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask,
