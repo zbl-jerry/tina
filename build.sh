@@ -335,6 +335,8 @@ if (( TEST )); then
     TEST_SOURCES=(
         Sources/Tina/Services/Media/MediaSupport.swift
         Sources/Tina/Services/EventTapSupport.swift
+        Sources/Tina/Services/MainThreadGate.swift
+        Sources/Tina/Services/MainHandledTap.swift
         Sources/Tina/Services/EventTap.swift
         Sources/Tina/Core/QuitProtectionSupport.swift
         Sources/Tina/Core/QuitProtectionStrings.swift
