@@ -1273,7 +1273,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             // a desktop Space while the panel stays here. The panel is already
             // key; a click inside it activates the app without leaving the Space.
             if isOnFullScreenSpace(statusScreen(for: button)) {
-                Self.menuBarLog.log("panel opened on a full-screen Space; activation skipped")
+                AppLog.info(.menubar, "panel opened on a full-screen Space; activation skipped")
             } else {
                 NSApp.activate(ignoringOtherApps: true)
             }
@@ -2153,7 +2153,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             // here to go to instead of travelling to a desktop Space.
             settingsWindow?.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
-            Self.menuBarLog.log("settings opened over a full-screen app")
+            AppLog.info(.menubar, "settings opened over a full-screen app")
         } else {
             NSApp.activate(ignoringOtherApps: true)
             settingsWindow?.makeKeyAndOrderFront(nil)
