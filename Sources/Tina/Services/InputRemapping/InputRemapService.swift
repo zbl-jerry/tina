@@ -42,7 +42,7 @@ final class InputRemapService {
         self.isCapturingShortcut = isCapturingShortcut
         guard tap == nil else { return true }
         let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
-        guard let tap = CGEvent.tapCreate(tap: .cgSessionEventTap,
+        guard let tap = MainHandledTap.create(tap: .cgSessionEventTap,
                                           place: .headInsertEventTap,
                                           options: .defaultTap,
                                           eventsOfInterest: CGEventMask(mask),
@@ -59,14 +59,15 @@ final class InputRemapService {
             return false
         }
         guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0) else {
-            CFMachPortInvalidate(tap)
+            CGEvent.tapEnable(tap: tap, enable: false)
+            MainHandledTap.retire(tap, source: nil)
             AppLog.error(.eventTap, "tap_install_failed tap=input-remap reason=runloop_source_failed",
                          rateLimitKey: "install-src:input-remap", interval: 30)
             return false
         }
         self.tap = tap
         self.source = source
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        MainHandledTap.serve(source)
         CGEvent.tapEnable(tap: tap, enable: true)
         return true
     }
@@ -74,13 +75,10 @@ final class InputRemapService {
     func stop() {
         let stoppedTap = tap
         tap = nil
-        if let source {
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes)
-        }
         if let stoppedTap {
             CGEvent.tapEnable(tap: stoppedTap, enable: false)
-            CFMachPortInvalidate(stoppedTap)
         }
+        MainHandledTap.retire(stoppedTap, source: source)
         source = nil
         isCapturingShortcut = { false }
         releaseHeldKeys()
