@@ -42,6 +42,13 @@ here before the version in `Resources/Info.plist` is bumped.
 - Switching media tools clears incompatible files. Each workspace keeps its own selection and trim range, and Run Again uses the files shown there. Thanks to @xandev641.
 - A resting Dynamic Island lets menu bar items receive their clicks and drags, including on displays that show a copy of the island. Thanks to @qfmmx.
 
+## [3.17.5] - 2026-12-11
+
+### Fixed
+- Closing Settings releases its content and menu bar preview caches, keeps the window's position, size and selected page, and stops permission and secure-input polling until it reopens. Thanks to @fang2401.
+- Menu Bar Organizer restores its saved layout at startup instead of treating the first screen notification as a display change, tolerates small status-item jitter, and logs why a restore was skipped when Accessibility permission is missing. Thanks to @fang2401.
+- Self-updates replace the app from a private staging directory, so Finder no longer registers a temporary copy of the New File extension and shows duplicate submenus after updating.
+
 ## [3.17.4] - 2026-12-11
 
 ### Fixed

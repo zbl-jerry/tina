@@ -52,6 +52,11 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.17.5
+        "Closing Settings releases its content and menu bar preview caches, keeps the window's position, size and selected page, and stops permission and secure-input polling until it reopens. Thanks to @fang2401.": "关闭设置窗口时会释放其内容和菜单栏预览缓存，保留窗口位置、尺寸与当前页面，并停止权限与安全输入轮询，重新打开后恢复。感谢 @fang2401。",
+        "Menu Bar Organizer restores its saved layout at startup instead of treating the first screen notification as a display change, tolerates small status-item jitter, and logs why a restore was skipped when Accessibility permission is missing. Thanks to @fang2401.": "菜单栏整理器启动时恢复已保存的布局，不再把首次屏幕通知当作显示器变更；容忍状态栏图标的轻微抖动，并在缺少辅助功能权限而跳过恢复时记录原因。感谢 @fang2401。",
+        "Self-updates replace the app from a private staging directory, so Finder no longer registers a temporary copy of the New File extension and shows duplicate submenus after updating.": "自更新改为从私有暂存目录替换应用，Finder 不再注册临时副本中的「新建文件」扩展，更新后也不会出现重复的菜单项。",
+
         // 3.17.4
         "Menu Bar Organizer stays collapsed when other apps restart or resize the Dock without changing physical displays, tolerates minor upward status-item jitter, and automatically re-collapses after real display topology changes or system wake.": "修复其他应用重启或 Dock 尺寸变化触发屏幕参数通知以及状态栏图标轻微上移抖动导致菜单栏整理器自动展开的问题，并在真实显示器拓扑变更或系统唤醒后自动恢复折叠。",
         "Hardened Menu Bar Organizer safety and layout reliability: guarded window ID conversions against integer overflow, serialized native drag gestures with guaranteed cleanup on lock/sleep/Space changes, prevented multi-item apps like Control Center from colliding or losing offline items, added post-apply placement verification and multi-display scoping, improved slow popover tracking, and stopped async update checks from lingering in main-thread watchdog breadcrumbs.": "全面加固菜单栏整理器安全性与布局可靠性：防止窗口编号整数溢出崩溃、统一串行化原生拖拽并在锁屏/休眠/切 Space 时自动清理、修复控制中心等多图标应用串项与离线项丢失、补充应用后整体复核与双屏归属隔离、优化慢弹窗识别与回位，并避免异步更新检查残留主线程卡顿归因。",
@@ -250,6 +255,11 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.17.5
+        "Closing Settings releases its content and menu bar preview caches, keeps the window's position, size and selected page, and stops permission and secure-input polling until it reopens. Thanks to @fang2401.": "關閉設定視窗時會釋出其內容與選單列預覽快取，保留視窗位置、尺寸與目前頁面，並停止權限與安全輸入輪詢，重新開啟後恢復。感謝 @fang2401。",
+        "Menu Bar Organizer restores its saved layout at startup instead of treating the first screen notification as a display change, tolerates small status-item jitter, and logs why a restore was skipped when Accessibility permission is missing. Thanks to @fang2401.": "選單列整理器啟動時還原已儲存的版面，不再把首次螢幕通知當作顯示器變更；容忍狀態列圖示的輕微抖動，並在缺少輔助使用權限而略過還原時記錄原因。感謝 @fang2401。",
+        "Self-updates replace the app from a private staging directory, so Finder no longer registers a temporary copy of the New File extension and shows duplicate submenus after updating.": "自動更新改為從私有暫存目錄替換應用程式，Finder 不再註冊暫存副本中的「新建檔案」延伸功能，更新後也不會出現重複的選單項目。",
+
         // 3.17.4
         "Menu Bar Organizer stays collapsed when other apps restart or resize the Dock without changing physical displays, tolerates minor upward status-item jitter, and automatically re-collapses after real display topology changes or system wake.": "修復其他應用程式重啟或 Dock 尺寸變化觸發螢幕參數通知以及狀態列圖示輕微上移抖動導致選單列整理器自動展開的問題，並在真實顯示器拓撲變更或系統喚醒後自動恢復收合。",
         "Hardened Menu Bar Organizer safety and layout reliability: guarded window ID conversions against integer overflow, serialized native drag gestures with guaranteed cleanup on lock/sleep/Space changes, prevented multi-item apps like Control Center from colliding or losing offline items, added post-apply placement verification and multi-display scoping, improved slow popover tracking, and stopped async update checks from lingering in main-thread watchdog breadcrumbs.": "全面強化選單列整理器安全性與版面可靠性：防止視窗編號整數溢位當機、統一序列執行原生拖曳並在鎖定螢幕/休眠/切換 Space 時自動清理、修復控制中心等多圖示應用程式串項與離線項目遺失、補齊套用後整體複核與雙螢幕歸屬隔離、最佳化慢速彈窗辨識與復位，並避免非同步更新檢查殘留主執行緒卡頓歸因。",
