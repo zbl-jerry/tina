@@ -920,6 +920,7 @@ private struct FeatureHubRow: View {
 // MARK: - Permissions portal
 
 struct PermissionsPortalSections: View {
+    @Environment(\.isInSettingsWindow) private var isInSettingsWindow
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var features = FeatureRuntime.shared
     @ObservedObject private var permissions = Permissions.shared
@@ -950,7 +951,7 @@ struct PermissionsPortalSections: View {
             permissions.refresh()
             if visiblePermissions.contains(.accessibility)
                 || visiblePermissions.contains(.screenRecording) {
-                permissions.setActivePermissionSurface(pollingDemandID, visible: true)
+                permissions.setActivePermissionSurface(pollingDemandID, visible: true, inSettings: isInSettingsWindow)
             }
             DispatchQueue.global(qos: .userInitiated).async {
                 let finder = Permissions.automationStatus(for: .finder)

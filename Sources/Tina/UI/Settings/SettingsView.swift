@@ -52,6 +52,17 @@ private final class SettingsDirectoryCache {
 
 /// Settings window with named tools in the sidebar. The detail keeps each
 /// tool's existing settings and section anchor.
+private struct SettingsWindowEnvironmentKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var isInSettingsWindow: Bool {
+        get { self[SettingsWindowEnvironmentKey.self] }
+        set { self[SettingsWindowEnvironmentKey.self] = newValue }
+    }
+}
+
 struct SettingsView: View {
     @State private var mediaHost = MediaWorkspaceHost()
     @ObservedObject private var l10n = L10n.shared
@@ -203,6 +214,7 @@ struct SettingsView: View {
             }
         }
         .frame(minWidth: 772, maxWidth: .infinity, minHeight: 528, maxHeight: .infinity)
+        .environment(\.isInSettingsWindow, true)
         .onAppear {
             ensureVisiblePage()
             expandSelectedSection()
@@ -1057,6 +1069,7 @@ enum PermissionKind {
 
 /// Status + actions for one TCC permission; shared by Settings and onboarding.
 struct PermissionRow: View {
+    @Environment(\.isInSettingsWindow) private var isInSettingsWindow
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var permissions = Permissions.shared
     @State private var pollingDemandID = UUID()
@@ -1146,7 +1159,7 @@ struct PermissionRow: View {
         }
         .onAppear {
             if monitorsActivePermission {
-                permissions.setActivePermissionSurface(pollingDemandID, visible: true)
+                permissions.setActivePermissionSurface(pollingDemandID, visible: true, inSettings: isInSettingsWindow)
             }
         }
         .onDisappear {

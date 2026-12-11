@@ -18,11 +18,7 @@ final class SecureInputMonitor: ObservableObject {
     @Published private(set) var holder: SecureInputSupport.Holder = .off
 
     private var observingSurfaces: Set<UUID> = []
-    /// Set by AppDelegate around the Settings window's own open/close, not by
-    /// any page's onAppear/onDisappear: those do not always run when the
-    /// window closes, and do not run at all when the window reopens on a
-    /// page that was never removed from the view hierarchy, so `demand`
-    /// alone cannot tell whether anything is actually on screen.
+    /// Tracks the lifetime of the current Settings content.
     private var isWindowOpen = false
     private var timer: Timer?
 
@@ -34,6 +30,7 @@ final class SecureInputMonitor: ObservableObject {
     /// cannot leave an unbalanced timer, matching `Permissions`.
     func setObservingSurface(_ id: UUID, visible: Bool) {
         if visible {
+            guard isWindowOpen else { return }
             observingSurfaces.insert(id)
         } else {
             observingSurfaces.remove(id)
@@ -48,16 +45,14 @@ final class SecureInputMonitor: ObservableObject {
         schedulePolling()
     }
 
-    /// Called from the Settings window's own delegate callbacks, not from a
-    /// page's view lifecycle: a page's demand is left untouched by a close,
-    /// so the same demand that was live before the window closed resumes
-    /// polling the moment it reopens, on that same page or a different one.
+    /// Closing Settings ends all demands from its current content tree.
     func setSettingsWindowOpen(_ open: Bool) {
         guard isWindowOpen != open else { return }
         isWindowOpen = open
         if open {
             if !observingSurfaces.isEmpty { refresh() }
         } else {
+            observingSurfaces.removeAll()
             // Clearing without a read: a stale `.app(X)` would keep warning
             // about a holder nobody can see while the window is closed.
             publish(.off)

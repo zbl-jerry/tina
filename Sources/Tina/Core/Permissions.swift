@@ -70,6 +70,7 @@ final class Permissions: ObservableObject {
     private var activationObserver: NSObjectProtocol?
     private var defaultsObserver: NSObjectProtocol?
     private var permissionSurfaceDemands: Set<UUID> = []
+    private var settingsPermissionSurfaceDemands: Set<UUID> = []
     private var currentPollInterval: TimeInterval?
 
     private init() {
@@ -141,13 +142,24 @@ final class Permissions: ObservableObject {
 
     /// Visible permission UI owns a stable demand identifier so repeated
     /// SwiftUI appearances cannot accidentally leave an unbalanced timer.
-    func setActivePermissionSurface(_ id: UUID, visible: Bool) {
+    func setActivePermissionSurface(_ id: UUID, visible: Bool, inSettings: Bool = false) {
         if visible {
+            if inSettings {
+                guard SettingsWindowVisibility.shared.isOpen else { return }
+                settingsPermissionSurfaceDemands.insert(id)
+            }
             permissionSurfaceDemands.insert(id)
             refreshActivePermissions()
         } else {
             permissionSurfaceDemands.remove(id)
+            settingsPermissionSurfaceDemands.remove(id)
         }
+        scheduleActivePermissionPolling()
+    }
+
+    func clearSettingsPermissionSurfaces() {
+        permissionSurfaceDemands.subtract(settingsPermissionSurfaceDemands)
+        settingsPermissionSurfaceDemands.removeAll()
         scheduleActivePermissionPolling()
     }
 

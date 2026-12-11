@@ -1214,6 +1214,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                              animate: Bool = true,
                              activate: Bool = true,
                              restoring savedAnchor: PanelAnchor? = nil) {
+        var span = AppPerf.begin(.menubar, "openPopover", thresholdMs: 100)
+        defer { span.end() }
         // An interrupted or unfinished close continues the same presentation.
         // Keep the requested metric and activation source through its cleanup.
         let wasReopening = popoverIsReopening
@@ -2057,14 +2059,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     // MARK: - Windows
 
     func openSettingsWindow() {
+        let createdWindow = settingsWindow == nil
+        var span = AppPerf.begin(.lifecycle, "openSettingsWindow", thresholdMs: 100)
+        defer { span.end(extra: "created=\(createdWindow)") }
         // Intentionally does NOT close the panel: the panel uses applicationDefined
         // dismissal, so it stays open beside Settings for a live preview.
         // Capture the destination before activation changes the key window.
         let targetScreen = (popover.isShown
             ? popoverAnchor?.screen ?? popover.contentViewController?.view.window?.screen
             : nil) ?? NSScreen.withMouse
-        let createdWindow = settingsWindow == nil
+        SettingsWindowVisibility.shared.setOpen(true)
+        SecureInputMonitor.shared.setSettingsWindowOpen(true)
         if settingsWindow == nil {
+            settingsWindow = SettingsWindow(contentRect: .zero, styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                                            backing: .buffered, defer: false)
+        }
+        if let window = settingsWindow as? SettingsWindow, window.contentViewController == nil {
+            let previousFrame = window.frame
             let host = NSHostingController(rootView: SettingsView())
             // Empty on purpose: any automatic option here (.intrinsicContentSize,
             // .maxSize, .preferredContentSize) lets SwiftUI's content - which
@@ -2074,7 +2085,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             // The window's size is fully owned by SettingsWindowSupport's
             // explicit sizing below plus ordinary user drag-resize.
             host.sizingOptions = []
-            let window = SettingsWindow(contentViewController: host)
+            window.contentViewController = host
             window.isMouseButtonCaptureActive = { MouseButtonShortcutService.isCaptureActive }
             // .miniaturizable so the Window menu's Minimize (Cmd+M) actually works.
             window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
@@ -2093,13 +2104,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 savedWidth: UserDefaults.standard.double(forKey: DefaultsKey.settingsWindowWidth),
                 savedHeight: UserDefaults.standard.double(forKey: DefaultsKey.settingsWindowHeight),
                 availableHeight: Double(visible.height - 40))
-            window.setContentSize(NSSize(width: size.width, height: size.height))
+            if createdWindow {
+                window.setContentSize(NSSize(width: size.width, height: size.height))
+            } else {
+                window.setFrame(previousFrame, display: false)
+            }
             window.isReleasedWhenClosed = false
             window.isRestorable = false
             window.hidesOnDeactivate = false
             window.canHide = false
             window.delegate = self
-            settingsWindow = window
         }
         settingsWindow?.title = L10n.shared.s.settingsTitle
         if let window = settingsWindow {
@@ -2111,14 +2125,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
-        // Reopening on the very page that was showing at close never runs
-        // that page's own onAppear, since its view was never removed from
-        // the hierarchy; the window itself is the only reliable signal here.
-        SecureInputMonitor.shared.setSettingsWindowOpen(true)
         SettingsWindowVisibility.shared.set(true)
         NotificationCenter.default.post(name: LaunchAtLoginSupport.settingsRefreshRequested, object: nil)
         DispatchQueue.main.async { [weak self] in
             guard let self, let window = self.settingsWindow else { return }
+            guard SettingsWindowVisibility.shared.isOpen else { return }
             self.positionSettingsWindow(window, force: false, on: targetScreen)
         }
     }
@@ -2990,13 +3001,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
                 settingsKeepsAppRegular = false
                 WindowActivationPolicy.release()
             }
-            // Whatever page was showing, its own onDisappear does not always
-            // run before the window finishes closing; stop the poll from
-            // here too rather than let it run until the app quits. The
-            // page's own demand is left alone, so it resumes on its own the
-            // moment the window reopens, on this page or any other.
             SecureInputMonitor.shared.setSettingsWindowOpen(false)
+            Permissions.shared.clearSettingsPermissionSurfaces()
+            SettingsWindowVisibility.shared.setOpen(false)
             SettingsWindowVisibility.shared.set(false)
+            MenuBarOrganizer.shared.discardLayoutEditorPreviews()
+            window.contentViewController = nil
             return
         }
         if window === onboardingWindow {

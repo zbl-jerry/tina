@@ -164,13 +164,14 @@ struct SettingsFeatureTargetRequest: Equatable {
     let feature: AppFeature
 }
 
-/// Whether the Settings window can be seen. Closing it keeps the window and
-/// its last page alive, so a page that animates on its own pauses on this
-/// instead of drawing for nobody until the app quits. Kept apart from the
-/// router so a covered or reopened window does not redraw every page.
+/// Visibility pauses offscreen rendering. The open state also includes covered
+/// and minimized windows, until the settings content is detached on close.
 final class SettingsWindowVisibility: ObservableObject {
     static let shared = SettingsWindowVisibility()
     @Published private(set) var isVisible = false
+    private(set) var isOpen = false
+
+    func setOpen(_ open: Bool) { isOpen = open }
 
     func set(_ visible: Bool) {
         guard isVisible != visible else { return }

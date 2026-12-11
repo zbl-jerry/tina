@@ -57,9 +57,9 @@ final class MenuBarOrganizerLayoutApplier {
 
     static func bundleIDMap(for windows: [Items.Window]) -> [pid_t: String] {
         var map: [pid_t: String] = [:]
-        for window in windows where window.pid > 0 && map[window.pid] == nil {
-            if let bundle = NSRunningApplication(processIdentifier: window.pid)?.bundleIdentifier, !bundle.isEmpty {
-                map[window.pid] = bundle
+        for pid in Set(windows.map(\.pid)) where pid > 0 {
+            if let bundle = NSRunningApplication(processIdentifier: pid)?.bundleIdentifier, !bundle.isEmpty {
+                map[pid] = bundle
             }
         }
         return map
