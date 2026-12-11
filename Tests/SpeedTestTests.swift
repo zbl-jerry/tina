@@ -5,6 +5,7 @@ import Foundation
 
 enum SpeedTestTests {
     static func run(_ suite: TestSuite) {
+        SpeedTestProtocol.reset()
         let cases: [(name: String, requests: [String])] = [
             ("latency-500", ["latency"]),
             ("latency-non-http", ["latency"]),
@@ -16,11 +17,13 @@ enum SpeedTestTests {
         for testCase in cases {
             let clock = SpeedTestClock()
             let scheduler = SpeedTestTimeBoxScheduler(clock: clock)
+            let downloadProgress = SpeedTestDownloadProgress()
             let configuration = URLSessionConfiguration.ephemeral
             configuration.protocolClasses = [SpeedTestProtocol.self]
             configuration.httpAdditionalHeaders = ["X-Test-Scenario": testCase.name]
             let test = SpeedTest(configuration: configuration, sampleSeconds: 0.1,
-                                 clock: clock.now, scheduleTimeBox: scheduler.schedule)
+                                 clock: clock.now, scheduleTimeBox: scheduler.schedule,
+                                 onDownloadBytes: downloadProgress.record)
             test.start()
             let deadline = Date().addingTimeInterval(3)
             var completed = false
@@ -29,7 +32,7 @@ enum SpeedTestTests {
                 RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01))
                 if !firedDownloadTimeBox,
                    testCase.name == "upload-503" || testCase.name == "success-204",
-                   SpeedTestProtocol.deliveredDownloadData(for: testCase.name) {
+                   downloadProgress.hasReceivedBytes {
                     firedDownloadTimeBox = scheduler.runNext()
                 }
                 switch test.phase {
@@ -55,6 +58,9 @@ enum SpeedTestTests {
                 if testCase.name != "upload-503" {
                     suite.expect(test.downloadMbps == nil,
                            "speed test \(testCase.name) never counts an error body as download traffic")
+                } else {
+                    suite.expect((test.downloadMbps ?? 0) > 0,
+                           "speed test \(testCase.name) records download throughput before upload fails")
                 }
                 if testCase.name.hasPrefix("latency-") {
                     suite.expect(test.latencyMs == nil,
@@ -172,19 +178,31 @@ private final class SpeedTestTimeBoxScheduler {
     }
 }
 
+private final class SpeedTestDownloadProgress {
+    private let lock = NSLock()
+    private var totalBytes: Int64 = 0
+
+    var hasReceivedBytes: Bool {
+        lock.withLock { totalBytes > 0 }
+    }
+
+    func record(_ bytes: Int64) {
+        lock.withLock { totalBytes = bytes }
+    }
+}
+
 private final class SpeedTestProtocol: URLProtocol {
     private static let lock = NSLock()
     private static var recordedRequests: [String: [String]] = [:]
-    private static var downloadsWithData: Set<String> = []
+
+    static func reset() {
+        lock.withLock { recordedRequests.removeAll() }
+    }
 
     static func requests(for scenario: String) -> [String] {
         lock.lock()
         defer { lock.unlock() }
         return recordedRequests[scenario] ?? []
-    }
-
-    static func deliveredDownloadData(for scenario: String) -> Bool {
-        lock.withLock { downloadsWithData.contains(scenario) }
     }
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -214,9 +232,6 @@ private final class SpeedTestProtocol: URLProtocol {
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if rejects || phase == "download" {
             client?.urlProtocol(self, didLoad: Data(repeating: 42, count: 1_024))
-            if phase == "download" {
-                _ = Self.lock.withLock { Self.downloadsWithData.insert(scenario) }
-            }
         }
         if rejects || phase != "download" || scenario == "download-after-data-503" {
             client?.urlProtocolDidFinishLoading(self)
