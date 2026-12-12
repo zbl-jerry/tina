@@ -2,7 +2,7 @@
 
 > 对应 issue：[#3 支持 hosts 配置切换（本地 profile + 一键应用）](https://github.com/zbl-jerry/tina/issues/3)
 > 上游参考：<https://github.com/oldj/SwitchHosts> @ v5.0.3
-> 日期：2026-11-21 · 结论：**MVP 实施** · 功能标识：`hostsProfiles`
+> 初版 2026-11-21 · 复核 2026-12-12 · 结论：**MVP 实施** · 功能标识：`hostsProfiles`
 
 ## 1. 需求调研
 
@@ -22,7 +22,7 @@
 - 支持本地/远程配置、分组、启用组合、系统托盘切换、备份/恢复。
 - v5.0.3 仍在维护，有完整的端到端测试覆盖（`e2e/system-hosts.spec.ts`）。
 
-完整调研记录见 `claudedocs/feature-research-2026-11-20/01-switchhosts.md`。
+完整调研记录见 `claudedocs/feature-research-2026-12-12/01-switchhosts.md`。
 
 ### 1.3 MVP 边界
 
@@ -187,3 +187,19 @@
 - 不做远程订阅与自动切换网络环境。
 - 受管区块之外的 hosts 行不由 Tina 管理，也不随配置切换。
 - 管理员授权对话框由 macOS 呈现，Tina 无法自定义其外观。
+
+## 实现状态（2026-12-12）
+
+已集成：3.5.0 首发，3.15.0–3.16.0 按 SwitchHosts 交互重做。功能标识 `hostsProfiles`，用户文档 `docs/HOSTS-PROFILES.md`。
+
+本文与最终实现的主要差异：
+
+- **去掉 Apply / Restore 按钮**：开关即时读写 `/etc/hosts`，保存（⌘S）也即时生效；页面状态从文件回读。
+- **授权方式**：首次写入一次管理员授权后，为当前账号附加 `/etc/hosts` ACL（保持 `0644 root:wheel`），后续免密。本文写的“每次应用弹一次授权”没有按字面实现。
+- **编辑器**升级为完整代码编辑器：行号、语法高亮、⌘F、⌘/、⌥↑/⌥↓、word wrap、可点击错误、状态栏。
+- 新增只读 System Hosts 视图；备份保留最近 10 份。
+- 未变：受管区块、写入前校验、无常驻 helper、无远程订阅/分组/HTTP API。
+
+新增的待办风险：卸载 Tina 不会移除 `/etc/hosts` 上的 ACL，需要在卸载或文档流程里说明。
+
+2026-12-12 复核：SwitchHosts 最新仍为 v5.0.3（2026-10-20，macOS aarch64 DMG 4.73 MB / universal 9.56 MB；27,546 stars；2026-12-09 仍有推送）。功能与安全边界结论不变。

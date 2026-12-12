@@ -1,6 +1,6 @@
 # Live captions — research, product and system design (issues #38–#41)
 
-Date: 2026-11-22. Branch: `feature/live-captions` (worktree
+Date: 2026-11-22 (re-checked 2026-12-12). Branch: `feature/live-captions` (worktree
 `.claude/worktrees/feature+live-captions`). Target: `dev`.
 
 ## Scope decision
@@ -278,3 +278,16 @@ Manual review checklist:
 - **Shared tap vs. mutual exclusion** may be revisited if users routinely want
   captions over a recording; that needs one owner for the tap and a recorded
   output that includes caption timing.
+
+## 2026-12-12 交付状态
+
+- **#38 已发布**：3.7.0（系统音频 tap、设备端识别、字幕条、权限、菜单面板、设置、快捷键、菜单栏状态）。字幕与录屏不能共用系统音频 tap，开始录屏时会停止字幕。
+- **#40 已发布**：3.7.0 本地会话存储与 SRT/Markdown/纯文本导出、复制、定位、删除、历史；3.9.0 增加基于已保存会话生成本地 Markdown 会议纪要的操作。
+- **#39 已从 defer 转为实现**：3.9.0 增加 macOS 15+ 的端到端设备端翻译（受支持语言对）；翻译未就绪时字幕条显示原文，保存与导出仍用原始转写。
+- **#41 维持 reject**：不引入账号、托管服务或 AI 会议笔记；Markdown 导出是逃生口。
+
+## 2026-12-12 复核
+
+- 交付状态未变。当前 `zbl-jerry/tina` 中字幕相关 issue 均已关闭：#57 本地会议纪要导出、#58 保留重复终句、#59 会话启动/关闭围栏、#60 会话存储与自动保存恢复、#63 设备端翻译。
+- 初版引用的 #38–#41 编号已被同一仓库后续批次复用（现分别对应 App 修复、macOS 设置快照、使用统计、中央快捷键页），按编号查询会得到无关 issue；引用这些字幕需求时应使用标题而不是编号。
+- 文中 BeMyEars / Cicada 没有可唯一定位的公开仓库，本次未重新抓取；复核范围限于本地交付与 issue 状态。

@@ -31,7 +31,7 @@
 - URL scheme 按 Tina 品牌改为：正式构建 `tina://launchpad`，Developer 构建 `tina-dev://launchpad`；`LaunchpadDockIcon` 读取构建自己的第一个 scheme，所以两个构建各自打开自己。
 - 功能在 Features hub 中为 opt-in（`installedByDefault == false`），安装后才注册 `⌃⌥⌘A` 默认快捷键。
 - Dock 图标不是默认写入；用户在 Launchpad 设置里点“Add to Dock”才会创建 `~/Applications/Launchpad.app` 并固定。
-- `AppFeature` 总数更新为 **82**，测试同步。
+- `AppFeature` 总数更新为 **82**（当前为 98，见文末「2026-12-12 状态」），测试同步。
 
 ### Window Custom Zones
 
@@ -42,7 +42,7 @@
 
 - `./build.sh --dev`：通过（含 Launchpad 图标编译；失败时回退到绘制图标）。
 - `./build.sh --test`：**TESTS OK（123,836 checks）**；偏好清理、卸载空间、Developer 安装隔离均通过。
-- Developer 应用 `--selftest`：待本次构建完成后执行。
+- Developer 应用 `--selftest`：当时待本次构建完成后执行；当前结果未回填到本文。
 
 ## 仍需人工验证
 
@@ -52,3 +52,11 @@
 2. Window Custom Zones：按住 Option 的分区覆盖层、拖拽释放、每显示器布局保存/恢复。
 3. Layout Fix：右 Option 单击不误触、与 Super Key/输入法/死键的交互、Secure Input 下禁用。
 4. 剪贴板：文件预览的权限/书签、拖出到 Finder/浏览器、Paste Stack 连续 ⌘V、快捷键循环与搜索框/编辑器互不抢键。
+
+## 2026-12-12 状态
+
+本文是当时分支的实施记录，验证结论保留原样。当前情况：
+
+- 六个功能（Layout Fix、Window Custom Zones、Launchpad Classic、Paste Stack、剪贴板文件预览/拖出、剪贴板快捷键循环）在 3.17.5 仍存在，代码分别在 `Services/LayoutFix/`、`WindowLayout/WindowCustomZone*`、`Services/Launchpad/`、`ClipboardHistory*`。
+- `AppFeature` 总数已从当时的 **82** 增至 **98**（`Tests/FeatureCatalogTests.swift` 同步断言 98）。
+- 文末「仍需人工验证」四项没有在本文更新；后续版本与 PR 记录未集中回填，不能据此认为已全部验证。
