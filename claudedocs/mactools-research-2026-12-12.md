@@ -1,8 +1,8 @@
-# MacTools 调研：可借鉴的产品设计与 Bug 教训（2026-11-27）
+# MacTools 调研：可借鉴的产品设计与 Bug 教训（2026-11-27 初版，2026-12-12 复核）
 
 调研对象：<https://github.com/mactools-app/MacTools>，GPL-3.0，原生 Swift，macOS 14+，菜单栏工具集合。
-快照：`main`/nightly `3801575`（2026-11-25），最新稳定版 **v2.2.0**（2026-11-02），`MacTools.dmg` **14.5 MB**，该版本下载 5,321 次。
-对照基线：Tina `dev` @ `c14d1ee`，82 个 `AppFeature`，最低 macOS 14，Apple Silicon。
+快照：`main`/nightly `3801575`（2026-11-25）；初版稳定版为 **v2.2.0**（2026-11-02，14.5 MB）。2026-12-12 复核时稳定版为 **v2.2.5**（2026-12-07，`MacTools.dmg` **14.94 MB**），nightly `123.1` 基于 `d0376c8`（2026-12-12）。
+对照基线：Tina `dev` @ `c14d1ee`，82 个 `AppFeature`，最低 macOS 14，Apple Silicon。当前状态见文末「2026-12-12 状态更新」（3.17.5，98 个 `AppFeature`）。
 
 只借鉴产品行为与工程约束；不复制代码、界面或文案。
 
@@ -12,11 +12,11 @@ MacTools 与 Tina 覆盖同一批「一站式 Mac 工具」需求：窗口、输
 
 | 维度 | MacTools | Tina |
 |---|---|---|
-| 扩展模型 | 第三方插件市场（PluginKit 7，签名 catalog、ABI 分线、200 MiB 包上限） | 内置 82 个功能的 Features hub，安装/卸载内置功能，无第三方插件 |
+| 扩展模型 | 第三方插件市场（PluginKit 7，签名 catalog、ABI 分线、200 MiB 包上限） | 内置 82 个功能的 Features hub（现为 98），安装/卸载内置功能，无第三方插件 |
 | 动作模型 | 一个 ActionRegistry 同时供给搜索、快捷键、工作流、Run Link、Action Grid、手势 | Command Bar 目录已覆盖功能开关、设置页、系统面板、脚本；各入口各自调用服务 |
 | 自动化 | 触发器（时间/日历/app/电源/显示器/网络）+ 条件 + 工作流，带预览、运行历史、递归上限 | 仅 Keep Awake 内部：3 个条件 × 启用/停用 |
 | 外观 | 内置调色板 + iTerm2/Base16/Base24 导入，亮/暗分开，玻璃/实心面板，自定义菜单栏图标 | 跟随系统外观，品牌色固定 |
-| 体积 | 14.5 MB / 72 个插件目录 | 约 28 MB DMG / 82 个内置功能 |
+| 体积 | 14.5 MB / 72 个插件目录 | 约 28 MB DMG / 82 个内置功能（现为 98） |
 
 用户信号：MacTools #527 的评论者说这个插件让他「ditch Verssaint」（Tina 的上游）；#544 的实现说明直接写明 adapted from Vorssaint。两者用户群确实重叠，但方向相反——MacTools 靠插件生态做加法，Tina 靠内置功能与权限透明做减法。
 
@@ -221,3 +221,35 @@ MacTools 与 Tina 覆盖同一批「一站式 Mac 工具」需求：窗口、输
 - 清理：`Plugins/DiskClean/Sources/DiskCleanSafetyPolicy.swift`（路径形状/符号链接/敏感根目录）、`DiskCleanExecutor.swift`（preflight + 逐条 revalidation，结果粒度含 `.trashed(stagedName:)`、`.changedSinceScan`、`.partiallyDeleted`、`.rollbackBlocked`）。
 
 未读范围：其余约 45 万行 Swift、119 个测试文件、约 70 篇文档（`docs/user-stories`、`site/`、`scripts/`、`homebrew/`）。因此「功能与设计」结论有文档 + 清单 + 关键源码三层证据；「实现细节」结论仅限上述文件。
+
+## 2026-12-12 状态更新
+
+本文的对照基线是 `dev` @ `c14d1ee`、82 个 `AppFeature`。当前 `dev` 为 3.17.5，`FeatureCatalog.swift` 中 **98** 个 `AppFeature`，测试断言同步为 98。
+
+13 条 issue 的落地情况（均在 3.8.0 及之后）：
+
+| Issue | 主题 | 状态 |
+|---|---|---|
+| #26 | 自动化规则 | ✅ 3.8.0：按计划、电源/显示器连接、App 启动，开启或关闭一个受支持功能 |
+| #27 | 中央快捷键页汇总注册失败 | ✅ 3.8.0：列出无法注册的快捷键并可在同一页重试 |
+| #28 | Cleaner 逐次运行历史 | ✅ 3.8.0：显示每次清理移动、释放或留下的内容 |
+| #29 | Quick Toggles 增加系统开关 | ◐ 3.8.0：新增 Dock 自动隐藏、Dock 锁定、菜单栏自动隐藏、Stage Manager 四项 |
+| #30 | 动作网格 | ❌ 维持 defer；已有 Radial Menu 与 Command Bar |
+| #31 | 菜单栏 Wi-Fi 与输出音量 | ✅ 3.8.0：点击音量读数可直接打开输出控制 |
+| #32 | 输入重映射 | ✅ 3.8.0：单键或快捷键映射到另一个，支持无修饰单键；全局规则，无按 App 生效 |
+| #33 | 启动项管理器 | ✅ 3.8.0：用户域可管理，系统项只读；3.8.1-beta.1 修复 Apple Cryptex 场景 |
+| #34 | Finder 右键菜单扩展 | ❌ 维持 defer；现有 Finder 扩展只负责 New File |
+| #35 | Cleaner 系统数据汇总 | ✅ 3.8.0：只读 System Data 分解 |
+| #36 | 触控板多指手势 | ◐ 仅三指/四指物理点击→中键（`MiddleClickService`，MultitouchSupport）；完整手势→动作未做 |
+| #37 | Cleaner 补 Xcode Archives / SwiftPM 缓存 | ◐ 3.8.0：旧 Xcode Archives 可被扫描；SwiftPM 缓存未见单独记录 |
+| #38 | App 修复 | ✅ 3.8.0：解释无法打开的原因，签名与安全检查通过后才提供修复 |
+| #39 | macOS 设置快照 | ✅ 3.8.0：Dock/Finder/键盘/截图设置，撤销只回滚上次应用的项 |
+| #40 | 使用统计 | ✅ 3.8.0：每日屏幕时间、App 使用与输入计数，仅本地、不记录输入内容 |
+
+仍未做的方向与本文结论一致：第三方插件市场（reject）、主题导入（defer）、合并菜单栏指标（defer）、完整 CLI/URL 自动化（依赖动作目录稳定）。
+
+### 上游复核（2026-12-12）
+
+- 稳定版 v2.2.5（2026-12-07，14.94 MB）：自动化可按计划保存并设置内置屏精确亮度；支持系统提醒事项；插件通知可直接在 Finder 显示文件；引入 Voice Assistant 内置动作与浮动面板审批；Island 面板可从 Dynamic Island 变形；插件侧新增 Apple Music 歌词、Quit Protection、剪贴板预览折叠等。
+- 仓库 1,466 stars、47 个 open issue、最近推送 2026-12-12（nightly `123.1`）。
+- 结论不变：插件市场仍 reject；自动化、中央快捷键页、清理运行历史等方向已在 Tina 3.8.0 落地。

@@ -1,6 +1,6 @@
 # 菜单栏 TOTP 验证码（本地 Keychain 存储）
 
-> 调研日期 2026-11-20 · 上游 <https://github.com/jerry-pond/TOTPBar> @ v0.2.3
+> 初版 2026-11-20 · 复核 2026-12-12 · 上游 <https://github.com/jerry-pond/TOTPBar> @ v0.2.3（仓库已删除）
 > 决策：**MVP** · 建议标签：`enhancement`
 
 ### 问题或动机
@@ -83,3 +83,24 @@
 | 契合度 | 4 | 复用剪贴板/二维码/面板，但引入安全敏感数据 |
 | 实现成本（反向） | 4 | S–M，无外部依赖 |
 | 风险（反向） | 3 | 安全责任明显，需要审查与遮罩 |
+
+## 2026-12-12 集成状态
+
+**已完全集成**：3.6.0 首发（`abadaeacf`），3.16.0 增加每账号全局粘贴快捷键与本地二维码图片导入（`41271d46b`），3.17.0 调整导入命名与列表行（`da14ef86a`）。功能标识 `totpAuthenticator`，文档 `docs/TOTP-AUTHENTICATOR.md`。
+
+实际实现范围（*斜体*为此前标为“不做”或未列入 MVP 的部分）：
+
+- 标准 TOTP：SHA1/SHA256/SHA512、6/8 位、自定义周期；HOTP 明确拒绝。
+- 密钥只存 Keychain；默认掩码显示，面板与设置窗口在列表可见时排除截屏；复制使用隐藏剪贴板标记。
+- 导入路径：`otpauth://` 链接填充同一张表单、屏幕选区扫码、本地二维码图片（QR/Micro QR/Aztec/Data Matrix/PDF417，Vision 离线解码）、手动录入。
+- *每账号全局粘贴快捷键*：冲突检查后通过 `TransientPaste` 直接粘贴到前台 App（需 Accessibility），并显示 HUD 确认。原调研明确把“快捷键填充”列在 MVP 之外。
+- 重命名、排序、删除；密钥不可原地修改，替换必须重新添加。
+- 导入时把名称格式化为 `Issuer - emailPrefix`（3.17.0）。
+
+未做（与原边界一致）：云同步、HTTP API、相机扫描、`otpauth-migration` 导出文件导入。
+
+## 2026-12-12 复核
+
+- **上游仓库已不可访问**：`jerry-pond/TOTPBar` 返回 404，`jerry-pond` 账号当前 `public_repos = 0`（最后更新 2026-11-19）。初版引用的 v0.2.3 已无法核验；按名称搜索没有找到同名 fork。
+- 影响只在证据链：Tina 的 3.6.0 实现早于上游消失，代码与设计不依赖该仓库；`docs/TOTP-AUTHENTICATOR.md` 仍以标准 TOTP + 本地 Keychain 为边界。
+- 结论不变，但后续调研不应再引用该上游。
