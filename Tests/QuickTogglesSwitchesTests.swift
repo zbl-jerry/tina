@@ -25,7 +25,7 @@ enum QuickTogglesSwitchesTests {
                      && Switch.dockAutoHide.restartTarget == .dock,
                      "missing CoreDock symbols retain the confirmed Dock restart")
 
-        let name = "test.quick-toggles.\(UUID().uuidString)"
+        let name = "com.tina.tests.quick-toggles.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: name)!
         defer { defaults.removePersistentDomain(forName: name) }
         var writes: [Bool] = []

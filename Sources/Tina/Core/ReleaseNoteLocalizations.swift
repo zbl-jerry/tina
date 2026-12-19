@@ -52,6 +52,14 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.21.5
+        "App Switcher limits memory used by window previews and checks for changes less often while idle. Thanks to @fang2401.": "应用切换器限制了窗口预览的内存用量，并在空闲时降低检查窗口变化的频率。感谢 @fang2401。",
+        "Charge Limit and Fan Control check service status in the background to keep Tina responsive. Thanks to @fang2401.": "充电限制和风扇控制改为在后台检查服务状态，减少 Tina 界面卡顿。感谢 @fang2401。",
+        "Quick Toggles applies Dock auto-hide without restarting the Dock. Thanks to @fang2401.": "快捷开关更改 Dock 自动隐藏设置时无需重启 Dock。感谢 @fang2401。",
+        "Super key retries unconfirmed changes on each keyboard so it can restore the original mappings when turned off.": "超级键会在各个键盘上重试尚未确认的更改，以便关闭时恢复原来的按键映射。",
+        "Cleaning Mode keeps the keyboard locked even when Tina is busy. Press Escape five times to unlock it.": "即使 Tina 忙碌，清洁模式也会保持键盘锁定。连按五次 Escape 即可解锁。",
+        "If the Shelf cannot tell whether a file was saved again or replaced by another file, it asks before opening the replacement and checks it again after you confirm.": "如果暂存架无法判断原文件是重新保存了，还是被其他文件替换了，打开前会先询问你，并在确认后再次核对文件。",
+        "Screenshot cleanup now recognizes private copies from older versions of Tina and leaves unidentified files alone.": "清理截图时，Tina 现在能识别旧版保存的私有副本，并保留无法识别的文件。",
         // 3.21.4
         "Window screenshot filenames now start with the app name unless the template already starts with %app. Thanks to @fang2401.": "窗口截图文件名现在会以应用名开头。如果模板已以 %app 开头，就不会重复添加。感谢 @fang2401。",
         "App Switcher finds windows opened late in a long session on another desktop. Thanks to @JustinFB.": "应用切换器可以找到长时间使用后在其他桌面新开的窗口。感谢 @JustinFB。",
@@ -355,6 +363,14 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.21.5
+        "App Switcher limits memory used by window previews and checks for changes less often while idle. Thanks to @fang2401.": "App 切換器限制了視窗預覽的記憶體用量，並在閒置時降低檢查視窗變化的頻率。感謝 @fang2401。",
+        "Charge Limit and Fan Control check service status in the background to keep Tina responsive. Thanks to @fang2401.": "充電限制和風扇控制改為在背景檢查服務狀態，減少 Tina 介面停頓。感謝 @fang2401。",
+        "Quick Toggles applies Dock auto-hide without restarting the Dock. Thanks to @fang2401.": "快速開關更改 Dock 自動隱藏設定時無需重新啟動 Dock。感謝 @fang2401。",
+        "Super key retries unconfirmed changes on each keyboard so it can restore the original mappings when turned off.": "超級鍵會在各個鍵盤上重試尚未確認的變更，以便關閉時還原原本的按鍵對應。",
+        "Cleaning Mode keeps the keyboard locked even when Tina is busy. Press Escape five times to unlock it.": "即使 Tina 忙碌，清潔模式也會保持鍵盤鎖定。連按五次 Escape 即可解鎖。",
+        "If the Shelf cannot tell whether a file was saved again or replaced by another file, it asks before opening the replacement and checks it again after you confirm.": "如果暫存架無法判斷原檔案是重新儲存了，還是被其他檔案取代了，開啟前會先詢問你，並在確認後再次核對檔案。",
+        "Screenshot cleanup now recognizes private copies from older versions of Tina and leaves unidentified files alone.": "清理截圖時，Tina 現在能辨識舊版儲存的私有副本，並保留無法辨識的檔案。",
         // 3.21.4
         "Window screenshot filenames now start with the app name unless the template already starts with %app. Thanks to @fang2401.": "視窗截圖檔名現在會以應用程式名稱開頭。如果範本已以 %app 開頭，就不會重複加入。感謝 @fang2401。",
         "App Switcher finds windows opened late in a long session on another desktop. Thanks to @JustinFB.": "應用程式切換器可以找到長時間使用後在其他桌面新開的視窗。感謝 @JustinFB。",

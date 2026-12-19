@@ -11,6 +11,19 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.21.5] - 2026-12-20
+
+### Changed
+- App Switcher limits memory used by window previews and checks for changes less often while idle. Thanks to @fang2401.
+- Charge Limit and Fan Control check service status in the background to keep Tina responsive. Thanks to @fang2401.
+
+### Fixed
+- Quick Toggles applies Dock auto-hide without restarting the Dock. Thanks to @fang2401.
+- Super key retries unconfirmed changes on each keyboard so it can restore the original mappings when turned off.
+- Cleaning Mode keeps the keyboard locked even when Tina is busy. Press Escape five times to unlock it.
+- If the Shelf cannot tell whether a file was saved again or replaced by another file, it asks before opening the replacement and checks it again after you confirm.
+- Screenshot cleanup now recognizes private copies from older versions of Tina and leaves unidentified files alone.
+
 ## [3.21.4] - 2026-12-18
 
 ### Changed
