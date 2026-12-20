@@ -52,6 +52,8 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.23.1
+        "Menu Bar Organizer keeps its toggle icon visible and clickable while the hidden section is collapsed, so hidden icons can be expanded again.": "菜单栏图标整理在隐藏区折叠后仍会保留开关图标并可正常点击，方便再次展开隐藏图标。",
         // 3.23.0
         "Charge Limit now supports Apple Silicon MacBooks whose charging is managed by firmware, including models where the older charging keys are unavailable. Thanks to @fang2401.": "充电上限现在支持由固件管理充电的 Apple Silicon MacBook，包括旧充电接口不可用的机型。感谢 @fang2401。",
         "Charge Limit falls back to the legacy charging keys on macOS 27 when the firmware keys are gated.": "在 macOS 27 上固件接口受系统限制时，充电上限会回退到旧的充电接口。",
@@ -373,6 +375,8 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.23.1
+        "Menu Bar Organizer keeps its toggle icon visible and clickable while the hidden section is collapsed, so hidden icons can be expanded again.": "選單列圖示整理在隱藏區收合後仍會保留切換按鈕圖示並可正常點擊，方便再次展開隱藏圖示。",
         // 3.23.0
         "Charge Limit now supports Apple Silicon MacBooks whose charging is managed by firmware, including models where the older charging keys are unavailable. Thanks to @fang2401.": "充電上限現在支援由韌體管理充電的 Apple Silicon MacBook，包括舊充電介面不可用的機型。感謝 @fang2401。",
         "Charge Limit falls back to the legacy charging keys on macOS 27 when the firmware keys are gated.": "在 macOS 27 上韌體介面受系統限制時，充電上限會退回舊的充電介面。",

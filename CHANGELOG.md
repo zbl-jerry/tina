@@ -11,6 +11,11 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.23.1] - 2026-12-20
+
+### Fixed
+- Menu Bar Organizer keeps its toggle icon visible and clickable while the hidden section is collapsed, so hidden icons can be expanded again.
+
 ## [3.23.0] - 2026-12-20
 
 ### Added
