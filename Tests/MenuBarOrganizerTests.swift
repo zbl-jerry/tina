@@ -33,6 +33,23 @@ enum MenuBarOrganizerTests {
         suite.expect(layout(hidden: slot(-500, 1470)).control == slot(970, 38)
                          && layout(hidden: slot(-500, 1470), always: slot(-540)).canKeep(.normalHidden),
                      "folding widens only the invisible spacer while the compact toggle stays on screen")
+        let interleavedToggle = slot(954, 38)
+        let interleavedSpacer = slot(900, 16)
+        let interleavedLayout = layout(control: interleavedToggle, hidden: interleavedSpacer)
+        suite.expect(interleavedLayout.control == interleavedToggle
+                         && interleavedLayout.hiddenDivider == interleavedSpacer
+                         && interleavedLayout.canKeep(.all)
+                         && interleavedLayout.failureReason(for: .all) == nil,
+                     "accept a spacer left of the toggle when another app's icon is ordered between them")
+        let interleavedFolded = MenuBarOrganizerLayout(
+            area: rightOfNotch, displayMinX: 0,
+            control: interleavedToggle,
+            hiddenDivider: CGRect(x: -500, y: 876, width: 1416, height: 24),
+            alwaysHiddenDivider: slot(-540),
+            protectedItem: slot(1100))
+        suite.expect(interleavedFolded.canKeep(.normalHidden)
+                         && interleavedFolded.failureReason(for: .normalHidden) == nil,
+                     "folding remains valid when an interleaved icon sits between the spacer and toggle")
         suite.expect(layout().canKeep(.all), "native section order leaves the organizer and Tina accessible")
         suite.expect(!layout(tina: slot(900)).canKeep(.all), "refuse a separator that would hide Tina")
         suite.expect(!layout(always: slot(980)).canKeep(.all), "refuse crossed dividers")
@@ -41,7 +58,7 @@ enum MenuBarOrganizerTests {
                      "refuse a toggle that overlaps the notch")
         suite.expect(!layout(control: slot(920, 38), hidden: slot(924, 16)).canKeep(.all)
                          && layout(control: slot(920, 38), hidden: slot(924, 16)).failureReason(for: .all) == "hidden_divider_right_of_control",
-                     "refuse a hidden spacer that is not immediately left of the toggle")
+                     "refuse a hidden spacer that overlaps or sits right of the toggle")
         suite.expect(layout(hidden: slot(-500, 1470), always: slot(-540)).canKeep(.normalHidden),
                      "the normal spacer may cover the screen's left edge and push out the other divider")
         suite.expect(!layout(hidden: slot(-500, 1470), always: slot(1000)).canKeep(.normalHidden),
@@ -212,6 +229,37 @@ enum MenuBarOrganizerTests {
                          && snap.visible.map(\.identity.bundleID) == ["com.Snipaste", "com.apple.controlcenter"],
                      "live classification places each movable item in its section and excludes Tina, ghosts, Clock, and BentoBox")
 
+        // Regression: another app can be ordered between the invisible spacer
+        // and the compact toggle when their saved preferred positions interleave.
+        let interleavedWindows = [
+            windows[0],
+            win(2, x: 900, w: 16, pid: ownerPID, owner: "Tina"), // hidden spacer
+            win(91, x: 916, w: 38, pid: 202, owner: "OrbStack"), // interleaved foreign icon
+            win(3, x: 954, w: 38, pid: ownerPID, owner: "Tina"), // compact toggle
+            windows[3],
+            windows[4],
+            windows[5],
+            windows[6],
+        ]
+        let interleavedBundles = bundles.merging([202: "dev.kdrag0n.MacVirt"]) { first, _ in first }
+        let interleavedClassified = Planner.classify(
+            windows: interleavedWindows, bundleIDs: interleavedBundles, ownerPID: ownerPID,
+            hiddenDivider: 2, control: 3, alwaysHiddenDivider: 1, menuBar: menuBar
+        )
+        suite.expect(Planner.hasValidDividers(in: interleavedWindows, ownerPID: ownerPID,
+                                              hiddenDivider: 2, control: 3, alwaysHiddenDivider: 1, menuBar: menuBar)
+                         && interleavedClassified.first(where: { $0.window.id == 91 })?.section == .visible
+                         && interleavedClassified.first(where: { $0.window.id == 6 })?.section == .visible
+                         && interleavedClassified.first(where: { $0.window.id == 5 })?.section == .hidden,
+                     "an icon interleaved between the spacer and toggle keeps hiding valid and stays visible")
+        suite.expect(Planner.verifySectionPlacement(
+                         expectedBySection: [.visible: [win(91, x: 916, w: 38, pid: 202, owner: "OrbStack"),
+                                                         windows[5], windows[6]],
+                                             .hidden: [windows[4]], .alwaysHidden: [windows[3]]],
+                         in: interleavedWindows, ownerPID: ownerPID, hiddenDivider: 2, control: 3,
+                         alwaysHiddenDivider: 1, menuBar: menuBar),
+                     "post-apply verification accepts visible items in the gap between spacer and toggle")
+
         // Relaxed fallback matching works even if Screen Recording changes itemName between saved and live.
         let savedWithoutName = SavedLayout(visible: [SavedItem(identity: ItemID(bundleID: "com.Snipaste", itemName: "", occurrence: 0), displayName: "Snipaste")],
                                            hidden: [], alwaysHidden: [])
@@ -292,10 +340,10 @@ enum MenuBarOrganizerTests {
                                               alwaysHiddenDivider: 1, menuBar: menuBar)
                          && !Planner.hasValidDividers(in: [windows[0]], ownerPID: ownerPID, hiddenDivider: 2, control: 3,
                                                       alwaysHiddenDivider: 1, menuBar: menuBar)
-                         && !Planner.hasValidDividers(in: [windows[0], windows[1], win(3, x: 1000, w: 38, pid: ownerPID, owner: "Tina")],
+                         && !Planner.hasValidDividers(in: [windows[0], windows[1], win(3, x: 880, w: 38, pid: ownerPID, owner: "Tina")],
                                                       ownerPID: ownerPID, hiddenDivider: 2, control: 3,
                                                       alwaysHiddenDivider: 1, menuBar: menuBar),
-                     "hasValidDividers distinguishes healthy dividers from missing, detached, or incomplete anchors")
+                     "hasValidDividers distinguishes healthy dividers from missing, crossing, or incomplete anchors")
         for offset: CGFloat in [3, 4] {
             let dividers = [windows[0],
                             win(2, x: 900, y: offset, w: 24, pid: ownerPID, owner: "Tina"),
@@ -327,6 +375,12 @@ enum MenuBarOrganizerTests {
         suite.expect(Planner.isAlreadyPlaced(wifi, leftOf: nil, in: windows, sectionBounds: visibleBounds, movingAwayIDs: [], requireAdjacent: false)
                          && Planner.isAlreadyPlaced(snipWin, leftOf: wifi, in: windows, sectionBounds: visibleBounds, movingAwayIDs: [], requireAdjacent: false),
                      "visible items already right of the divider in order are recognized as placed without unnecessary drags")
+        let interleavedVisibleBounds = CGFloat(916)...CGFloat.greatestFiniteMagnitude
+        let foreignInGap = win(91, x: 916, w: 38, pid: 202, owner: "OrbStack")
+        suite.expect(Planner.isAlreadyPlaced(foreignInGap, leftOf: nil, in: interleavedWindows,
+                                             sectionBounds: interleavedVisibleBounds,
+                                             movingAwayIDs: [], requireAdjacent: false),
+                     "an icon already in the gap before the toggle counts as visible without being dragged")
 
         layout = layout.removing(itemID: offline.id)
         suite.expect(layout.alwaysHidden.isEmpty, "removing an offline item drops it from the saved layout")
