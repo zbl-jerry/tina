@@ -176,6 +176,18 @@ enum SettingsDirectory {
         return [featured[0]] + featured.dropFirst().filter { !$0.items.isEmpty } + remaining
     }
 
+    /// Compact V3 domain-oriented sidebar (delegated to `SettingsNavigationSupport`
+    /// so the unit test harness exercises the exact same layout builder).
+    static func v3SidebarSections(_ s: Strings,
+                                  language: AppLanguage,
+                                  superKeySource: SuperKeySource = SuperKeyService.shared.source,
+                                  pinnedStorageValues: [String] = [],
+                                  isAvailable: (AppFeature) -> Bool) -> [SettingsSidebarSection] {
+        SettingsNavigationSupport.v3SidebarSections(
+            s, language: language, superKeySource: superKeySource,
+            pinnedStorageValues: pinnedStorageValues, isAvailable: isAvailable)
+    }
+
     static func sidebarItems(_ s: Strings,
                              language: AppLanguage,
                              superKeySource: SuperKeySource = SuperKeyService.shared.source,
@@ -233,6 +245,13 @@ enum SettingsDirectory {
         if state.hardware.keyboardLight {
             items.append(SettingsSearchSupport.keyboardBrightnessShortcutItem(language: language))
         }
+        let nav = SettingsNavigationStrings.localized(language)
+        items.append(SettingsSearchItem(
+            id: .page(.workspace),
+            destination: FeatureSettingsDestination(.workspace),
+            title: nav.workspaceTitle, icon: "square.stack.3d.up",
+            keywords: [nav.sectionWorkspace, nav.workspaceDevOps,
+                       nav.workspaceContent, nav.workspaceMaintenance]))
         return items
     }
 

@@ -7,9 +7,126 @@ import Foundation
 /// The Settings pages. Lives here (without SwiftUI) so the visibility rules
 /// below and the unit tests can reason about pages without pulling UI in.
 enum SettingsPage: Hashable {
-    case general, features, energy, monitor
-    case mouse, switcher, dock, keyDebounce, layoutFix, superKey, autoInputSource, cutPaste, autoQuit, quitProtection, cleaner, uninstaller, urlCleaner, homebrew, appUpdates, media, clipboard, windowLayout, windowPinning, shelf, quickTools, textSnippets, screenshot, radialMenu, commandBar, killProcess, portManager, hostsProfiles, totpAuthenticator, launchpad, macSettings, launchItems, inputRemapping, usageStats, appRepair, automation, notch, notchMascot
+    case general, features, workspace, energy, sound, monitor
+    case mouse, keyboard, windowsDock, files
+    case switcher, dock, keyDebounce, layoutFix, superKey, autoInputSource, cutPaste, autoQuit, quitProtection, cleaner, uninstaller, urlCleaner, homebrew, appUpdates, media, clipboard, windowLayout, windowPinning, shelf, quickTools, textSnippets, screenshot, radialMenu, commandBar, killProcess, portManager, hostsProfiles, totpAuthenticator, launchpad, macSettings, launchItems, inputRemapping, usageStats, appRepair, automation, notch, notchMascot
     case shortcuts, advanced, about, releaseNotes, support
+
+    /// Stable, non-localized identifier persisted in pinned items and backups.
+    var stableIdentifier: String {
+        switch self {
+        case .general: return "general"
+        case .features: return "features"
+        case .workspace: return "workspace"
+        case .energy: return "energy"
+        case .sound: return "sound"
+        case .monitor: return "monitor"
+        case .mouse: return "mouse"
+        case .keyboard: return "keyboard"
+        case .windowsDock: return "windowsDock"
+        case .files: return "files"
+        case .switcher: return "switcher"
+        case .dock: return "dock"
+        case .keyDebounce: return "keyDebounce"
+        case .layoutFix: return "layoutFix"
+        case .superKey: return "superKey"
+        case .autoInputSource: return "autoInputSource"
+        case .cutPaste: return "cutPaste"
+        case .autoQuit: return "autoQuit"
+        case .quitProtection: return "quitProtection"
+        case .cleaner: return "cleaner"
+        case .uninstaller: return "uninstaller"
+        case .urlCleaner: return "urlCleaner"
+        case .homebrew: return "homebrew"
+        case .appUpdates: return "appUpdates"
+        case .media: return "media"
+        case .clipboard: return "clipboard"
+        case .windowLayout: return "windowLayout"
+        case .windowPinning: return "windowPinning"
+        case .shelf: return "shelf"
+        case .quickTools: return "quickTools"
+        case .textSnippets: return "textSnippets"
+        case .screenshot: return "screenshot"
+        case .radialMenu: return "radialMenu"
+        case .commandBar: return "commandBar"
+        case .killProcess: return "killProcess"
+        case .portManager: return "portManager"
+        case .hostsProfiles: return "hostsProfiles"
+        case .totpAuthenticator: return "totpAuthenticator"
+        case .launchpad: return "launchpad"
+        case .macSettings: return "macSettings"
+        case .launchItems: return "launchItems"
+        case .inputRemapping: return "inputRemapping"
+        case .usageStats: return "usageStats"
+        case .appRepair: return "appRepair"
+        case .automation: return "automation"
+        case .notch: return "notch"
+        case .notchMascot: return "notchMascot"
+        case .shortcuts: return "shortcuts"
+        case .advanced: return "advanced"
+        case .about: return "about"
+        case .releaseNotes: return "releaseNotes"
+        case .support: return "support"
+        }
+    }
+
+    init?(stableIdentifier: String) {
+        switch stableIdentifier {
+        case "general": self = .general
+        case "features": self = .features
+        case "workspace": self = .workspace
+        case "energy": self = .energy
+        case "sound": self = .sound
+        case "monitor": self = .monitor
+        case "mouse": self = .mouse
+        case "keyboard": self = .keyboard
+        case "windowsDock": self = .windowsDock
+        case "files": self = .files
+        case "switcher": self = .switcher
+        case "dock": self = .dock
+        case "keyDebounce": self = .keyDebounce
+        case "layoutFix": self = .layoutFix
+        case "superKey": self = .superKey
+        case "autoInputSource": self = .autoInputSource
+        case "cutPaste": self = .cutPaste
+        case "autoQuit": self = .autoQuit
+        case "quitProtection": self = .quitProtection
+        case "cleaner": self = .cleaner
+        case "uninstaller": self = .uninstaller
+        case "urlCleaner": self = .urlCleaner
+        case "homebrew": self = .homebrew
+        case "appUpdates": self = .appUpdates
+        case "media": self = .media
+        case "clipboard": self = .clipboard
+        case "windowLayout": self = .windowLayout
+        case "windowPinning": self = .windowPinning
+        case "shelf": self = .shelf
+        case "quickTools": self = .quickTools
+        case "textSnippets": self = .textSnippets
+        case "screenshot": self = .screenshot
+        case "radialMenu": self = .radialMenu
+        case "commandBar": self = .commandBar
+        case "killProcess": self = .killProcess
+        case "portManager": self = .portManager
+        case "hostsProfiles": self = .hostsProfiles
+        case "totpAuthenticator": self = .totpAuthenticator
+        case "launchpad": self = .launchpad
+        case "macSettings": self = .macSettings
+        case "launchItems": self = .launchItems
+        case "inputRemapping": self = .inputRemapping
+        case "usageStats": self = .usageStats
+        case "appRepair": self = .appRepair
+        case "automation": self = .automation
+        case "notch": self = .notch
+        case "notchMascot": self = .notchMascot
+        case "shortcuts": self = .shortcuts
+        case "advanced": self = .advanced
+        case "about": self = .about
+        case "releaseNotes": self = .releaseNotes
+        case "support": self = .support
+        default: return nil
+        }
+    }
 }
 
 /// Stable, non-localized identities for destinations inside shared Settings
@@ -488,12 +605,22 @@ enum FeatureVisibilitySupport {
     /// always shows (General, Shortcuts, About and friends).
     static func features(for page: SettingsPage) -> [AppFeature] {
         switch page {
+        case .workspace:
+            return SettingsWorkspaceCatalog.allFeatures
         case .energy:
             return [.keepAwake, .brightness, .extraBrightness, .nightWarmth, .bluetoothSleep,
                     .chargeLimit]
+        case .sound:
+            return SettingsDomainCatalog.soundFeatures
         case .monitor: return monitorFeatures
         case .mouse: return [.scrollInverter, .scrollHorizontal, .scrollZoom, .focusFollowsMouse, .smoothScroll, .linearScroll, .scrollSpeed, .mouseAcceleration, .mouseNavigation, .mouseButtonShortcuts,
                              .middleClick, .mouseClickDebounce]
+        case .keyboard:
+            return SettingsDomainCatalog.keyboardFeatures
+        case .windowsDock:
+            return SettingsDomainCatalog.windowsDockFeatures
+        case .files:
+            return SettingsDomainCatalog.filesFeatures
         case .switcher: return [.switcher]
         case .dock: return [.dockPreview, .dockClick, .spacesOrder]
         case .windowLayout: return [.windowLayout, .windowMaximizer]

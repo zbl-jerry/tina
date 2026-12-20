@@ -325,6 +325,8 @@ enum ReleaseDigestTests {
             case .feature(let feature): destination = feature.settingsDestination
             case .page(let page): destination = FeatureSettingsDestination(page)
             case .setting(let anchor): destination = FeatureSettingsDestination(anchor.page, sectionAnchor: anchor)
+            case .pinned(let token):
+                destination = SettingsPin(storageValue: token)?.destination ?? FeatureSettingsDestination(.general)
             }
             return SettingsSidebarItem(id: id, destination: destination, title: title, icon: "circle")
         }

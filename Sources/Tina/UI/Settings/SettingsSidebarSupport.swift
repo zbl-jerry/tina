@@ -9,6 +9,7 @@ struct SettingsSidebarItem: Identifiable {
         case page(SettingsPage)
         case feature(AppFeature)
         case setting(SettingsSectionAnchor)
+        case pinned(String)
     }
 
     let id: ID
@@ -22,6 +23,14 @@ struct SettingsSidebarSection: Identifiable {
     let id: Int
     let title: String
     let items: [SettingsSidebarItem]
+    let storageKey: String?
+
+    init(id: Int, title: String, items: [SettingsSidebarItem], storageKey: String? = nil) {
+        self.id = id
+        self.title = title
+        self.items = items
+        self.storageKey = storageKey
+    }
 }
 
 /// Builds one row per tool, even when several tools share one Settings card.

@@ -227,6 +227,7 @@ enum SettingsBackupSupport {
         DefaultsKey.notchAgentsOptInMigrated,
         DefaultsKey.settingsWindowWidth,
         DefaultsKey.settingsWindowHeight,
+        DefaultsKey.settingsCollapsedSections,
         DefaultsKey.clipboardHistoryWindowWidth,
         DefaultsKey.clipboardHistoryWindowHeight,
         DefaultsKey.clipboardHistoryWindowX,
@@ -286,7 +287,8 @@ enum SettingsBackupSupport {
     static func portableSettings(_ settings: [String: Any]) -> [String: Any] {
         let media = portableMediaSettings(portableNotchDisplay(settings))
         let exceptions = portableAppLists(portableMouseExceptions(media))
-        return exportedAppVolumes(portableDockPreviewRules(portableThumbnailPauseLists(exceptions)))
+        let pins = portablePinnedSettings(exceptions)
+        return exportedAppVolumes(portableDockPreviewRules(portableThumbnailPauseLists(pins)))
     }
 
     /// Validates an incoming file and returns only the keys this build knows
@@ -300,7 +302,16 @@ enum SettingsBackupSupport {
         let allowed = exportKeys()
         let filtered = settings.filter { allowed.contains($0.key) && valueLooksRight($0.key, $0.value) }
         let exceptions = portableAppLists(portableMouseExceptions(portableMediaSettings(filtered)))
-        return portableNotchDisplay(portableDockPreviewRules(portableThumbnailPauseLists(exceptions)))
+        let pins = portablePinnedSettings(exceptions)
+        return portableNotchDisplay(portableDockPreviewRules(portableThumbnailPauseLists(pins)))
+    }
+
+    private static func portablePinnedSettings(_ source: [String: Any]) -> [String: Any] {
+        var settings = source
+        if let raw = settings[DefaultsKey.settingsPinnedItems] as? [String] {
+            settings[DefaultsKey.settingsPinnedItems] = SettingsPinSupport.sanitized(raw)
+        }
+        return settings
     }
 
     private static func portableDockPreviewRules(_ source: [String: Any]) -> [String: Any] {

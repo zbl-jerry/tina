@@ -36,7 +36,8 @@ class SettingsWindow: NSWindow {
     }
 
     private func isPageVisible(_ page: SettingsPage) -> Bool {
-        FeatureVisibilitySupport.isPageVisible(page, isAvailable: { $0.isAvailable })
+        SettingsNavigationSupport.isDestinationReachable(
+            FeatureSettingsDestination(page), isAvailable: { $0.isAvailable })
     }
 
     override func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {

@@ -234,3 +234,147 @@ struct TrailingSwitchToggleStyle: ToggleStyle {
         }
     }
 }
+
+/// One live status entry inside a domain page's top overview legend card.
+struct SettingsLegendItem: Identifiable {
+    let id: String
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+}
+
+/// Shared overview legend card used at the top of multi-feature domain pages
+/// (Mouse & Trackpad, Energy & Display, Sound). Each entry shows a live on/off
+/// indicator dot and jumps directly to its feature card.
+struct SettingsLegendCard: View {
+    let title: String?
+    let items: [SettingsLegendItem]
+
+    init(title: String? = nil, items: [SettingsLegendItem]) {
+        self.title = title
+        self.items = items
+    }
+
+    var body: some View {
+        SettingsCard(title: title) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 4)],
+                      alignment: .leading, spacing: 2) {
+                ForEach(items) { item in
+                    Button(action: item.action) {
+                        HStack(spacing: 10) {
+                            Circle()
+                                .fill(item.isOn ? Color.accentColor : Color.secondary.opacity(0.35))
+                                .frame(width: 8, height: 8)
+                            Text(item.title)
+                                .font(.callout)
+                                .foregroundStyle(item.isOn ? .primary : .secondary)
+                                .lineLimit(1)
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.forward")
+                                .font(.system(size: 9, weight: .semibold))
+                                .foregroundStyle(.tertiary)
+                        }
+                        .padding(.vertical, 6)
+                        .padding(.horizontal, 8)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+}
+
+/// Clickable navigation row used in Workspace and multi-page domain hubs:
+/// icon tile, title, optional badge and caption, status chip, optional pin
+/// button, and a disclosure chevron.
+struct SettingsDomainLinkRow: View {
+    let symbol: String
+    let title: String
+    var badge: String? = nil
+    var caption: String? = nil
+    var statusLabel: String? = nil
+    var statusActive: Bool = false
+    var pin: SettingsPin? = nil
+    var isPinned: Bool = false
+    var pinHelp: String = ""
+    var onTogglePin: (() -> Void)? = nil
+    let open: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Button(action: open) {
+                HStack(spacing: 12) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .frame(width: 26, height: 26)
+                        .background(Color.accentColor.opacity(0.12),
+                                    in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(title)
+                                .foregroundStyle(.primary)
+                            if let badge {
+                                Text(badge)
+                                    .font(.system(size: 8, weight: .bold))
+                                    .foregroundStyle(Color.white)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 1)
+                                    .background(Capsule().fill(Color.accentColor))
+                                    .accessibilityHidden(true)
+                            }
+                        }
+                        if let caption, !caption.isEmpty {
+                            Text(caption)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    Spacer(minLength: 8)
+                    if let statusLabel {
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(statusActive ? Color.accentColor : Color.secondary.opacity(0.35))
+                                .frame(width: 6.5, height: 6.5)
+                            Text(statusLabel)
+                                .font(.caption)
+                                .foregroundStyle(statusActive ? .primary : .secondary)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.primary.opacity(0.05), in: Capsule())
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+
+            if pin != nil, let onTogglePin {
+                Button(action: onTogglePin) {
+                    Image(systemName: isPinned ? "pin.fill" : "pin")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(isPinned ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(pinHelp)
+                .accessibilityLabel(pinHelp)
+            }
+
+            Image(systemName: "chevron.forward")
+                .font(.system(size: 10, weight: .semibold))
+                .foregroundStyle(.tertiary)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 8)
+        .background(hovering ? Color.primary.opacity(0.04) : Color.clear,
+                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .onHover { hovering = $0 }
+    }
+}

@@ -1247,5 +1247,127 @@ enum SettingsFeatureTests {
         suite.expect(Defaults.registeredDefaults[DefaultsKey.preciseVolumeRollerEnabled] as? Bool == false,
                "precise volume roller is opt-in")
 
+        // MARK: V3 Settings navigation, domains, workspace & pinning (#134)
+        let fullV3Sections = SettingsNavigationSupport.v3SidebarSections(
+            .enUS, language: .enUS, superKeySource: .capsLock, pinnedStorageValues: [],
+            isAvailable: { _ in true })
+        let fullV3Items = fullV3Sections.flatMap(\.items)
+        suite.expect(fullV3Items.count == 17 && fullV3Sections.count == 4,
+                     "full 98-feature install collapses into 17 V3 sidebar rows across 4 sections (got \(fullV3Items.count) rows / \(fullV3Sections.count) sections)")
+
+        let essentialSet = FeaturePreset.essential.features
+        let essentialV3Sections = SettingsNavigationSupport.v3SidebarSections(
+            .enUS, language: .enUS, superKeySource: .capsLock, pinnedStorageValues: [],
+            isAvailable: essentialSet.contains)
+        suite.expect(essentialV3Sections.flatMap(\.items).count == 9
+                     && !essentialV3Sections.contains(where: { $0.storageKey == SettingsSidebarSectionID.workspace.rawValue }),
+                     "Essential preset shows 9 direct V3 rows and hides the empty Workspace section")
+
+        let windowsSet = FeaturePreset.windows.features
+        let windowsV3Sections = SettingsNavigationSupport.v3SidebarSections(
+            .enUS, language: .enUS, superKeySource: .capsLock, pinnedStorageValues: [],
+            isAvailable: windowsSet.contains)
+        suite.expect(windowsV3Sections.flatMap(\.items).count == 7,
+                     "Windows preset shows 7 V3 rows")
+
+        let coveredFeatures = Set(
+            AppFeature.features(in: .dynamicIsland)
+            + FeatureVisibilitySupport.monitorFeatures
+            + [.menuBarOrganizer, .diskImageInstaller]
+            + SettingsWorkspaceCatalog.allFeatures
+            + SettingsDomainCatalog.energyFeatures
+            + SettingsDomainCatalog.soundFeatures
+            + SettingsDomainCatalog.mouseFeatures
+            + SettingsDomainCatalog.keyboardFeatures
+            + SettingsDomainCatalog.windowsDockFeatures
+            + SettingsDomainCatalog.filesFeatures
+            + SettingsDomainCatalog.captureFeatures
+            + SettingsDomainCatalog.quickToolsFeatures
+        )
+        suite.expect(coveredFeatures == Set(AppFeature.allCases),
+                     "every AppFeature is accounted for in V3 domains, core, workspace, or hub")
+        suite.expect(SettingsWorkspaceCatalog.allFeatures.count == 16,
+                     "Workspace catalogs all 16 management tools")
+
+        // Pinning lifecycle: toggle, dedupe, 8-item cap, reorder, unavailable filtering
+        var pins: [String] = []
+        let hostsPin = SettingsPin.page(.hostsProfiles)
+        let toggleIn = SettingsPinSupport.toggle(hostsPin, in: pins)
+        suite.expect(toggleIn.added && !toggleIn.limitReached && toggleIn.pins == [hostsPin.storageValue],
+                     "toggling an unpinned tool adds its stable pin id")
+        pins = toggleIn.pins
+        let toggleOut = SettingsPinSupport.toggle(hostsPin, in: pins)
+        suite.expect(!toggleOut.added && !toggleOut.limitReached && toggleOut.pins.isEmpty,
+                     "toggling a pinned tool removes it")
+
+        let nineCandidates: [SettingsPin] = [
+            .page(.hostsProfiles), .page(.homebrew), .page(.portManager), .page(.killProcess),
+            .page(.launchItems), .page(.textSnippets), .page(.automation), .page(.cleaner),
+            .page(.uninstaller),
+        ]
+        let capped = SettingsPinSupport.sanitized(
+            ["bogus", "page:general", "page:features"] + nineCandidates.map(\.storageValue) + [hostsPin.storageValue]
+        )
+        suite.expect(capped.count == SettingsPinSupport.maxPins
+                     && !capped.contains("page:general")
+                     && !capped.contains("page:features")
+                     && capped.first == hostsPin.storageValue,
+                     "sanitized pins drop unknown/non-pinnable entries, deduplicate, and enforce the 8-item cap")
+        let overflow = SettingsPinSupport.toggle(.page(.uninstaller), in: capped)
+        suite.expect(!overflow.added && overflow.limitReached && overflow.pins == capped,
+                     "adding a 9th pin reports limitReached without mutating existing pins")
+        let reordered = SettingsPinSupport.move(fromOffsets: IndexSet(integer: 0), toOffset: 3, in: capped)
+        suite.expect(reordered[2] == hostsPin.storageValue && reordered.count == capped.count,
+                     "moving a pinned entry preserves count and places it at the target index")
+        let filteredPins = SettingsPinSupport.visiblePins(from: capped, isAvailable: { $0 == .homebrew })
+        suite.expect(filteredPins == [.page(.homebrew)],
+                     "unavailable pinned features stay hidden without implicitly installing them")
+
+        // Selection precedence & canonical domain mapping
+        let pinnedV3Sections = SettingsNavigationSupport.v3SidebarSections(
+            .enUS, language: .enUS, superKeySource: .capsLock,
+            pinnedStorageValues: [hostsPin.storageValue],
+            isAvailable: { _ in true })
+        let pinnedV3Items = pinnedV3Sections.flatMap(\.items)
+        suite.expect(
+            SettingsNavigationSupport.sidebarSelection(
+                for: AppFeature.hostsProfiles.settingsDestination, in: pinnedV3Items)
+                == .pinned(hostsPin.storageValue),
+            "a pinned workspace tool highlights its Pinned row in the sidebar")
+        suite.expect(
+            SettingsNavigationSupport.sidebarSelection(
+                for: AppFeature.homebrew.settingsDestination, in: pinnedV3Items)
+                == .page(.workspace),
+            "an unpinned workspace tool highlights the Workspace entry")
+        suite.expect(
+            SettingsNavigationSupport.sidebarSelection(
+                for: AppFeature.mixer.settingsDestination, in: pinnedV3Items)
+                == .page(.sound),
+            "a sound anchor on General highlights the Sound domain row")
+        suite.expect(
+            SettingsNavigationSupport.sidebarSelection(
+                for: AppFeature.switcher.settingsDestination, in: pinnedV3Items)
+                == .page(.windowsDock),
+            "Windows & Dock sub-pages highlight the Windows & Dock domain row")
+        suite.expect(
+            SettingsNavigationSupport.sidebarSelection(
+                for: FeatureSettingsDestination(.releaseNotes), in: pinnedV3Items)
+                == .page(.about),
+            "Release Notes highlights About in the V3 sidebar")
+
+        // Reachability replaces sidebar-row checks for ensureVisiblePage()
+        suite.expect(
+            SettingsNavigationSupport.isDestinationReachable(
+                AppFeature.chargeLimit.settingsDestination, isAvailable: { $0 == .chargeLimit }),
+            "anchored feature destinations remain reachable even when collapsed into a domain row")
+        suite.expect(
+            !SettingsNavigationSupport.isDestinationReachable(
+                AppFeature.chargeLimit.settingsDestination, isAvailable: { _ in false }),
+            "uninstalled anchored feature destinations are reported unreachable")
+        suite.expect(
+            SettingsNavigationSupport.sanitizedCollapsedSections(["core", "preferences", "unknown"])
+                == ["preferences"],
+            "Core can never be persisted as collapsed and unknown section ids are dropped")
+
     }
 }

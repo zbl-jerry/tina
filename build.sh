@@ -596,6 +596,7 @@ if (( TEST )); then
         Sources/Tina/Services/LaunchAtLoginSupport.swift
         Sources/Tina/UI/Settings/SettingsSearchSupport.swift
         Sources/Tina/UI/Settings/SettingsSidebarSupport.swift
+        Sources/Tina/UI/Settings/SettingsNavigationSupport.swift
         Sources/Tina/UI/Settings/FeatureVisibilitySupport.swift
         Sources/Tina/UI/Onboarding/WhatsNewSupport.swift
         Sources/Tina/UI/Settings/SettingsWindow.swift

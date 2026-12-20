@@ -11,6 +11,7 @@ private final class SettingsDirectoryCache {
         let language: AppLanguage
         let superKeySource: SuperKeySource
         let featureRevision: Int
+        let pinnedItems: [String]
     }
 
     private var navigationKey: Key?
@@ -22,13 +23,14 @@ private final class SettingsDirectoryCache {
 
     func navigation(strings: Strings, language: AppLanguage,
                     superKeySource: SuperKeySource, featureRevision: Int,
+                    pinnedItems: [String],
                     isAvailable: (AppFeature) -> Bool) -> [SettingsSidebarSection] {
         let key = Key(language: language, superKeySource: superKeySource,
-                      featureRevision: featureRevision)
+                      featureRevision: featureRevision, pinnedItems: pinnedItems)
         if navigationKey != key {
-            sections = SettingsDirectory.sidebarSections(
+            sections = SettingsDirectory.v3SidebarSections(
                 strings, language: language, superKeySource: superKeySource,
-                isAvailable: isAvailable)
+                pinnedStorageValues: pinnedItems, isAvailable: isAvailable)
             items = sections.flatMap(\.items)
             navigationKey = key
         }
@@ -39,7 +41,7 @@ private final class SettingsDirectoryCache {
                 superKeySource: SuperKeySource, featureRevision: Int,
                 state: SettingsSearchState) -> [SettingsSearchItem] {
         let key = Key(language: language, superKeySource: superKeySource,
-                      featureRevision: featureRevision)
+                      featureRevision: featureRevision, pinnedItems: [])
         if searchKey != key || searchState != state {
             searchItems = SettingsDirectory.searchItems(
                 strings, language: language, superKeySource: superKeySource, state: state)
@@ -68,13 +70,16 @@ struct SettingsView: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var router = SettingsRouter.shared
     @ObservedObject private var features = FeatureRuntime.shared
+    @ObservedObject private var pinStore = SettingsPinStore.shared
     @AppStorage(DefaultsKey.superKeySource) private var superKeySourceRaw =
         SuperKeySource.capsLock.rawValue
     @State private var searchQuery = ""
     @State private var searchState: SettingsSearchState?
     @State private var activeSearchIndex: Int?
     @State private var directoryCache = SettingsDirectoryCache()
-    @State private var collapsedSectionIDs: Set<Int> = []
+    @State private var collapsedSectionKeys: Set<String> = SettingsNavigationSupport.sanitizedCollapsedSections(
+        UserDefaults.standard.stringArray(forKey: DefaultsKey.settingsCollapsedSections) ?? []
+    )
     @State private var navigationFromSidebar = false
     /// The row just picked in the sidebar, until the router has taken it.
     @State private var sidebarPick: SettingsSidebarItem.ID?
@@ -107,6 +112,7 @@ struct SettingsView: View {
             strings: l10n.s, language: l10n.language,
             superKeySource: SuperKeySource.sanitized(superKeySourceRaw),
             featureRevision: features.revision,
+            pinnedItems: pinStore.rawPins,
             isAvailable: { features.isAvailable($0) })
     }
 
@@ -118,9 +124,8 @@ struct SettingsView: View {
     private var sidebarSelection: Binding<SettingsSidebarItem.ID?> {
         Binding(
             get: {
-                sidebarPick ?? SettingsSidebarSupport.selection(
-                    for: router.destination, in: sidebarItems,
-                    preferredID: router.sidebarFeature.map { .feature($0) })
+                sidebarPick ?? SettingsNavigationSupport.sidebarSelection(
+                    for: router.destination, in: sidebarItems)
             },
             // The list sets its selection during a view update, where the
             // router must not publish, so the pick is routed once it ends.
@@ -211,6 +216,20 @@ struct SettingsView: View {
                 }
                 .disabled(!router.canGoForward(isPageVisible: isPageVisible))
                 .help(strings.forward)
+            }
+            if let activePin = SettingsPinSupport.pin(for: router.destination) {
+                ToolbarItem(placement: .automatic) {
+                    let strings = SettingsNavigationStrings.localized(l10n.language)
+                    let isPinned = pinStore.isPinned(activePin)
+                    let label = isPinned ? strings.unpinAction : strings.pinAction
+                    Button {
+                        pinStore.toggle(activePin)
+                    } label: {
+                        Label(label, systemImage: isPinned ? "pin.fill" : "pin")
+                    }
+                    .tint(isPinned ? Color.accentColor : nil)
+                    .help(label)
+                }
             }
         }
         .frame(minWidth: 772, maxWidth: .infinity, minHeight: 528, maxHeight: .infinity)
@@ -339,8 +358,7 @@ struct SettingsView: View {
 
     private var selectedSidebarItem: SettingsSidebarItem.ID? {
         let items = sidebarItems
-        return SettingsSidebarSupport.selection(for: router.destination, in: items,
-                                                preferredID: router.sidebarFeature.map { .feature($0) })
+        return SettingsNavigationSupport.sidebarSelection(for: router.destination, in: items)
             ?? items.first?.id
     }
 
@@ -353,20 +371,40 @@ struct SettingsView: View {
         guard let selected = selectedSidebarItem,
               let section = sidebarSections.first(where: { section in
                   section.items.contains(where: { $0.id == selected })
-              }) else { return }
-        collapsedSectionIDs.remove(section.id)
+              }),
+              let key = section.storageKey else { return }
+        if collapsedSectionKeys.remove(key) != nil {
+            persistCollapsedSections()
+        }
+    }
+
+    private func toggleSectionCollapsed(_ key: String) {
+        guard key != SettingsSidebarSectionID.core.rawValue else { return }
+        if !collapsedSectionKeys.insert(key).inserted {
+            collapsedSectionKeys.remove(key)
+        }
+        persistCollapsedSections()
+    }
+
+    private func persistCollapsedSections() {
+        UserDefaults.standard.set(collapsedSectionKeys.sorted(),
+                                  forKey: DefaultsKey.settingsCollapsedSections)
     }
 
     @ViewBuilder
     private var normalSidebarRows: some View {
         let sections = sidebarSections
         let items = directoryCache.items
-        let selectedID = SettingsSidebarSupport.selection(for: router.destination, in: items,
-                                                          preferredID: router.sidebarFeature.map { .feature($0) })
+        let selectedID = SettingsNavigationSupport.sidebarSelection(for: router.destination, in: items)
+        let navStrings = SettingsNavigationStrings.localized(l10n.language)
         ForEach(sections) { section in
+            let sectionKey = section.storageKey ?? String(section.id)
+            let isCollapsible = sectionKey != SettingsSidebarSectionID.core.rawValue
+            let isCollapsed = isCollapsible && collapsedSectionKeys.contains(sectionKey)
             Section {
-                if !collapsedSectionIDs.contains(section.id) {
+                if !isCollapsed {
                     ForEach(section.items) { item in
+                        let pin = SettingsPinSupport.pin(for: item.destination)
                         HStack(spacing: 9) {
                             Image(systemName: item.icon)
                                 .foregroundStyle(selectedID == item.id
@@ -377,24 +415,38 @@ struct SettingsView: View {
                         .tag(item.id)
                         .id(item.id)
                         .help(item.title)
+                        .contextMenu {
+                            if case .pinned(let rawPin) = item.id,
+                               let existing = SettingsPin(storageValue: rawPin) {
+                                Button(navStrings.unpinAction) {
+                                    pinStore.toggle(existing)
+                                }
+                            } else if let pin {
+                                let pinned = pinStore.isPinned(pin)
+                                Button(pinned ? navStrings.unpinAction : navStrings.pinAction) {
+                                    pinStore.toggle(pin)
+                                }
+                            }
+                        }
                     }
                 }
             } header: {
-                Button {
-                    if !collapsedSectionIDs.insert(section.id).inserted {
-                        collapsedSectionIDs.remove(section.id)
+                if isCollapsible {
+                    Button {
+                        toggleSectionCollapsed(sectionKey)
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: isCollapsed ? "chevron.right" : "chevron.down")
+                                .font(.system(size: 9, weight: .semibold))
+                                .frame(width: 12)
+                            Text(section.title)
+                        }
+                        .contentShape(Rectangle())
                     }
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: collapsedSectionIDs.contains(section.id)
-                            ? "chevron.right" : "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
-                            .frame(width: 12)
-                        Text(section.title)
-                    }
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                } else {
+                    Text(section.title)
                 }
-                .buttonStyle(.plain)
             }
         }
     }
@@ -557,33 +609,35 @@ struct SettingsView: View {
                        sidebarFeature: suggestion.item.feature)
     }
 
-    /// The selected page can leave the sidebar when its last feature is
-    /// switched off in the hub; fall back to the hub itself, where the
-    /// feature can be brought back.
+    /// The selected page can leave when its last feature is switched off in the
+    /// hub; fall back to the hub itself, where the feature can be brought back.
+    /// Reachability checks the full destination catalog rather than the
+    /// shortened V3 sidebar rows so anchored deep links stay valid.
     private func ensureVisiblePage() {
         if !isPageVisible(router.page) {
             router.page = .features
             return
         }
         guard router.destination.sectionAnchor != nil,
-              !sidebarItems.contains(where: { $0.destination == router.destination }) else { return }
+              !SettingsNavigationSupport.isDestinationReachable(
+                router.destination, isAvailable: { $0.isAvailable }) else { return }
         switch router.page {
         case .general:
             // General stays visible when one of its tools is uninstalled.
             router.request(FeatureSettingsDestination(.general), replacingVisit: true)
         case .energy:
-            // Energy has no overview row. A history visit to an uninstalled
-            // tool should show another available tool, not an empty detail.
-            if let available = sidebarItems.first(where: { $0.destination.page == .energy }) {
-                router.request(available.destination, replacingVisit: true)
-            }
+            // Energy stays visible while any energy feature remains installed.
+            router.request(FeatureSettingsDestination(.energy), replacingVisit: true)
         default:
             break
         }
     }
 
     private func isPageVisible(_ page: SettingsPage) -> Bool {
-        FeatureVisibilitySupport.isPageVisible(page, isAvailable: { $0.isAvailable })
+        if page == .quickTools {
+            return SettingsDomainCatalog.quickToolsFeatures.contains(where: { $0.isAvailable })
+        }
+        return FeatureVisibilitySupport.isPageVisible(page, isAvailable: { $0.isAvailable })
     }
 
     @ViewBuilder
@@ -591,20 +645,29 @@ struct SettingsView: View {
         switch router.page {
         case .general:
             if let anchor = router.destination.sectionAnchor,
-               [.panelConfiguration, .mixer, .soundOutputSwitcher,
-                .audioPriority, .musicBlocking, .captions].contains(anchor),
-               sidebarItems.contains(where: { $0.destination == router.destination }) {
-                GeneralToolSettings(anchor: anchor)
+               SettingsNavigationSupport.isDestinationReachable(router.destination, isAvailable: { $0.isAvailable }) {
+                if anchor == .panelConfiguration {
+                    GeneralToolSettings(anchor: .panelConfiguration)
+                } else if SettingsDomainCatalog.soundAnchors.contains(anchor) {
+                    SoundDomainSettings()
+                } else {
+                    GeneralSettings()
+                }
             } else {
                 GeneralSettings()
             }
         case .features: FeatureHubSettings()
+        case .workspace: WorkspaceSettings()
+        case .sound: SoundDomainSettings()
+        case .keyboard: KeyboardDomainSettings()
+        case .windowsDock: WindowsDockDomainSettings()
+        case .files: FilesDomainSettings()
         case .textSnippets: TextSnippetsSettings()
         case .notch: NotchSettings()
         case .notchMascot: NotchMascotSettings()
         case .radialMenu: RadialMenuSettings()
         case .commandBar: CommandBarSettings()
-        case .energy: EnergySettings(focus: router.destination.sectionAnchor)
+        case .energy: EnergySettings(focus: nil)
         case .monitor: MonitorSettings()
         case .mouse: MouseSettings()
         case .switcher: SwitcherSettings()
@@ -767,6 +830,36 @@ struct AboutSettings: View {
             }
 
             UpdatesView()
+
+            Section {
+                Button {
+                    SettingsRouter.shared.page = .releaseNotes
+                } label: {
+                    HStack {
+                        Label(l10n.s.tabReleaseNotes, systemImage: "sparkles")
+                        Spacer()
+                        Image(systemName: "chevron.forward")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    SettingsRouter.shared.page = .support
+                } label: {
+                    HStack {
+                        Label(l10n.s.tabSupport, systemImage: "heart.fill")
+                        Spacer()
+                        Image(systemName: "chevron.forward")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tertiary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
         .formStyle(.grouped)
     }

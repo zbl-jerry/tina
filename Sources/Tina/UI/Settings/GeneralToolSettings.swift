@@ -237,7 +237,7 @@ private struct MenuBarIconNameField: View {
     }
 }
 
-private struct MusicBlockingSettings: View {
+struct MusicBlockingSettings: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var musicBlocker = MusicLaunchBlocker.shared
