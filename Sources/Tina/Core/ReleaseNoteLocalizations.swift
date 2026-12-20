@@ -52,6 +52,12 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.23.0
+        "Charge Limit now supports Apple Silicon MacBooks whose charging is managed by firmware, including models where the older charging keys are unavailable. Thanks to @fang2401.": "充电上限现在支持由固件管理充电的 Apple Silicon MacBook，包括旧充电接口不可用的机型。感谢 @fang2401。",
+        "Charge Limit falls back to the legacy charging keys on macOS 27 when the firmware keys are gated.": "在 macOS 27 上固件接口受系统限制时，充电上限会回退到旧的充电接口。",
+        "Charge Limit shows its firmware notice in every supported language.": "充电上限的固件提示现在支持所有界面语言。",
+        "Charge Limit releases a firmware-managed limit after a reboot or an update that changes the key layout.": "重启或更新导致充电接口变化后，充电上限会解除由固件管理的限制。",
+        // 3.22.0
         "Cleaner now shows disk usage by project and Git worktree. Choose which build files to move to the Trash, or copy or export the report without removing anything.": "清理器新增「开发者空间」，可按项目和 Git 工作树查看磁盘占用。你可以手动选择要移入废纸篓的构建产物，也可以只复制或导出分析报告。",
         "AI Agents can open Developer Storage from a project card when Tina knows the exact working folder.": "AI 智能体识别到确切的工作目录后，你可以从项目卡片打开「开发者空间」。",
         "Menu Bar Organizer now uses its toggle to separate visible and hidden icons, freeing up the space taken by the divider.": "菜单栏图标整理现在用开关按钮分隔显示和隐藏的图标，省去了分隔线占用的空间。",
@@ -367,6 +373,12 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.23.0
+        "Charge Limit now supports Apple Silicon MacBooks whose charging is managed by firmware, including models where the older charging keys are unavailable. Thanks to @fang2401.": "充電上限現在支援由韌體管理充電的 Apple Silicon MacBook，包括舊充電介面不可用的機型。感謝 @fang2401。",
+        "Charge Limit falls back to the legacy charging keys on macOS 27 when the firmware keys are gated.": "在 macOS 27 上韌體介面受系統限制時，充電上限會退回舊的充電介面。",
+        "Charge Limit shows its firmware notice in every supported language.": "充電上限的韌體提示現在支援所有介面語言。",
+        "Charge Limit releases a firmware-managed limit after a reboot or an update that changes the key layout.": "重新啟動或更新導致充電介面變化後，充電上限會解除由韌體管理的限制。",
+        // 3.22.0
         "Cleaner now shows disk usage by project and Git worktree. Choose which build files to move to the Trash, or copy or export the report without removing anything.": "清理器新增「開發者空間」，可按專案和 Git 工作樹查看磁碟用量。你可以手動選擇要移至垃圾桶的建置產物，也可以只複製或匯出分析報告。",
         "AI Agents can open Developer Storage from a project card when Tina knows the exact working folder.": "AI 智慧代理辨識出確切的工作目錄後，你可以從專案卡片開啟「開發者空間」。",
         "Menu Bar Organizer now uses its toggle to separate visible and hidden icons, freeing up the space taken by the divider.": "選單列圖示整理現在用切換按鈕分隔顯示與隱藏的圖示，省去了分隔線佔用的空間。",
