@@ -589,7 +589,14 @@ private final class ChargeLimitMarker {
             && (info.st_mode & mode_t(0o077)) == 0 && info.st_nlink == 1
     }
 
-    func create() -> Bool {
+    var firmwareTarget: Int? {
+        guard exists(), let text = try? String(contentsOfFile: path, encoding: .utf8),
+              text.hasPrefix("firmware:"), let target = Int(text.dropFirst(9)),
+              (ChargeLimitPolicy.minimumPercent..<100).contains(target) else { return nil }
+        return target
+    }
+
+    func create(firmwareTarget: Int? = nil) -> Bool {
         guard !exists() else { return false }
         let descriptor = Darwin.open(path,
                                      O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW,
@@ -603,7 +610,8 @@ private final class ChargeLimitMarker {
             _ = unlink(path)
             return false
         }
-        let bytes = Array("v1\n".utf8)
+        let record = firmwareTarget.map { "firmware:\($0)" } ?? "v1\n"
+        let bytes = Array(record.utf8)
         let written = bytes.withUnsafeBytes { Darwin.write(descriptor, $0.baseAddress, $0.count) }
         let synced = fsync(descriptor) == 0
         Darwin.close(descriptor)
@@ -714,6 +722,14 @@ private final class ChargeLimitController {
         guard marker.exists() else { return true }
         guard let hardware = resolvedHardware() else { return false }
         do {
+            if hardware.keySet == .firmware {
+                guard let target = marker.firmwareTarget else { return false }
+                let current = try hardware.readFirmware()
+                if current.matches(target) { try hardware.setFirmwareLimit(nil) }
+                // A different active range belongs to another controller.
+                return marker.remove()
+            }
+            guard marker.firmwareTarget == nil else { return false }
             // Never write when the key already allows charging: another tool
             // may own the inhibit state.
             if try hardware.read().isInhibited {
@@ -727,10 +743,51 @@ private final class ChargeLimitController {
         }
     }
 
+    private func enforceFirmware(_ hardware: ChargeLimitHardware,
+                                 _ configuration: ChargeLimitConfiguration) -> ChargeLimitResponse {
+        do {
+            let reading = try hardware.read()
+            guard reading.battery.hasBattery, let current = reading.firmware else {
+                return .failure(.unsupportedHardware, status: snapshot())
+            }
+            if chargeToFull && ChargeLimitPolicy.fullChargeRequestIsDone(
+                percent: reading.battery.percent, isFullyCharged: reading.battery.isFullyCharged) {
+                chargeToFull = false
+            }
+            let target = FirmwareChargeLimit.target(upper: configuration.upperPercent, chargeToFull: chargeToFull)
+            if current.active {
+                guard let owned = marker.firmwareTarget, current.matches(owned) else {
+                    _ = marker.remove()
+                    return .failure(.alreadyControlled, status: snapshot())
+                }
+            }
+            if !current.matches(target) {
+                // Release the previous range before recording a new one. A
+                // crash after activation must leave a durable recovery record.
+                guard restoreCharging() else { return .failure(.controlFailed, status: snapshot()) }
+                if let target {
+                    guard try !hardware.readFirmware().active, marker.create(firmwareTarget: target)
+                    else { return .failure(.controlFailed, status: snapshot()) }
+                    try hardware.setFirmwareLimit(target)
+                }
+            } else if !current.active && marker.exists() {
+                _ = marker.remove()
+            }
+            let verified = try hardware.read()
+            guard verified.firmware?.matches(target) == true else { throw FirmwareChargeLimit.Failure.verification }
+            return .success(status(from: verified, configuration: configuration))
+        } catch {
+            let restored = restoreCharging()
+            return .failure(restored && error is FirmwareChargeLimit.Failure ? .verificationFailed : .controlFailed,
+                            status: snapshot())
+        }
+    }
+
     private func enforce(_ configuration: ChargeLimitConfiguration) -> ChargeLimitResponse {
         guard let hardware = resolvedHardware() else {
             return .failure(.unsupportedHardware)
         }
+        if hardware.keySet == .firmware { return enforceFirmware(hardware, configuration) }
         do {
             var reading = try hardware.read()
             if chargeToFull,

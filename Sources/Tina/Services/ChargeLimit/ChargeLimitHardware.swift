@@ -6,7 +6,7 @@ import IOKit
 import IOKit.ps
 
 /// Reads the battery and owns the only SMC write this feature can perform:
-/// the charging-inhibit state, in the two layouts Apple Silicon MacBooks
+/// the charging-inhibit state, in the layouts Apple Silicon MacBooks
 /// expose. There is no arbitrary key or byte entry point.
 final class ChargeLimitHardware {
     enum HardwareError: Error {
@@ -19,6 +19,7 @@ final class ChargeLimitHardware {
         /// One entry per key in the set, in `keyNames` order.
         let inhibitedStates: [Bool]
 
+        var firmware: FirmwareChargeLimit?
         var isInhibited: Bool { inhibitedStates.contains(true) }
         var agrees: Bool { inhibitedStates.allSatisfy { $0 == inhibitedStates.first } }
     }
@@ -34,22 +35,36 @@ final class ChargeLimitHardware {
         var keys: [String: SMCClient.Key] = [:]
         for name in variant.keyNames {
             guard let key = client.key(named: name) else { return nil }
+            if variant == .firmware {
+                guard ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27,
+                      key.dataSize == (name == "bfF0" ? 1 : 4),
+                      key.dataType.trimmingCharacters(in: .whitespaces) == (name == "bfF0" ? "ui8" : "ui32")
+                else { return nil }
+            }
             keys[name] = key
         }
         self.client = client
         self.variant = variant
         self.keys = keys
+        if variant == .firmware, (try? readFirmware()) == nil { return nil }
     }
 
     /// A read-only answer for the feature catalog and the card's unsupported
     /// state. Cost is one AppleSMC open per process.
-    static let hasChargeControl: Bool = ChargeLimitHardware() != nil
+    static let detectedVariant = ChargeLimitHardware()?.keySet
+    static var hasChargeControl: Bool { detectedVariant != nil }
 
     var keySet: ChargeControlKeySet { variant }
 
     // MARK: - Reads
 
     func read() throws -> Reading {
+        if variant == .firmware {
+            let state = try readFirmware()
+            let battery = Self.readBattery()
+            let holding = state.active && battery.isPluggedIn && !battery.isCharging && battery.percent > state.lower
+            return Reading(battery: battery, inhibitedStates: [holding], firmware: state)
+        }
         var states: [Bool] = []
         for name in variant.keyNames {
             guard let key = keys[name], let bytes = client.readBytes(key),
@@ -131,11 +146,32 @@ final class ChargeLimitHardware {
         }
     }
 
+    func readFirmware() throws -> FirmwareChargeLimit {
+        func bytes(_ name: String) -> [UInt8]? { keys[name].flatMap(client.readBytes) }
+        guard variant == .firmware, let flag = bytes("bfF0"), let upper = bytes("bfD0"),
+              let lower = bytes("bfE0"),
+              let state = FirmwareChargeLimit(flag: flag, upper: upper, lower: lower)
+        else { throw HardwareError.unsupported }
+        return state
+    }
+
+    func setFirmwareLimit(_ target: Int?) throws {
+        guard variant == .firmware else { throw HardwareError.unsupported }
+        try FirmwareChargeLimit.apply(target, write: { name, bytes in
+            guard let key = keys[name] else { throw HardwareError.unsupported }
+            try client.writeBytes(bytes, to: key)
+        }, read: {
+            Thread.sleep(forTimeInterval: 0.05)
+            return try self.readFirmware()
+        })
+    }
+
     // MARK: - Write
 
     /// Writes the inhibit state and verifies it by reading every key back. On a
     /// mismatch the caller is expected to put charging back immediately.
     func setInhibited(_ inhibit: Bool) throws {
+        guard variant != .firmware else { throw HardwareError.unsupported }
         for step in variant.payload(inhibit: inhibit) {
             guard let key = keys[step.key] else { throw HardwareError.unsupported }
             try client.writeBytes(step.bytes, to: key)

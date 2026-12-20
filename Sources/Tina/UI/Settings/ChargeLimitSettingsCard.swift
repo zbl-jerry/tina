@@ -19,7 +19,8 @@ struct ChargeLimitSettingsCard: View {
         SettingsCard(title: strings.title) {
             if ChargeLimitHardware.hasChargeControl {
                 SettingsRow(symbol: "battery.75percent", title: strings.toggle,
-                            caption: strings.caption) {
+                            caption: ChargeLimitHardware.detectedVariant == .firmware
+                                ? ChargeLimitStrings.firmwareNotice(l10n.language) : strings.caption) {
                     Toggle(strings.toggle, isOn: $enabled)
                         .labelsHidden()
                 }
@@ -55,11 +56,18 @@ struct ChargeLimitSettingsCard: View {
 
     private var upperPercent: Int { Defaults.sanitizedChargeLimitPercent(percent) }
 
+    private var resumePercent: Int {
+        if ChargeLimitHardware.detectedVariant == .firmware {
+            return FirmwareChargeLimit.lowerBound(upperPercent)
+        }
+        return ChargeLimitPolicy.lowerBound(forUpper: upperPercent)
+    }
+
     private var limitRow: some View {
         VStack(alignment: .leading, spacing: 6) {
             SettingsRow(symbol: "slider.horizontal.3", title: strings.upperLimit,
-                        caption: String(format: strings.lowerBoundFormat,
-                                        ChargeLimitPolicy.lowerBound(forUpper: upperPercent))) {
+                        caption: ChargeLimitHardware.detectedVariant == .firmware && upperPercent == 100
+                            ? nil : String(format: strings.lowerBoundFormat, resumePercent)) {
                 Text("\(upperPercent)%")
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
@@ -114,6 +122,7 @@ struct ChargeLimitSettingsCard: View {
         }
         if let percent = service.status.percent {
             if service.status.chargeToFull { return strings.chargeToFullActive }
+            if service.status.variant == .firmware && !service.status.isPluggedIn { return strings.onBattery }
             if service.status.isInhibited { return String(format: strings.holdingFormat, percent) }
             if service.status.isCharging {
                 return String(format: strings.chargingFormat, upperPercent)

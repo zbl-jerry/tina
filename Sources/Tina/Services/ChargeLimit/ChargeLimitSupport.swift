@@ -28,7 +28,10 @@ enum ChargeControlKeySet: String, Codable, Equatable {
     /// `CH0B` and `CH0C`, one ui8 each: 0 enables charging, 2 inhibits it.
     case chargingFlags = "CH0B+CH0C"
 
+    case firmware = "bfF0+bfD0+bfE0"
+
     static func detect(hasKey: (String) -> Bool) -> ChargeControlKeySet? {
+        if Self.firmware.keyNames.allSatisfy(hasKey) { return .firmware }
         if hasKey("CHTE") { return .chargingState }
         if hasKey("CH0B") && hasKey("CH0C") { return .chargingFlags }
         return nil
@@ -36,6 +39,7 @@ enum ChargeControlKeySet: String, Codable, Equatable {
 
     var keyNames: [String] {
         switch self {
+        case .firmware: return ["bfF0", "bfD0", "bfE0"]
         case .chargingState: return ["CHTE"]
         case .chargingFlags: return ["CH0B", "CH0C"]
         }
@@ -46,6 +50,7 @@ enum ChargeControlKeySet: String, Codable, Equatable {
     /// `writeBytes` and reads the same bytes back for verification.
     func payload(inhibit: Bool) -> [(key: String, bytes: [UInt8])] {
         switch self {
+        case .firmware: return []
         case .chargingState:
             return [("CHTE", inhibit ? [0x01, 0x00, 0x00, 0x00] : [0x00, 0x00, 0x00, 0x00])]
         case .chargingFlags:
@@ -60,6 +65,7 @@ enum ChargeControlKeySet: String, Codable, Equatable {
     /// unknown value is never mistaken for "charging allowed" and overwritten.
     func isInhibited(_ bytes: [UInt8]) -> Bool? {
         switch self {
+        case .firmware: return nil
         case .chargingState:
             guard bytes.count == 4 else { return nil }
             return bytes.contains { $0 != 0 }
@@ -118,5 +124,54 @@ enum ChargeLimitPolicy {
     /// longer reports a separate charged flag.
     static func fullChargeRequestIsDone(percent: Int, isFullyCharged: Bool) -> Bool {
         isFullyCharged || percent >= 100
+    }
+}
+
+/// Firmware stores percentages as little-endian ui32, unlike ordinary SMC ui32.
+struct FirmwareChargeLimit: Equatable {
+    let active: Bool
+    let upper: Int
+    let lower: Int
+
+    static func target(upper: Int, chargeToFull: Bool) -> Int? {
+        chargeToFull || upper == 100 ? nil : upper
+    }
+
+    static func lowerBound(_ upper: Int) -> Int {
+        upper - ChargeLimitPolicy.hysteresisPercent
+    }
+
+    init?(flag: [UInt8], upper: [UInt8], lower: [UInt8]) {
+        func percent(_ bytes: [UInt8]) -> Int? {
+            guard bytes.count == 4, bytes[0] <= 100, bytes.dropFirst().allSatisfy({ $0 == 0 }) else { return nil }
+            return Int(bytes[0])
+        }
+        guard flag == [0] || flag == [2], let high = percent(upper), let low = percent(lower),
+              flag == [0] || low < high else { return nil }
+        active = flag == [2]
+        self.upper = high
+        self.lower = low
+    }
+
+    func matches(_ target: Int?) -> Bool {
+        guard let target else { return !active }
+        return active && upper == target && lower == Self.lowerBound(target)
+    }
+
+    enum Failure: Error { case invalid, verification }
+
+    static func apply(_ target: Int?, write: (String, [UInt8]) throws -> Void,
+                      read: () throws -> FirmwareChargeLimit) throws {
+        if let target, !(ChargeLimitPolicy.minimumPercent..<100).contains(target) { throw Failure.invalid }
+        try write("bfF0", [0])
+        guard try !read().active else { throw Failure.verification }
+        guard let target else { return }
+        try write("bfD0", [UInt8(target), 0, 0, 0])
+        try write("bfE0", [UInt8(lowerBound(target)), 0, 0, 0])
+        let staged = try read()
+        guard !staged.active, staged.upper == target, staged.lower == lowerBound(target)
+        else { throw Failure.verification }
+        try write("bfF0", [2])
+        guard try read().matches(target) else { throw Failure.verification }
     }
 }

@@ -26,6 +26,14 @@ struct ChargeLimitStrings {
     let errorControlFailed: String
     let errorVerificationFailed: String
     let runningWhileTina: String
+
+    static func firmwareNotice(_ language: AppLanguage) -> String {
+        switch language {
+        case .zhHans: return "固件控制（测试版）。超过上限时可能暂时使用电池供电。设为 100% 可解除限制。请勿同时使用其他限充工具。"
+        case .zhTW, .zhHK: return "韌體控制（測試版）。超過上限時可能暫時使用電池供電。設為 100% 可解除限制。請勿同時使用其他充電限制工具。"
+        default: return "Firmware control (beta). The Mac may draw battery power above the limit. Set 100% to release it. Use only one charge manager."
+        }
+    }
 }
 
 extension FeatureStrings {

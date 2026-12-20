@@ -49,8 +49,7 @@ Deliberately not in this version, matching the issue's MVP:
 - Running from the battery, or cutting wall power (batt's "adapter mode").
 - Bypassing the system's own charge policy, calibration, MagSafe LED control.
 - Automatic lower-limit deltas, schedules or CLI/daemon control.
-- The firmware-managed limit keys (`bfF0`/`bfD0`/`bfE0`) used by newer
-  firmware; see limitations.
+
 
 ## How it works
 
@@ -63,8 +62,17 @@ Deliberately not in this version, matching the issue's MVP:
 | Tahoe-era state key | `CHTE` (ui32) | `00 00 00 00` | `01 00 00 00` |
 | Older flag pair | `CH0B`, `CH0C` (ui8) | `00` | `02` |
 
-Tina probes `CHTE` first, then the pair. A Mac that exposes neither is treated
-as unsupported. The probe is read-only and runs once per process.
+Tina checks for the complete firmware trio before the legacy keys. The app
+checks metadata and readable values without testing a write. On macOS 27
+the firmware path is gated off. See [batt compatibility](https://github.com/charlie0129/batt/blob/main/docs/compatibility.md).
+
+For firmware control the helper records the intended target before activation,
+disables bfF0, stages the upper (bfD0) and lower (bfE0) percentages in
+little-endian format, verifies both, activates and checks the resulting range.
+The lower bound is five points below the upper, including 55 for 60. A 100%
+target or a one-shot full charge releases the limit. An active range without
+a matching record is left alone. Do not run multiple charge managers together.
+The recovery record in /var/run does not survive reboot.
 
 The investigation Mac (Mac16,1, macOS 15.7.7, firmware `mBoot-18000.120.36`)
 exposes `CHTE` but **not** `bfF0`/`bfE0`, so the firmware-managed path is not
@@ -72,7 +80,7 @@ used. `CH0B`/`CH0C` are absent there, and `CH0J`/`CHIE` (adapter keys) are
 present but intentionally unused because this version never runs the Mac from
 the battery.
 
-### Enforcement
+### Legacy enforcement
 
 1. The app registers the existing daemon and sends a policy:
    `{ upperPercent, chargeToFull }`.
@@ -99,7 +107,7 @@ The helper only acts while a client session is open. Charging is put back when:
 - the app is uninstalled (`--uninstall` and the in-app uninstall both call the
   same synchronous restore before unregistering the daemon).
 
-The marker is what makes "put it back" safe: Tina only writes "allow charging"
+For legacy control the marker is what makes "put it back" safe: Tina only writes "allow charging"
 when its own marker says Tina stopped it, so another tool that holds the same
 key is left alone. The marker is root-owned, mode 0600, and created only after
 a successful inhibit. If it cannot be created, charging is restored immediately
@@ -116,12 +124,10 @@ charges the battery as macOS would.
   on that firmware; the feature reports an error and restores charging rather
   than pretending to hold a limit. **Unverified here:** the development Mac runs
   macOS 15.7.7.
-- **Firmware-managed keys are not implemented.** On firmware that exposes
-  `bfF0`/`bfD0`/`bfE0`, Apple could enforce the limit even while Tina is not
-  running. That is a better long-term backend but cannot be exercised on the
-  investigation Mac, so it is left for a follow-up with the appropriate
-  hardware.
-- **No drain.** Above the limit, the battery simply stays where it is while
+- **Firmware mode.** The system may temporarily draw battery power above
+  the limit. On Mac14,9 with macOS 15.8.3, detection and reads were verified.
+  Actual charging, sleep behavior and restore require hardware validation.
+- **Legacy mode only.** Above the limit, the battery simply stays where it is while
   plugged in; macOS may still report "not charging". Tina does not cut wall
   power, so the level cannot fall on its own.
 - **Only while Tina runs.** Quitting Tina restores normal charging. Persisting

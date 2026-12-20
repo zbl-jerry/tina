@@ -115,7 +115,61 @@ enum ChargeLimitTests {
                      "a failed registration still applies an enabled helper and errors in every other state")
     }
 
+    private static func firmwareChecks(_ suite: TestSuite) {
+        let keys = ["bfF0", "bfD0", "bfE0"]
+        suite.expect(ChargeControlKeySet.detect(hasKey: keys.contains) == .firmware, "firmware trio detected")
+        for missing in keys {
+            suite.expect(ChargeControlKeySet.detect { $0 != missing && keys.contains($0) } == nil,
+                         "partial firmware layout rejected")
+        }
+        suite.expect(FirmwareChargeLimit.target(upper: 100, chargeToFull: false) == nil
+                     && FirmwareChargeLimit.target(upper: 80, chargeToFull: true) == nil
+                     && FirmwareChargeLimit.target(upper: 80, chargeToFull: false) == 80,
+                     "full charge releases the firmware limit")
+        suite.expect(FirmwareChargeLimit(flag: [1], upper: [80,0,0,0], lower: [75,0,0,0]) == nil
+                     && FirmwareChargeLimit(flag: [2], upper: [0,0,0,80], lower: [0,0,0,75]) == nil
+                     && FirmwareChargeLimit(flag: [2], upper: [80,0,0,0], lower: [80,0,0,0]) == nil,
+                     "unknown states and malformed ranges fail closed")
+        var values: [String: [UInt8]] = ["bfF0": [0], "bfD0": [0,0,0,0], "bfE0": [0,0,0,0]]
+        var writes: [String] = []
+        func read() throws -> FirmwareChargeLimit {
+            guard let state = FirmwareChargeLimit(flag: values["bfF0"]!, upper: values["bfD0"]!,
+                                                  lower: values["bfE0"]!) else { throw FirmwareChargeLimit.Failure.invalid }
+            return state
+        }
+        func write(_ key: String, _ bytes: [UInt8]) {
+            writes.append(key)
+            values[key] = bytes
+        }
+        do {
+            for target in [60, 80, 99] {
+                writes.removeAll()
+                try FirmwareChargeLimit.apply(target, write: write, read: read)
+                let current = try read()
+                suite.expect(current.matches(target) && current.lower == target - 5
+                             && writes == ["bfF0", "bfD0", "bfE0", "bfF0"],
+                             "stage and verify both thresholds before enabling")
+                try FirmwareChargeLimit.apply(nil, write: write, read: read)
+                suite.expect(values["bfF0"] == [0], "restore disables firmware control")
+            }
+        } catch { suite.expect(false, "firmware round trip failed") }
+        writes.removeAll()
+        do {
+            try FirmwareChargeLimit.apply(80, write: { if $0 != "bfD0" { write($0, $1) } }, read: read)
+            suite.expect(false, "failed threshold write must throw")
+        } catch {
+            suite.expect(values["bfF0"] == [0] && writes == ["bfF0", "bfE0"],
+                         "never activate after failed staging")
+        }
+        writes.removeAll()
+        do {
+            try FirmwareChargeLimit.apply(101, write: write, read: read)
+            suite.expect(false, "out-of-range upper must fail")
+        } catch { suite.expect(writes.isEmpty, "no writes for invalid limit") }
+    }
+
     static func run(_ suite: TestSuite) {
+        firmwareChecks(suite)
         accessChecks(suite)
         planChecks(suite)
         // MARK: Percent and hysteresis

@@ -189,7 +189,13 @@ final class ChargeLimitService: ObservableObject {
             error = nil
             return
         }
+        let generation = beginRequest()
         send({ proxy, reply in proxy.restoreCharging(withReply: reply) }) { response in
+            guard self.finishRequest(generation) else { return }
+            if self.enabled {
+                self.syncWithPreferences()
+                return
+            }
             if let response {
                 self.status = response.status
                 self.error = response.error
@@ -204,7 +210,7 @@ final class ChargeLimitService: ObservableObject {
     /// Whether a restore is owed. A fresh launch with the feature off has
     /// nothing to undo, and must not open a connection just to say so.
     private var hasSentAControlRequest: Bool {
-        status.upperPercent != nil || status.isInhibited
+        requestInFlight || status.upperPercent != nil || status.isInhibited
     }
 
     private func send(_ operation: @escaping (FanControlXPCProtocol,
