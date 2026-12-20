@@ -11,6 +11,11 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.23.3] - 2026-12-21
+
+### Fixed
+- Scratchpad restores each note’s selection and scroll position when you switch between long and short notes in Dynamic Island.
+
 ## [3.23.2] - 2026-12-20
 
 ### Fixed
