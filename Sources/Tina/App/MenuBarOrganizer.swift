@@ -229,8 +229,12 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
         let controlKey = StatusItemPlacementSupport.preferredPositionKey(for: controlName)
         let spacerKey = StatusItemPlacementSupport.preferredPositionKey(for: spacerName)
         if defaults.object(forKey: spacerKey) == nil, defaults.object(forKey: controlKey) != nil {
-            defaults.set(defaults.double(forKey: controlKey) + Double(MenuBarOrganizerLayout.controlWidth),
-                         forKey: spacerKey)
+            // Preferred positions sort status items right-to-left across all
+            // apps. A value just above the toggle's places the newborn spacer
+            // immediately to its left without jumping past another app's
+            // saved position. Layout validation still tolerates gaps caused by
+            // interleaved items on upgraded installs.
+            defaults.set(defaults.double(forKey: controlKey) + 1, forKey: spacerKey)
         }
         // Creation order appends new status items leftward: on a fresh
         // install this puts the spacer immediately left of the toggle.
@@ -941,16 +945,47 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
         let generation = layoutTaskGeneration
         layoutTask = Task { [weak self] in
             // Wait for AppKit to settle the freshly installed dividers before
-            // moving items relative to them.
-            try? await Task.sleep(for: .milliseconds(500))
+            // moving items relative to them. A newborn zero-length spacer can
+            // briefly report a 0x0 off-screen window; applying then would
+            // reject the dividers and skip restoring the saved layout for the
+            // rest of this launch.
+            var settled = false
+            for _ in 0..<30 {
+                guard !Task.isCancelled, let self, self.layoutTaskGeneration == generation,
+                      self.running, self.isEnabled, !self.savedLayout.isEmpty else { return }
+                guard MenuBarOrganizerLayoutApplier.canMoveItems else {
+                    AppLog.warning(.menuBarLayout, "organizer_layout_skipped reason=missing_permission trigger=auto_restore")
+                    return
+                }
+                if self.isOrganizerLayoutSettled() {
+                    settled = true
+                    break
+                }
+                try? await Task.sleep(for: .milliseconds(100))
+            }
             guard !Task.isCancelled, let self, self.layoutTaskGeneration == generation,
                   self.running, self.isEnabled, !self.savedLayout.isEmpty else { return }
-            guard MenuBarOrganizerLayoutApplier.canMoveItems else {
-                AppLog.warning(.menuBarLayout, "organizer_layout_skipped reason=missing_permission trigger=auto_restore")
+            guard settled else {
+                AppLog.warning(.menuBarLayout, "organizer_layout_skipped reason=dividers_not_settled trigger=auto_restore")
                 return
             }
             self.applySavedLayout(collapseIfHidden: true)
         }
+    }
+
+    /// True once both AppKit's window frames and WindowServer's status-window
+    /// list agree that Tina's organizer dividers are placed for layout work.
+    private func isOrganizerLayoutSettled() -> Bool {
+        guard layout()?.canKeep(.all) == true,
+              let anchors = makeLayoutAnchors(),
+              let windows = MenuBarOrganizerFloatingItems.windows() else { return false }
+        return MenuBarOrganizerLayoutPlanner.hasValidDividers(
+            in: windows, ownerPID: anchors.ownerPID,
+            hiddenDivider: anchors.hiddenDivider,
+            control: anchors.control,
+            alwaysHiddenDivider: anchors.alwaysHiddenDivider,
+            menuBar: anchors.menuBar
+        )
     }
 
     private func snapshotBeforeDisablingIfValid() {

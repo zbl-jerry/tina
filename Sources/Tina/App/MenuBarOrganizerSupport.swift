@@ -109,9 +109,11 @@ enum MenuBarOrganizerIssue: Equatable {
 }
 
 /// The visible toggle is a compact status item that macOS always renders.
-/// A separate invisible status item immediately to its left is the long
-/// divider: when folded it grows left and pushes hidden icons off-screen
-/// while the toggle stays on-screen.
+/// A separate invisible status item to its left is the long divider: when
+/// folded it grows left and pushes hidden icons off-screen while the toggle
+/// stays on-screen. AppKit can interleave another app's icon between the two,
+/// so layout checks require the spacer to stay left of the toggle rather than
+/// touching it.
 struct MenuBarOrganizerLayout {
     let area: CGRect
     let displayMinX: CGFloat
@@ -145,8 +147,11 @@ struct MenuBarOrganizerLayout {
         } else {
             guard containsSlot(hiddenDivider) else { return "hidden_divider_not_in_slot" }
         }
-        guard hiddenDivider.maxX >= control.minX - 1,
-              hiddenDivider.maxX <= control.minX + 1 else { return "hidden_divider_right_of_control" }
+        // macOS orders status items across apps by saved preferred position.
+        // Another app's icon can therefore sit between the invisible spacer
+        // and the toggle. The spacer only has to stay left of the toggle so
+        // folding cannot push the toggle off-screen.
+        guard hiddenDivider.maxX <= control.minX + 1 else { return "hidden_divider_right_of_control" }
         if let protectedItem {
             guard containsSlot(protectedItem) else { return "protected_item_not_in_slot" }
             guard control.maxX <= protectedItem.minX else { return "hidden_divider_right_of_protected_item" }
@@ -625,7 +630,10 @@ enum MenuBarOrganizerLayoutPlanner {
               hidden.frame.maxX <= menuBar.maxX + 2,
               toggle.frame.maxX > menuBar.minX,
               toggle.frame.maxX <= menuBar.maxX + 2,
-              abs(hidden.frame.maxX - toggle.frame.minX) <= 1,
+              // Foreign status items may sit between the spacer and toggle
+              // when AppKit restores interleaved preferred positions. Only a
+              // spacer that reaches or crosses the toggle is unsafe.
+              hidden.frame.maxX <= toggle.frame.minX + 1,
               always.frame.maxX <= hidden.frame.minX + 1 else {
             return false
         }
@@ -770,7 +778,6 @@ enum MenuBarOrganizerLayoutPlanner {
                                alwaysHiddenDivider: alwaysHiddenDivider,
                                menuBar: menuBar),
               let hidden = windows.first(where: { $0.id == hiddenDivider && $0.pid == ownerPID }),
-              let toggle = windows.first(where: { $0.id == control && $0.pid == ownerPID }),
               let always = windows.first(where: { $0.id == alwaysHiddenDivider && $0.pid == ownerPID }) else {
             return false
         }
@@ -780,7 +787,9 @@ enum MenuBarOrganizerLayoutPlanner {
             let bounds: ClosedRange<CGFloat>
             switch section {
             case .visible:
-                bounds = toggle.frame.maxX...CGFloat.greatestFiniteMagnitude
+                // Items between the spacer and toggle (if AppKit interleaved
+                // another app's icon there) belong to the visible side too.
+                bounds = hidden.frame.maxX...CGFloat.greatestFiniteMagnitude
             case .hidden:
                 bounds = always.frame.maxX...max(always.frame.maxX, hidden.frame.minX)
             case .alwaysHidden:
