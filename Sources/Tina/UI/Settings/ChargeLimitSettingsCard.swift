@@ -20,7 +20,7 @@ struct ChargeLimitSettingsCard: View {
             if ChargeLimitHardware.hasChargeControl {
                 SettingsRow(symbol: "battery.75percent", title: strings.toggle,
                             caption: ChargeLimitHardware.detectedVariant == .firmware
-                                ? ChargeLimitStrings.firmwareNotice(l10n.language) : strings.caption) {
+                                ? strings.firmwareNotice : strings.caption) {
                     Toggle(strings.toggle, isOn: $enabled)
                         .labelsHidden()
                 }

@@ -28,10 +28,29 @@ final class ChargeLimitHardware {
     private let variant: ChargeControlKeySet
     private let keys: [String: SMCClient.Key]
 
-    init?() {
-        guard let client = SMCClient() else { return nil }
-        guard let variant = ChargeControlKeySet.detect(hasKey: { client.key(named: $0) != nil })
+    convenience init?() {
+        self.init(firmwareAllowed: ProcessInfo.processInfo.operatingSystemVersion.majorVersion < 27)
+    }
+
+    /// Probes the keys in their precedence order. Recovery passes
+    /// `firmwareAllowed: false` to reach the legacy keys on a Mac whose
+    /// detection now prefers firmware.
+    convenience init?(firmwareAllowed: Bool) {
+        guard let client = SMCClient(),
+              let variant = ChargeControlKeySet.detect(hasKey: { client.key(named: $0) != nil },
+                                                       firmwareAllowed: firmwareAllowed)
         else { return nil }
+        self.init(client: client, variant: variant)
+    }
+
+    /// A handle for one layout regardless of detection order, so a recovery
+    /// record written by the other layout can still be released.
+    convenience init?(variant: ChargeControlKeySet) {
+        guard let client = SMCClient() else { return nil }
+        self.init(client: client, variant: variant)
+    }
+
+    private init?(client: SMCClient, variant: ChargeControlKeySet) {
         var keys: [String: SMCClient.Key] = [:]
         for name in variant.keyNames {
             guard let key = client.key(named: name) else { return nil }
