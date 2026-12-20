@@ -11,6 +11,18 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.23.0] - 2026-12-20
+
+### Added
+- Charge Limit now supports Apple Silicon MacBooks whose charging is managed by firmware, including models where the older charging keys are unavailable. Thanks to @fang2401.
+
+### Changed
+- Charge Limit falls back to the legacy charging keys on macOS 27 when the firmware keys are gated.
+- Charge Limit shows its firmware notice in every supported language.
+
+### Fixed
+- Charge Limit releases a firmware-managed limit after a reboot or an update that changes the key layout.
+
 ## [3.22.0] - 2026-12-20
 
 ### Added
