@@ -2025,7 +2025,7 @@ def main():
     scratchpad_service = "Sources/Tina/Services/QuickTools/ScratchpadService.swift"
     scratchpad_view = "Sources/Tina/UI/Notch/NotchScratchpadView.swift"
     scratchpad_reading = "Sources/Tina/UI/Scratchpad/ScratchpadView.swift"
-    write("NotchCompact.swift", "import AppKit\nimport AVFoundation\nimport Carbon.HIToolbox\nimport SwiftUI\nextension NotchCompactTests {\n"
+    write("NotchCompact.swift", "import AppKit\nimport AVFoundation\nimport Carbon.HIToolbox\nimport Combine\nimport SwiftUI\nextension NotchCompactTests {\n"
           + declaration("Sources/Tina/UI/CameraPreview/CameraPreviewView.swift", "private struct CameraLayerView:")
               .replace("private struct CameraLayerView", "struct CameraLayerView", 1)
           + declaration("Sources/Tina/UI/Notch/NotchCameraView.swift", "struct NotchCameraView:")
