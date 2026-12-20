@@ -18,7 +18,8 @@ macOS 27 and later.
   explicitly expanded with Option-click on the toggle icon or **Show All** in
   Settings). The toggle marks the left edge of Visible. Icons between the
   double line and the toggle belong to Hidden. The double line appears only
-  in Show All.
+  in Show All. The toggle stays compact while an invisible spacer immediately
+  to its left expands when folded, so the toggle remains visible and clickable.
 - **Ice-style visual layout bars.** Settings shows three simulated menu bar
   strips tinted using the sampled menu bar backdrop, with native-aspect icon
   previews, instant hover tooltips, live cross-section drag reordering, and

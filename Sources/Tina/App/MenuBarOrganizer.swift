@@ -27,7 +27,7 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
     private let defaults = UserDefaults.standard
     private let hotkey = QuickToolHotkey(id: 84)
     private var control: NSStatusItem?
-    private var foldedButton: NSButton?
+    private var hiddenDivider: NSStatusItem?
     private var alwaysHiddenDivider: NSStatusItem?
     private var observers = Set<AnyCancellable>()
     private var safetyTimer: Timer?
@@ -63,6 +63,9 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
     }
 
     private static let dividerWidth: CGFloat = 24
+    // The invisible spacer only takes the minimum status-item padding while
+    // expanded; it owns the long width while folded.
+    private static let compactSpacerWidth: CGFloat = 0
 
     func start() {
         guard !running else { return }
@@ -150,13 +153,13 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
     func reinstallAfterProtectedItemRecovery(resetPositions: Bool) {
         guard running, isEnabled else { return }
         showAll(reason: "reinstall_after_recovery", detail: "resetPositions=\(resetPositions)")
-        let items = [alwaysHiddenDivider, control].compactMap { $0 }
+        let items = [alwaysHiddenDivider, hiddenDivider, control].compactMap { $0 }
         alwaysHiddenDivider = nil
-        foldedButton = nil
+        hiddenDivider = nil
         control = nil
         items.forEach(NSStatusBar.system.removeStatusItem)
         if resetPositions {
-            for suffix in ["Control", "Hidden", "AlwaysHidden"] {
+            for suffix in ["Control", "Hidden", "Spacer", "AlwaysHidden"] {
                 let name = "TinaMenuBarOrganizer.\(suffix)"
                 defaults.removeObject(forKey: StatusItemPlacementSupport.preferredPositionKey(for: name))
                 defaults.removeObject(forKey: "NSStatusItem Visible \(name)")
@@ -203,9 +206,9 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
                 cancelLayoutWork()
                 snapshotBeforeDisablingIfValid()
                 showAll(reason: "organizer_disable")
-                let items = [alwaysHiddenDivider, control].compactMap { $0 }
+                let items = [alwaysHiddenDivider, hiddenDivider, control].compactMap { $0 }
                 alwaysHiddenDivider = nil
-                foldedButton = nil
+                hiddenDivider = nil
                 control = nil
                 items.forEach(NSStatusBar.system.removeStatusItem)
                 issue = nil
@@ -218,23 +221,24 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
     }
 
     private func installItems() {
-        // Keep the old divider's autosave position so an upgrade preserves
-        // the section of every icon between it and the old toggle.
+        // The compact toggle keeps the old divider's autosave slot so an
+        // upgrade preserves the section of every icon right of the boundary.
+        // The invisible spacer expands left of it to push hidden icons away.
+        let controlName = "TinaMenuBarOrganizer.Hidden"
+        let spacerName = "TinaMenuBarOrganizer.Spacer"
+        let controlKey = StatusItemPlacementSupport.preferredPositionKey(for: controlName)
+        let spacerKey = StatusItemPlacementSupport.preferredPositionKey(for: spacerName)
+        if defaults.object(forKey: spacerKey) == nil, defaults.object(forKey: controlKey) != nil {
+            defaults.set(defaults.double(forKey: controlKey) + Double(MenuBarOrganizerLayout.controlWidth),
+                         forKey: spacerKey)
+        }
+        // Creation order appends new status items leftward: on a fresh
+        // install this puts the spacer immediately left of the toggle.
         control = makeItem("Hidden", length: NSStatusItem.squareLength)
+        hiddenDivider = makeItem("Spacer", length: Self.compactSpacerWidth)
         alwaysHiddenDivider = makeItem("AlwaysHidden", length: Self.dividerWidth)
         control?.button?.target = self
-    }
-
-    // The standard button centers its image in the entire wide item. Pin the
-    // folded control to the window edge, outside AppKit's inset button cell.
-    private func installFoldedButton(in content: NSView) {
-        let button = NSButton(title: "", target: self, action: #selector(controlClicked))
-        button.isBordered = false
-        button.imagePosition = .imageOnly
-        button.frame = MenuBarOrganizerLayout.controlFrame(in: content.bounds)
-        button.autoresizingMask = [.minXMargin, .height]
-        content.addSubview(button)
-        foldedButton = button
+        control?.button?.action = #selector(controlClicked)
     }
 
     private func makeItem(_ suffix: String, length: CGFloat) -> NSStatusItem {
@@ -416,8 +420,10 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
     private func makeFloatingRequest() -> (NSScreen, FloatingRequest)? {
         guard running, isEnabled, mode == .normalHidden, let layout = layout(), layout.canKeep(mode),
               let controlWindow = control?.button?.window,
-              let hiddenID = MenuBarOrganizerLayout.validWindowID(controlWindow.windowNumber),
-              case let anchor = MenuBarOrganizerLayout.controlFrame(in: controlWindow.frame),
+              let spacerWindow = hiddenDivider?.button?.window,
+              let controlID = MenuBarOrganizerLayout.validWindowID(controlWindow.windowNumber),
+              let hiddenID = MenuBarOrganizerLayout.validWindowID(spacerWindow.windowNumber),
+              case let anchor = controlWindow.frame,
               let screen = screenForToggle(anchor, window: controlWindow),
               let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value,
               let alwaysID = MenuBarOrganizerLayout.validWindowID(alwaysHiddenDivider?.button?.window?.windowNumber) else { return nil }
@@ -431,7 +437,7 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
         let bar = CGRect(x: display.minX, y: display.minY + screen.frame.maxY - anchor.maxY,
                          width: display.width, height: anchor.height)
         let section = MenuBarOrganizerFloatingItems.Section(hiddenDivider: hiddenID,
-            alwaysHiddenDivider: alwaysID, menuBar: bar, ownerPID: getpid())
+            alwaysHiddenDivider: alwaysID, control: controlID, menuBar: bar, ownerPID: getpid())
         let right = layout.area
         let rightArea = CGRect(x: display.minX + right.minX - screen.frame.minX, y: bar.minY - 2,
                                width: right.width, height: max(bar.height, right.height) + 4)
@@ -455,26 +461,18 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
             restoreForPlacement(trigger: "set_hiding_precheck_failed(\(reason))", detail: "check=\(check) \(geo)")
             return
         }
-        if nextMode == .normalHidden {
-            guard let content = control?.button?.window?.contentView else {
-                restoreForPlacement(trigger: "missing_toggle_view")
-                return
-            }
-            installFoldedButton(in: content)
-        }
         issue = nil
         apply(nextMode, reason: reason)
     }
 
     private func apply(_ newMode: MenuBarOrganizerMode, reason: String, detail: String? = nil) {
-        if newMode != .normalHidden {
-            foldedButton?.removeFromSuperview()
-            foldedButton = nil
-        }
         let previous = mode
         let screenFrames = NSScreen.screens.map(\.frame)
         let width = newMode == .all ? 0 : MenuBarOrganizerLayout.hidingWidth(screenWidths: screenFrames.map(\.width))
-        control?.length = newMode == .normalHidden ? width : NSStatusItem.squareLength
+        // The toggle never widens: an oversized status-item window is not
+        // rendered by WindowServer, which would hide the only way to expand.
+        control?.length = NSStatusItem.squareLength
+        hiddenDivider?.length = newMode == .normalHidden ? width : Self.compactSpacerWidth
         alwaysHiddenDivider?.length = newMode == .alwaysHidden ? width : Self.dividerWidth
         mode = newMode
         appliedScreenFrames = screenFrames
@@ -579,22 +577,18 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
         let iconChoice = defaults.string(forKey: DefaultsKey.menuBarOrganizerControlIcon)
         let image = MenuBarOrganizerControlIcon.image(for: iconChoice, collapsed: collapsed,
                                                        accessibilityDescription: action)
-        control?.button?.image = collapsed ? nil : image
-        control?.button?.action = collapsed ? nil : #selector(controlClicked)
-        control?.button?.toolTip = collapsed ? nil : action
-        control?.button?.setAccessibilityElement(!collapsed)
+        control?.button?.image = image
+        control?.button?.action = #selector(controlClicked)
+        control?.button?.toolTip = action
+        control?.button?.setAccessibilityElement(true)
         control?.button?.setAccessibilityLabel(action)
-        foldedButton?.image = image
-        foldedButton?.toolTip = action
-        foldedButton?.setAccessibilityLabel(action)
         alwaysHiddenDivider?.button?.title = mode == .all ? "║" : ""
         alwaysHiddenDivider?.button?.setAccessibilityLabel(text.alwaysHiddenDivider)
     }
 
     private func validateHiding() {
         guard running, mode != .all, temporaryItem == nil else { return }
-        if let frame = control?.button?.window?.frame,
-           case let controlFrame = MenuBarOrganizerLayout.controlFrame(in: frame),
+        if let controlFrame = control?.button?.window?.frame,
            MenuBarOrganizerLayout.isMenuBarSlidOffTop(control: controlFrame,
                                                       screens: NSScreen.screens.map(\.frame)) {
             consecutiveValidationFailures = 0
@@ -661,12 +655,11 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
         guard let controlWindow = control?.button?.window else {
             return (nil, "control_window_nil")
         }
-        if mode == .normalHidden,
-           foldedButton?.window !== controlWindow {
-            return (nil, "toggle_detached")
+        guard let spacerWindow = hiddenDivider?.button?.window else {
+            return (nil, "hidden_divider_window_nil")
         }
-        let dividerFrame = controlWindow.frame
-        let controlFrame = MenuBarOrganizerLayout.controlFrame(in: dividerFrame)
+        let dividerFrame = spacerWindow.frame
+        let controlFrame = controlWindow.frame
         guard let screen = screenForToggle(controlFrame, window: controlWindow) else {
             let screens = NSScreen.screens.map {
                 "\(Int($0.frame.minX)),\(Int($0.frame.minY)) \(Int($0.frame.width))x\(Int($0.frame.height))"
@@ -688,6 +681,7 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
             width: screen.frame.width, height: NSStatusBar.system.thickness + 2)
         let area = MenuBarOrganizerLayout.areaWithVerticalTolerance(baseArea, topTolerance: 6)
         let built = MenuBarOrganizerLayout(area: area, displayMinX: screen.frame.minX,
+                                           control: controlFrame,
                                            hiddenDivider: dividerFrame,
                                            alwaysHiddenDivider: alwaysHiddenDivider?.button?.window?.frame,
                                            protectedItem: protectedFrame)
@@ -966,7 +960,8 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
         let bundles = MenuBarOrganizerLayoutApplier.bundleIDMap(for: windows)
         let classified = MenuBarOrganizerLayoutPlanner.classify(
             windows: windows, bundleIDs: bundles, ownerPID: anchors.ownerPID,
-            hiddenDivider: anchors.hiddenDivider, alwaysHiddenDivider: anchors.alwaysHiddenDivider,
+            hiddenDivider: anchors.hiddenDivider, control: anchors.control,
+            alwaysHiddenDivider: anchors.alwaysHiddenDivider,
             menuBar: anchors.menuBar, allowOffscreenLeft: anchors.hasUniqueMenuBarRow
         )
         guard !classified.isEmpty else { return }
@@ -1046,8 +1041,10 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
     private func makeLayoutAnchors() -> MenuBarOrganizerLayoutApplier.Anchors? {
         guard running, isEnabled,
               let controlWindow = control?.button?.window,
-              let hiddenID = MenuBarOrganizerLayout.validWindowID(controlWindow.windowNumber),
-              case let anchor = MenuBarOrganizerLayout.controlFrame(in: controlWindow.frame),
+              let spacerWindow = hiddenDivider?.button?.window,
+              let controlID = MenuBarOrganizerLayout.validWindowID(controlWindow.windowNumber),
+              let hiddenID = MenuBarOrganizerLayout.validWindowID(spacerWindow.windowNumber),
+              case let anchor = controlWindow.frame,
               let screen = screenForToggle(anchor, window: controlWindow),
               let displayID = (screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value,
               let alwaysID = MenuBarOrganizerLayout.validWindowID(alwaysHiddenDivider?.button?.window?.windowNumber) else {
@@ -1063,6 +1060,7 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
         return MenuBarOrganizerLayoutApplier.Anchors(
             displayID: displayID,
             hiddenDivider: hiddenID,
+            control: controlID,
             alwaysHiddenDivider: alwaysID,
             menuBar: bar,
             ownerPID: getpid(),

@@ -108,27 +108,23 @@ enum MenuBarOrganizerIssue: Equatable {
     case placement
 }
 
-/// A long divider's right edge stays at its slot while its left edge moves
-/// off-screen. Only use the edge for the divider that is currently long.
+/// The visible toggle is a compact status item that macOS always renders.
+/// A separate invisible status item immediately to its left is the long
+/// divider: when folded it grows left and pushes hidden icons off-screen
+/// while the toggle stays on-screen.
 struct MenuBarOrganizerLayout {
     let area: CGRect
     let displayMinX: CGFloat
-    // A single status item owns the boundary. Only its rightmost button
-    // stays on screen while the rest of the item pushes icons off the left.
     static let controlWidth: CGFloat = 38
-    static func controlFrame(in boundary: CGRect) -> CGRect {
-        boundary.divided(atDistance: min(controlWidth, boundary.width), from: .maxXEdge).slice
-    }
+    let control: CGRect
+    let hiddenDivider: CGRect
+    let alwaysHiddenDivider: CGRect?
+    let protectedItem: CGRect?
 
     static func screenIndex(for control: CGRect, in screens: [CGRect]) -> Int? {
         let center = CGPoint(x: control.midX, y: control.midY)
         return screens.firstIndex { $0.contains(center) }
     }
-
-    var control: CGRect { Self.controlFrame(in: hiddenDivider) }
-    let hiddenDivider: CGRect
-    let alwaysHiddenDivider: CGRect?
-    let protectedItem: CGRect?
 
     static var supportsNativeLayout: Bool {
         if #available(macOS 27, *) { return false }
@@ -149,9 +145,11 @@ struct MenuBarOrganizerLayout {
         } else {
             guard containsSlot(hiddenDivider) else { return "hidden_divider_not_in_slot" }
         }
+        guard hiddenDivider.maxX >= control.minX - 1,
+              hiddenDivider.maxX <= control.minX + 1 else { return "hidden_divider_right_of_control" }
         if let protectedItem {
             guard containsSlot(protectedItem) else { return "protected_item_not_in_slot" }
-            guard hiddenDivider.maxX <= protectedItem.minX else { return "hidden_divider_right_of_protected_item" }
+            guard control.maxX <= protectedItem.minX else { return "hidden_divider_right_of_protected_item" }
         }
         // The long normal divider pushes the second divider out along with
         // its section. Its location is only meaningful when that space opens again.
@@ -613,14 +611,21 @@ enum MenuBarOrganizerLayoutPlanner {
     static func hasValidDividers(in windows: [MenuBarOrganizerFloatingItems.Window],
                                  ownerPID: pid_t,
                                  hiddenDivider: CGWindowID,
+                                 control: CGWindowID,
                                  alwaysHiddenDivider: CGWindowID,
                                  menuBar: CGRect) -> Bool {
         guard let hidden = windows.first(where: { $0.id == hiddenDivider && $0.pid == ownerPID }),
+              let toggle = windows.first(where: { $0.id == control && $0.pid == ownerPID }),
               let always = windows.first(where: { $0.id == alwaysHiddenDivider && $0.pid == ownerPID }),
+              hidden.id != toggle.id, toggle.id != always.id, hidden.id != always.id,
               matchesMenuBar(hidden.frame, menuBar: menuBar),
+              matchesMenuBar(toggle.frame, menuBar: menuBar),
               matchesMenuBar(always.frame, menuBar: menuBar),
               hidden.frame.maxX > menuBar.minX,
               hidden.frame.maxX <= menuBar.maxX + 2,
+              toggle.frame.maxX > menuBar.minX,
+              toggle.frame.maxX <= menuBar.maxX + 2,
+              abs(hidden.frame.maxX - toggle.frame.minX) <= 1,
               always.frame.maxX <= hidden.frame.minX + 1 else {
             return false
         }
@@ -636,11 +641,13 @@ enum MenuBarOrganizerLayoutPlanner {
                          bundleIDs: [pid_t: String],
                          ownerPID: pid_t,
                          hiddenDivider: CGWindowID,
+                         control: CGWindowID,
                          alwaysHiddenDivider: CGWindowID,
                          menuBar: CGRect,
                          allowOffscreenLeft: Bool = true) -> [ClassifiedItem] {
         guard hasValidDividers(in: windows, ownerPID: ownerPID,
                                hiddenDivider: hiddenDivider,
+                               control: control,
                                alwaysHiddenDivider: alwaysHiddenDivider,
                                menuBar: menuBar),
               let hidden = windows.first(where: { $0.id == hiddenDivider && $0.pid == ownerPID }),
@@ -754,13 +761,16 @@ enum MenuBarOrganizerLayoutPlanner {
                                        in windows: [MenuBarOrganizerFloatingItems.Window],
                                        ownerPID: pid_t,
                                        hiddenDivider: CGWindowID,
+                                       control: CGWindowID,
                                        alwaysHiddenDivider: CGWindowID,
                                        menuBar: CGRect) -> Bool {
         guard hasValidDividers(in: windows, ownerPID: ownerPID,
                                hiddenDivider: hiddenDivider,
+                               control: control,
                                alwaysHiddenDivider: alwaysHiddenDivider,
                                menuBar: menuBar),
               let hidden = windows.first(where: { $0.id == hiddenDivider && $0.pid == ownerPID }),
+              let toggle = windows.first(where: { $0.id == control && $0.pid == ownerPID }),
               let always = windows.first(where: { $0.id == alwaysHiddenDivider && $0.pid == ownerPID }) else {
             return false
         }
@@ -770,7 +780,7 @@ enum MenuBarOrganizerLayoutPlanner {
             let bounds: ClosedRange<CGFloat>
             switch section {
             case .visible:
-                bounds = hidden.frame.maxX...CGFloat.greatestFiniteMagnitude
+                bounds = toggle.frame.maxX...CGFloat.greatestFiniteMagnitude
             case .hidden:
                 bounds = always.frame.maxX...max(always.frame.maxX, hidden.frame.minX)
             case .alwaysHidden:

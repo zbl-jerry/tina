@@ -107,7 +107,7 @@ final class MenuBarOrganizerTemporaryItem {
               let liveItem = before.first(where: { item.identifies($0) }),
               case let originalAnchors = section.restoreAnchors(for: liveItem, in: before),
               !originalAnchors.isEmpty,
-              let anchor = before.first(where: { $0.id == section.hiddenDivider && $0.pid == section.ownerPID }),
+              let anchor = before.first(where: { $0.id == section.control && $0.pid == section.ownerPID }),
               section.hasSafeSlot(for: liveItem, after: anchor, in: rightArea),
               await drag(liveItem, relativeTo: anchor, side: .after) else { return .unavailable }
 
