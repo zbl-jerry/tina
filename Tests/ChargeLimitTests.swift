@@ -122,6 +122,26 @@ enum ChargeLimitTests {
             suite.expect(ChargeControlKeySet.detect { $0 != missing && keys.contains($0) } == nil,
                          "partial firmware layout rejected")
         }
+        let legacyAndTrio: Set<String> = Set(keys + ["CHTE"])
+        suite.expect(ChargeControlKeySet.detect(hasKey: legacyAndTrio.contains) == .firmware
+                     && ChargeControlKeySet.detect(hasKey: legacyAndTrio.contains, firmwareAllowed: false)
+                        == .chargingState,
+                     "a gated firmware trio falls back to the legacy state key")
+        let flagsAndTrio: Set<String> = Set(keys + ["CH0B", "CH0C"])
+        suite.expect(ChargeControlKeySet.detect(hasKey: flagsAndTrio.contains, firmwareAllowed: false)
+                        == .chargingFlags
+                     && ChargeControlKeySet.detect(hasKey: keys.contains, firmwareAllowed: false) == nil,
+                     "skipping firmware leaves the legacy flag pair or no control")
+        let englishNotice = FeatureStrings.chargeLimit(.enUS).firmwareNotice
+        for language in AppLanguage.allCases {
+            let notice = FeatureStrings.chargeLimit(language).firmwareNotice
+            suite.expect(!notice.isEmpty && !notice.contains("\u{2014}"),
+                         "firmware notice is present in \(language.rawValue)")
+            if language != .enUS && language != .ca {
+                suite.expect(notice != englishNotice,
+                             "firmware notice is translated in \(language.rawValue)")
+            }
+        }
         suite.expect(FirmwareChargeLimit.target(upper: 100, chargeToFull: false) == nil
                      && FirmwareChargeLimit.target(upper: 80, chargeToFull: true) == nil
                      && FirmwareChargeLimit.target(upper: 80, chargeToFull: false) == 80,

@@ -30,8 +30,11 @@ enum ChargeControlKeySet: String, Codable, Equatable {
 
     case firmware = "bfF0+bfD0+bfE0"
 
-    static func detect(hasKey: (String) -> Bool) -> ChargeControlKeySet? {
-        if Self.firmware.keyNames.allSatisfy(hasKey) { return .firmware }
+    static func detect(hasKey: (String) -> Bool,
+                       firmwareAllowed: Bool = true) -> ChargeControlKeySet? {
+        // macOS 27 gates the firmware keys, so leave them alone there and let a
+        // machine that still exposes the legacy keys use them.
+        if firmwareAllowed, Self.firmware.keyNames.allSatisfy(hasKey) { return .firmware }
         if hasKey("CHTE") { return .chargingState }
         if hasKey("CH0B") && hasKey("CH0C") { return .chargingFlags }
         return nil

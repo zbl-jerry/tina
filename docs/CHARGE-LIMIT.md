@@ -50,7 +50,6 @@ Deliberately not in this version, matching the issue's MVP:
 - Bypassing the system's own charge policy, calibration, MagSafe LED control.
 - Automatic lower-limit deltas, schedules or CLI/daemon control.
 
-
 ## How it works
 
 ### Which keys
@@ -63,8 +62,11 @@ Deliberately not in this version, matching the issue's MVP:
 | Older flag pair | `CH0B`, `CH0C` (ui8) | `00` | `02` |
 
 Tina checks for the complete firmware trio before the legacy keys. The app
-checks metadata and readable values without testing a write. On macOS 27
-the firmware path is gated off. See [batt compatibility](https://github.com/charlie0129/batt/blob/main/docs/compatibility.md).
+checks metadata and readable values without testing a write. On macOS 27 the
+firmware path is skipped and detection falls back to the legacy keys; if both
+families are gated by firmware, the feature reports unsupported hardware or an
+error instead of holding a limit. See
+[batt compatibility](https://github.com/charlie0129/batt/blob/master/docs/compatibility.md).
 
 For firmware control the helper records the intended target before activation,
 disables bfF0, stages the upper (bfD0) and lower (bfE0) percentages in
@@ -72,7 +74,8 @@ little-endian format, verifies both, activates and checks the resulting range.
 The lower bound is five points below the upper, including 55 for 60. A 100%
 target or a one-shot full charge releases the limit. An active range without
 a matching record is left alone. Do not run multiple charge managers together.
-The recovery record in /var/run does not survive reboot.
+The recovery record lives in `/var/db` so it survives a reboot; a record at the
+previous `/var/run` location is still read and removed.
 
 The investigation Mac (Mac16,1, macOS 15.7.7, firmware `mBoot-18000.120.36`)
 exposes `CHTE` but **not** `bfF0`/`bfE0`, so the firmware-managed path is not
@@ -103,7 +106,8 @@ The helper only acts while a client session is open. Charging is put back when:
 - the owning XPC connection drops (app quit, crash, logout),
 - the app asks to switch the feature off,
 - the helper receives `SIGTERM`/`SIGINT`,
-- the helper restarts and finds its own marker `/var/run/tina-charge-limit.active`,
+- the helper restarts and finds its own marker `/var/db/tina-charge-limit.active`
+  (or one left at the previous `/var/run/tina-charge-limit.active` location),
 - the app is uninstalled (`--uninstall` and the in-app uninstall both call the
   same synchronous restore before unregistering the daemon).
 
@@ -113,6 +117,11 @@ key is left alone. The marker is root-owned, mode 0600, and created only after
 a successful inhibit. If it cannot be created, charging is restored immediately
 and the request fails.
 
+The marker also records which layout wrote it. Recovery releases the keys Tina
+originally changed even if detection now prefers the other layout, and the
+data-volume location lets a firmware-managed limit left active by a crash or
+power loss be released after a reboot.
+
 The normal state is **not inhibited**: when Tina is not running, the adapter
 charges the battery as macOS would.
 
@@ -120,14 +129,15 @@ charges the battery as macOS would.
 
 - **macOS 27 gating.** Starting with macOS 27 Developer Beta 4 (firmware
   `20457+`), Apple gates the charge keys behind a private entitlement; `batt`
-  falls back to PowerUIAgent's native limit. Tina's legacy-key path will fail
-  on that firmware; the feature reports an error and restores charging rather
-  than pretending to hold a limit. **Unverified here:** the development Mac runs
-  macOS 15.7.7.
+  falls back to PowerUIAgent's native limit. Tina skips the firmware trio on
+  macOS 27 and probes only the legacy keys, so a Mac that still exposes them
+  keeps the legacy path; when the keys are gated, the feature reports
+  unsupported hardware or an error and restores charging rather than pretending
+  to hold a limit. **Unverified here:** the development Mac runs macOS 15.7.7.
 - **Firmware mode.** The system may temporarily draw battery power above
   the limit. On Mac14,9 with macOS 15.8.3, detection and reads were verified.
   Actual charging, sleep behavior and restore require hardware validation.
-- **Legacy mode only.** Above the limit, the battery simply stays where it is while
+- **No drain in legacy mode.** Above the limit, the battery simply stays where it is while
   plugged in; macOS may still report "not charging". Tina does not cut wall
   power, so the level cannot fall on its own.
 - **Only while Tina runs.** Quitting Tina restores normal charging. Persisting

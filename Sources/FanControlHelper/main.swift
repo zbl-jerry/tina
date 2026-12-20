@@ -576,21 +576,36 @@ private final class FanControlController {
 /// its own lock-file marker and its own teardown; a fan session that ends can
 /// never leave charging inhibited, and this session can never touch fan speeds.
 ///
-/// The marker in `/var/run` records that *Tina* inhibited charging. Charging is
+/// The marker in `/var/db` records that *Tina* inhibited charging. It is kept
+/// on the data volume so a firmware-managed limit left active by a crash or
+/// power loss can still be released after a reboot. A record at the previous
+/// `/var/run` location is still read and removed for recovery. Charging is
 /// only put back when that marker exists, so another tool holding the same key
 /// is left alone.
 private final class ChargeLimitMarker {
-    private let path = "/var/run/tina-charge-limit.active"
+    private let path = "/var/db/tina-charge-limit.active"
+    /// Builds before firmware control wrote here; the file does not survive a
+    /// reboot, but the same boot may still hold one after an in-place update.
+    private let previousPath = "/var/run/tina-charge-limit.active"
 
-    func exists() -> Bool {
+    private func secureRegularFile(_ path: String) -> Bool {
         var info = stat()
         guard lstat(path, &info) == 0 else { return false }
         return info.st_uid == 0 && (info.st_mode & S_IFMT) == S_IFREG
             && (info.st_mode & mode_t(0o077)) == 0 && info.st_nlink == 1
     }
 
+    private var existingPath: String? {
+        if secureRegularFile(path) { return path }
+        if secureRegularFile(previousPath) { return previousPath }
+        return nil
+    }
+
+    func exists() -> Bool { existingPath != nil }
+
     var firmwareTarget: Int? {
-        guard exists(), let text = try? String(contentsOfFile: path, encoding: .utf8),
+        guard let location = existingPath,
+              let text = try? String(contentsOfFile: location, encoding: .utf8),
               text.hasPrefix("firmware:"), let target = Int(text.dropFirst(9)),
               (ChargeLimitPolicy.minimumPercent..<100).contains(target) else { return nil }
         return target
@@ -623,7 +638,11 @@ private final class ChargeLimitMarker {
     }
 
     func remove() -> Bool {
-        !exists() || unlink(path) == 0
+        var removed = true
+        for location in [path, previousPath] where secureRegularFile(location) {
+            if unlink(location) != 0 { removed = false }
+        }
+        return removed
     }
 }
 
@@ -722,18 +741,24 @@ private final class ChargeLimitController {
         guard marker.exists() else { return true }
         guard let hardware = resolvedHardware() else { return false }
         do {
-            if hardware.keySet == .firmware {
-                guard let target = marker.firmwareTarget else { return false }
-                let current = try hardware.readFirmware()
-                if current.matches(target) { try hardware.setFirmwareLimit(nil) }
+            if let target = marker.firmwareTarget {
+                let firmware = hardware.keySet == .firmware
+                    ? hardware : ChargeLimitHardware(variant: .firmware)
+                guard let firmware else { return false }
+                let current = try firmware.readFirmware()
+                if current.matches(target) { try firmware.setFirmwareLimit(nil) }
                 // A different active range belongs to another controller.
                 return marker.remove()
             }
-            guard marker.firmwareTarget == nil else { return false }
+            // The marker is a legacy record even when detection now prefers
+            // firmware, so release it through the keys it was written to.
+            let legacy = hardware.keySet == .firmware
+                ? ChargeLimitHardware(firmwareAllowed: false) : hardware
+            guard let legacy else { return false }
             // Never write when the key already allows charging: another tool
             // may own the inhibit state.
-            if try hardware.read().isInhibited {
-                try hardware.setInhibited(false)
+            if try legacy.read().isInhibited {
+                try legacy.setInhibited(false)
             }
             _ = marker.remove()
             return true
@@ -757,7 +782,13 @@ private final class ChargeLimitController {
             let target = FirmwareChargeLimit.target(upper: configuration.upperPercent, chargeToFull: chargeToFull)
             if current.active {
                 guard let owned = marker.firmwareTarget, current.matches(owned) else {
-                    _ = marker.remove()
+                    // A legacy record still owes a restore, but an active
+                    // firmware range belongs to another controller.
+                    if marker.exists() && marker.firmwareTarget == nil {
+                        _ = restoreCharging()
+                    } else {
+                        _ = marker.remove()
+                    }
                     return .failure(.alreadyControlled, status: snapshot())
                 }
             }
