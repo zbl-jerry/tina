@@ -10,27 +10,40 @@ enum MenuBarOrganizerTests {
         func slot(_ x: CGFloat, _ width: CGFloat = 30, y: CGFloat = 876) -> CGRect {
             CGRect(x: x, y: y, width: width, height: 24)
         }
-        func layout(hidden: CGRect? = nil,
+        func layout(control: CGRect? = nil,
+                    hidden: CGRect? = nil,
                     always: CGRect? = nil, tina: CGRect? = nil) -> MenuBarOrganizerLayout {
-            MenuBarOrganizerLayout(area: rightOfNotch, displayMinX: 0,
-                                   hiddenDivider: hidden ?? slot(940),
-                                   alwaysHiddenDivider: always ?? slot(840), protectedItem: tina ?? slot(1100))
+            // Default: compact invisible spacer immediately left of a 38pt
+            // visible toggle, both inside the right-of-notch area.
+            let spacer = hidden ?? slot(924, 16)
+            let toggle = control ?? slot(spacer.maxX, 38, y: spacer.minY)
+            return MenuBarOrganizerLayout(area: rightOfNotch, displayMinX: 0,
+                                          control: toggle,
+                                          hiddenDivider: spacer,
+                                          alwaysHiddenDivider: always ?? slot(840), protectedItem: tina ?? slot(1100))
         }
         suite.expect(MenuBarOrganizerMode.all.toggled == .normalHidden
                          && MenuBarOrganizerMode.normalHidden.toggled == .alwaysHidden
                          && MenuBarOrganizerMode.alwaysHidden.toggled == .normalHidden,
                      "the normal toggle opens only the hidden section, not the always-hidden section")
-        suite.expect(layout().control == slot(940),
-                     "the toggle occupies the old divider slot without a separate gap")
-        suite.expect(layout(hidden: slot(-500, 1470)).control == slot(932, 38),
-                     "the folded toggle stays at the right edge of the expanded spacer")
+        suite.expect(layout().control == slot(940, 38)
+                         && layout().hiddenDivider == slot(924, 16)
+                         && layout().hiddenDivider.maxX == layout().control.minX,
+                     "the compact toggle is a separate status item immediately right of the invisible spacer")
+        suite.expect(layout(hidden: slot(-500, 1470)).control == slot(970, 38)
+                         && layout(hidden: slot(-500, 1470), always: slot(-540)).canKeep(.normalHidden),
+                     "folding widens only the invisible spacer while the compact toggle stays on screen")
         suite.expect(layout().canKeep(.all), "native section order leaves the organizer and Tina accessible")
         suite.expect(!layout(tina: slot(900)).canKeep(.all), "refuse a separator that would hide Tina")
         suite.expect(!layout(always: slot(980)).canKeep(.all), "refuse crossed dividers")
-        suite.expect(!layout(hidden: slot(0, y: 0)).canKeep(.all), "refuse an unplaced or system-disallowed control")
-        suite.expect(!layout(hidden: slot(670)).canKeep(.all), "refuse a control that overlaps the notch")
+        suite.expect(!layout(hidden: slot(0, 16, y: 0)).canKeep(.all), "refuse an unplaced or system-disallowed spacer")
+        suite.expect(!layout(control: slot(670, 38), hidden: slot(632, 16)).canKeep(.all),
+                     "refuse a toggle that overlaps the notch")
+        suite.expect(!layout(control: slot(920, 38), hidden: slot(924, 16)).canKeep(.all)
+                         && layout(control: slot(920, 38), hidden: slot(924, 16)).failureReason(for: .all) == "hidden_divider_right_of_control",
+                     "refuse a hidden spacer that is not immediately left of the toggle")
         suite.expect(layout(hidden: slot(-500, 1470), always: slot(-540)).canKeep(.normalHidden),
-                     "the normal divider may cover the screen's left edge and push out the other divider")
+                     "the normal spacer may cover the screen's left edge and push out the other divider")
         suite.expect(!layout(hidden: slot(-500, 1470), always: slot(1000)).canKeep(.normalHidden),
                      "the always-hidden divider cannot cross into the visible section while folded")
         suite.expect(layout(always: slot(-500, 1370)).canKeep(.alwaysHidden),
@@ -39,10 +52,10 @@ enum MenuBarOrganizerTests {
                      "restore compact layout when AppKit does not expand the requested divider")
         suite.expect(!layout(always: slot(620, 250)).canKeep(.alwaysHidden),
                      "a divider under the notch is too short if some of the display is still uncovered")
-        suite.expect(!layout(hidden: slot(-500, 1210)).canKeep(.normalHidden),
+        suite.expect(!layout(control: slot(670, 38), hidden: slot(-500, 1170)).canKeep(.normalHidden),
                      "a collapsed toggle partly under the notch fails closed")
         suite.expect(layout().failureReason(for: .all) == nil
-                         && layout(hidden: slot(0, y: 0)).failureReason(for: .all) == "control_not_in_slot"
+                         && layout(hidden: slot(0, 16, y: 0)).failureReason(for: .all) == "control_not_in_slot"
                          && layout().failureReason(for: .normalHidden) == "hidden_divider_not_covering_left"
                          && layout(tina: slot(900)).failureReason(for: .all) == "hidden_divider_right_of_protected_item",
                      "layout failureReason identifies the exact rejected placement predicate")
@@ -77,24 +90,26 @@ enum MenuBarOrganizerTests {
                          && MenuBarOrganizerLayout.screenTopologyChanged(from: [fullHD], to: [fullHD, externalDisplay]),
                      "resolution changes or added displays are detected as topology changes")
         let leftDisplay = fullHD.offsetBy(dx: -1920, dy: 0)
-        let wideBoundary = CGRect(x: -2640, y: 1056, width: 3840, height: 24)
-        let toggle = MenuBarOrganizerLayout.controlFrame(in: wideBoundary)
+        let toggle = CGRect(x: 1230, y: 1056, width: 38, height: 24)
         suite.expect(MenuBarOrganizerLayout.screenIndex(for: toggle, in: [leftDisplay, fullHD]) == 1
                      && MenuBarOrganizerLayout.screenIndex(for: toggle, in: [leftDisplay]) == nil,
-                     "the trailing toggle chooses its own display even when the wider part overlaps a neighbor")
+                     "the compact toggle chooses its own display even when the wide spacer overlaps a neighbor")
         let jitteredArea = MenuBarOrganizerLayout.areaWithVerticalTolerance(
             CGRect(x: 0, y: 1056, width: 1920, height: 24), topTolerance: 6)
+        let foldedToggle = CGRect(x: 1220, y: 1056, width: 38, height: 24)
+        let foldedSpacer = CGRect(x: -2636, y: 1056, width: 3856, height: 24)
+        let offscreenAlways = CGRect(x: -2966, y: 1056, width: 40, height: 24)
         let jitteredLayout = MenuBarOrganizerLayout(
             area: jitteredArea, displayMinX: 0,
-            hiddenDivider: CGRect(x: -2679, y: 1056, width: 3856, height: 24),
-            alwaysHiddenDivider: CGRect(x: -3009, y: 1056, width: 40, height: 24),
+            control: foldedToggle, hiddenDivider: foldedSpacer,
+            alwaysHiddenDivider: offscreenAlways,
             protectedItem: CGRect(x: 1606, y: 1059, width: 121, height: 24))
         suite.expect(jitteredLayout.canKeep(.normalHidden) && jitteredLayout.failureReason(for: .normalHidden) == nil,
                      "minor upward status-item jitter stays within menu bar slot tolerance")
         let displacedProtected = MenuBarOrganizerLayout(
             area: jitteredArea, displayMinX: 0,
-            hiddenDivider: CGRect(x: -2679, y: 1056, width: 3856, height: 24),
-            alwaysHiddenDivider: CGRect(x: -3009, y: 1056, width: 40, height: 24),
+            control: foldedToggle, hiddenDivider: foldedSpacer,
+            alwaysHiddenDivider: offscreenAlways,
             protectedItem: CGRect(x: 1606, y: 1000, width: 121, height: 24))
         suite.expect(!displacedProtected.canKeep(.normalHidden),
                      "vertical top tolerance must not loosen lower menu bar boundary checks")
@@ -172,8 +187,8 @@ enum MenuBarOrganizerTests {
         }
         let windows = [
             win(1, x: 700, w: 24, pid: ownerPID, owner: "Tina"), // alwaysHiddenDivider
-            win(2, x: 900, w: 24, pid: ownerPID, owner: "Tina"), // hiddenDivider
-            win(3, x: 1100, w: 24, pid: ownerPID, owner: "Tina"), // control
+            win(2, x: 900, w: 24, pid: ownerPID, owner: "Tina"), // hidden spacer
+            win(3, x: 924, w: 38, pid: ownerPID, owner: "Tina"), // compact control toggle
             win(4, x: 640, pid: 101, owner: "OfflineApp"), // alwaysHidden
             win(5, x: 780, pid: 102, owner: "Rectangle"), // hidden
             win(6, x: 1020, pid: 103, owner: "Snipaste", name: "Item-0"), // visible
@@ -190,7 +205,7 @@ enum MenuBarOrganizerTests {
             105: "com.Ghost",
         ]
         let classified = Planner.classify(windows: windows, bundleIDs: bundles, ownerPID: ownerPID,
-                                          hiddenDivider: 2, alwaysHiddenDivider: 1, menuBar: menuBar)
+                                          hiddenDivider: 2, control: 3, alwaysHiddenDivider: 1, menuBar: menuBar)
         let snap = Planner.snapshot(from: classified)
         suite.expect(snap.alwaysHidden.map(\.identity.bundleID) == ["com.OfflineApp"]
                          && snap.hidden.map(\.identity.bundleID) == ["com.Rectangle"]
@@ -224,12 +239,13 @@ enum MenuBarOrganizerTests {
         let oneDriveWindows = [
             win(1, x: 700, w: 24, pid: ownerPID, owner: "Tina"),
             win(2, x: 900, w: 24, pid: ownerPID, owner: "Tina"),
+            win(3, x: 924, w: 38, pid: ownerPID, owner: "Tina"),
             oneDrivePersonal,
             oneDriveWork,
         ]
         let oneDriveClassified = Planner.classify(
             windows: oneDriveWindows, bundleIDs: [201: "com.microsoft.OneDrive"],
-            ownerPID: ownerPID, hiddenDivider: 2, alwaysHiddenDivider: 1, menuBar: menuBar
+            ownerPID: ownerPID, hiddenDivider: 2, control: 3, alwaysHiddenDivider: 1, menuBar: menuBar
         )
         let ambiguousSaved = SavedLayout(
             visible: [SavedItem(identity: ItemID(bundleID: "com.microsoft.OneDrive", itemName: "", occurrence: 0), displayName: "OneDrive")],
@@ -260,11 +276,11 @@ enum MenuBarOrganizerTests {
         let dualBundles = bundles.merging([301: "com.Right", 302: "com.Left", 303: "com.OffscreenLeft"]) { a, _ in a }
         let singleRowClassified = Planner.classify(
             windows: dualDisplayWindows, bundleIDs: dualBundles, ownerPID: ownerPID,
-            hiddenDivider: 2, alwaysHiddenDivider: 1, menuBar: menuBar, allowOffscreenLeft: true
+            hiddenDivider: 2, control: 3, alwaysHiddenDivider: 1, menuBar: menuBar, allowOffscreenLeft: true
         )
         let sharedRowClassified = Planner.classify(
             windows: dualDisplayWindows, bundleIDs: dualBundles, ownerPID: ownerPID,
-            hiddenDivider: 2, alwaysHiddenDivider: 1, menuBar: menuBar, allowOffscreenLeft: false
+            hiddenDivider: 2, control: 3, alwaysHiddenDivider: 1, menuBar: menuBar, allowOffscreenLeft: false
         )
         suite.expect(!singleRowClassified.contains(where: { $0.window.id == 30 || $0.window.id == 31 })
                          && singleRowClassified.contains(where: { $0.window.id == 32 })
@@ -272,12 +288,19 @@ enum MenuBarOrganizerTests {
                      "classification filters out onscreen items on neighboring monitors and gates offscreen-left items on row uniqueness")
 
         // Divider health and post-apply whole-bar placement verification.
-        suite.expect(Planner.hasValidDividers(in: windows, ownerPID: ownerPID, hiddenDivider: 2, alwaysHiddenDivider: 1, menuBar: menuBar)
-                         && !Planner.hasValidDividers(in: [windows[0]], ownerPID: ownerPID, hiddenDivider: 2, alwaysHiddenDivider: 1, menuBar: menuBar),
-                     "hasValidDividers distinguishes healthy dividers from missing or incomplete anchors")
+        suite.expect(Planner.hasValidDividers(in: windows, ownerPID: ownerPID, hiddenDivider: 2, control: 3,
+                                              alwaysHiddenDivider: 1, menuBar: menuBar)
+                         && !Planner.hasValidDividers(in: [windows[0]], ownerPID: ownerPID, hiddenDivider: 2, control: 3,
+                                                      alwaysHiddenDivider: 1, menuBar: menuBar)
+                         && !Planner.hasValidDividers(in: [windows[0], windows[1], win(3, x: 1000, w: 38, pid: ownerPID, owner: "Tina")],
+                                                      ownerPID: ownerPID, hiddenDivider: 2, control: 3,
+                                                      alwaysHiddenDivider: 1, menuBar: menuBar),
+                     "hasValidDividers distinguishes healthy dividers from missing, detached, or incomplete anchors")
         for offset: CGFloat in [3, 4] {
-            let dividers = [windows[0], win(2, x: 900, y: offset, w: 24, pid: ownerPID, owner: "Tina")]
-            suite.expect(Planner.hasValidDividers(in: dividers, ownerPID: ownerPID, hiddenDivider: 2,
+            let dividers = [windows[0],
+                            win(2, x: 900, y: offset, w: 24, pid: ownerPID, owner: "Tina"),
+                            win(3, x: 924, y: offset, w: 38, pid: ownerPID, owner: "Tina")]
+            suite.expect(Planner.hasValidDividers(in: dividers, ownerPID: ownerPID, hiddenDivider: 2, control: 3,
                                                   alwaysHiddenDivider: 1, menuBar: menuBar) == (offset == 3),
                          "divider validation tolerates three points of vertical jitter but rejects four")
             let blocker = win(99, x: 840, y: offset, pid: 101, owner: "Blocker")
@@ -288,19 +311,19 @@ enum MenuBarOrganizerTests {
         }
         suite.expect(Planner.verifySectionPlacement(
                          expectedBySection: [.visible: [windows[5], windows[6]], .hidden: [windows[4]], .alwaysHidden: [windows[3]]],
-                         in: windows, ownerPID: ownerPID, hiddenDivider: 2, alwaysHiddenDivider: 1, menuBar: menuBar)
+                         in: windows, ownerPID: ownerPID, hiddenDivider: 2, control: 3, alwaysHiddenDivider: 1, menuBar: menuBar)
                          && !Planner.verifySectionPlacement(
                              expectedBySection: [.visible: [windows[6], windows[5]]],
-                             in: windows, ownerPID: ownerPID, hiddenDivider: 2, alwaysHiddenDivider: 1, menuBar: menuBar)
+                             in: windows, ownerPID: ownerPID, hiddenDivider: 2, control: 3, alwaysHiddenDivider: 1, menuBar: menuBar)
                          && !Planner.verifySectionPlacement(
                              expectedBySection: [.hidden: [windows[5]]],
-                             in: windows, ownerPID: ownerPID, hiddenDivider: 2, alwaysHiddenDivider: 1, menuBar: menuBar),
+                             in: windows, ownerPID: ownerPID, hiddenDivider: 2, control: 3, alwaysHiddenDivider: 1, menuBar: menuBar),
                      "post-apply verification confirms both target section membership and left-to-right ordering")
 
         // Visible items already in order to the right of the toggle need no moves.
         let wifi = windows[6]
         let snipWin = windows[5]
-        let visibleBounds = CGFloat(924)...CGFloat.greatestFiniteMagnitude
+        let visibleBounds = CGFloat(962)...CGFloat.greatestFiniteMagnitude
         suite.expect(Planner.isAlreadyPlaced(wifi, leftOf: nil, in: windows, sectionBounds: visibleBounds, movingAwayIDs: [], requireAdjacent: false)
                          && Planner.isAlreadyPlaced(snipWin, leftOf: wifi, in: windows, sectionBounds: visibleBounds, movingAwayIDs: [], requireAdjacent: false),
                      "visible items already right of the divider in order are recognized as placed without unnecessary drags")
@@ -464,7 +487,7 @@ enum MenuBarOrganizerTests {
         typealias Items = MenuBarOrganizerFloatingItems
         let organizerPID: pid_t = 42
         let menuBar = CGRect(x: 0, y: 100, width: 1200, height: 24)
-        let section = Items.Section(hiddenDivider: 1, alwaysHiddenDivider: 2, menuBar: menuBar, ownerPID: organizerPID)
+        let section = Items.Section(hiddenDivider: 1, alwaysHiddenDivider: 2, control: 11, menuBar: menuBar, ownerPID: organizerPID)
         func window(_ id: CGWindowID, x: CGFloat, y: CGFloat = 100, width: CGFloat = 24,
                     pid: pid_t = 73, onScreen: Bool = false) -> Items.Window {
             Items.Window(id: id, pid: pid, name: "item", owner: "test",
@@ -492,7 +515,7 @@ enum MenuBarOrganizerTests {
                      "another process cannot supply the always-hidden boundary")
         suite.expect(section.hidden(in: [window(1, x: 924, pid: organizerPID), always, ordinary]).isEmpty,
                      "a compact separator means the native section is open")
-        let aliased = Items.Section(hiddenDivider: 1, alwaysHiddenDivider: 1, menuBar: menuBar, ownerPID: organizerPID)
+        let aliased = Items.Section(hiddenDivider: 1, alwaysHiddenDivider: 1, control: 11, menuBar: menuBar, ownerPID: organizerPID)
         suite.expect(aliased.hidden(in: [hidden, always, ordinary]).isEmpty,
                      "one divider cannot stand in for two section boundaries")
         suite.expect(section.restoreAnchor(for: ordinary, in: [next, always, ordinary, hidden]) == next,
@@ -525,25 +548,28 @@ enum MenuBarOrganizerTests {
                          && !Items.isPopupInterfaceWindow(layer: floatingLevel, rect: CGRect(x: 1000, y: 300, width: 320, height: 400), menuZone: popupZone),
                      "popup interface detection recognizes native menus and bar-anchored floating popovers while ignoring regular windows")
         let rightArea = CGRect(x: 900, y: 98, width: 300, height: 28)
-        func foldedToggle(endingAt x: CGFloat, pid: pid_t = 42, onScreen: Bool = true) -> Items.Window {
-            window(1, x: x - 2000, width: 2000, pid: pid, onScreen: onScreen)
+        let wideSpacer = window(1, x: -1200, width: 2000, pid: organizerPID)
+        let alwaysDivider = window(2, x: -1250, pid: organizerPID)
+        func compactToggle(endingAt x: CGFloat, pid: pid_t = 42, onScreen: Bool = true) -> Items.Window {
+            window(11, x: x - MenuBarOrganizerLayout.controlWidth, width: MenuBarOrganizerLayout.controlWidth,
+                   pid: pid, onScreen: onScreen)
         }
         let minimumEdge = rightArea.minX + MenuBarOrganizerLayout.controlWidth + ordinary.frame.width
-        suite.expect(section.hasSafeSlot(for: ordinary, after: foldedToggle(endingAt: minimumEdge), in: rightArea)
-                     && !section.hasSafeSlot(for: ordinary, after: foldedToggle(endingAt: minimumEdge - 1), in: rightArea),
-                     "revealing a hidden icon requires space for both the icon and the shifted toggle")
-        suite.expect(!section.hasSafeSlot(for: ordinary, after: foldedToggle(endingAt: 1000, onScreen: false), in: rightArea)
-                     && !section.hasSafeSlot(for: ordinary, after: foldedToggle(endingAt: 1000, pid: 73), in: rightArea)
-                     && !section.hasSafeSlot(for: ordinary, after: window(1, x: 1000, pid: organizerPID, onScreen: true), in: rightArea),
-                     "reject an offscreen, foreign or compact toggle during a floating reveal")
+        suite.expect(section.hasSafeSlot(for: ordinary, after: compactToggle(endingAt: minimumEdge), in: rightArea)
+                     && !section.hasSafeSlot(for: ordinary, after: compactToggle(endingAt: minimumEdge - 1), in: rightArea),
+                     "revealing a hidden icon requires space for both the icon and the shifted compact toggle")
+        suite.expect(!section.hasSafeSlot(for: ordinary, after: compactToggle(endingAt: 1000, onScreen: false), in: rightArea)
+                     && !section.hasSafeSlot(for: ordinary, after: compactToggle(endingAt: 1000, pid: 73), in: rightArea)
+                     && !section.hasSafeSlot(for: ordinary, after: window(1, x: 962, width: 38, pid: organizerPID, onScreen: true), in: rightArea),
+                     "reject an offscreen, foreign or non-toggle anchor during a floating reveal")
         let revealed = window(3, x: 950, onScreen: true)
         func safeAfterDrag(_ edge: CGFloat, pid: pid_t = 42) -> Bool {
-            let live = [foldedToggle(endingAt: edge, pid: pid), window(2, x: -1200, pid: organizerPID), revealed]
+            let live = [wideSpacer, alwaysDivider, compactToggle(endingAt: edge, pid: pid), revealed]
             return section.isSafelyRevealed(revealed, in: live, rightArea: rightArea)
         }
         suite.expect(safeAfterDrag(950) && !safeAfterDrag(937) && !safeAfterDrag(956)
                      && !safeAfterDrag(950, pid: 73),
-                     "check the live toggle still fits and is owned and left of the icon before a temporary press")
+                     "check the live compact toggle still fits and is owned and left of the icon before a temporary press")
         suite.expect(Items.matches(ordinary.frame.insetBy(dx: 4, dy: 1), window: ordinary.frame),
                      "an AX status button can be inset within its window")
         suite.expect(!Items.matches(next.frame, window: ordinary.frame),

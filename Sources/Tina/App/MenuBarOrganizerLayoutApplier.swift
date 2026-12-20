@@ -25,6 +25,7 @@ final class MenuBarOrganizerLayoutApplier {
     struct Anchors: Equatable, Sendable {
         let displayID: CGDirectDisplayID
         let hiddenDivider: CGWindowID
+        let control: CGWindowID
         let alwaysHiddenDivider: CGWindowID
         let menuBar: CGRect
         let ownerPID: pid_t
@@ -78,6 +79,7 @@ final class MenuBarOrganizerLayoutApplier {
         guard let windows = Items.windows(),
               Planner.hasValidDividers(in: windows, ownerPID: anchors.ownerPID,
                                        hiddenDivider: anchors.hiddenDivider,
+                                       control: anchors.control,
                                        alwaysHiddenDivider: anchors.alwaysHiddenDivider,
                                        menuBar: anchors.menuBar) else { return nil }
         // On side-by-side displays sharing the same Quartz top band, offscreen
@@ -90,6 +92,7 @@ final class MenuBarOrganizerLayoutApplier {
         let bundles = bundleIDMap(for: windows)
         let classified = Planner.classify(windows: windows, bundleIDs: bundles, ownerPID: anchors.ownerPID,
                                           hiddenDivider: anchors.hiddenDivider,
+                                          control: anchors.control,
                                           alwaysHiddenDivider: anchors.alwaysHiddenDivider,
                                           menuBar: anchors.menuBar,
                                           allowOffscreenLeft: anchors.hasUniqueMenuBarRow)
@@ -276,6 +279,7 @@ final class MenuBarOrganizerLayoutApplier {
         guard isInteractive(), let initialWindows = Items.windows(),
               Planner.hasValidDividers(in: initialWindows, ownerPID: anchors.ownerPID,
                                        hiddenDivider: anchors.hiddenDivider,
+                                       control: anchors.control,
                                        alwaysHiddenDivider: anchors.alwaysHiddenDivider,
                                        menuBar: anchors.menuBar) else {
             return .layoutUnavailable
@@ -284,6 +288,7 @@ final class MenuBarOrganizerLayoutApplier {
         let bundles = Self.bundleIDMap(for: initialWindows)
         let classified = Planner.classify(windows: initialWindows, bundleIDs: bundles, ownerPID: anchors.ownerPID,
                                           hiddenDivider: anchors.hiddenDivider,
+                                          control: anchors.control,
                                           alwaysHiddenDivider: anchors.alwaysHiddenDivider,
                                           menuBar: anchors.menuBar,
                                           allowOffscreenLeft: anchors.hasUniqueMenuBarRow)
@@ -338,6 +343,7 @@ final class MenuBarOrganizerLayoutApplier {
                     guard let live = Items.windows(),
                           let currentItem = live.first(where: { target.identifies($0) }),
                           let liveHidden = live.first(where: { $0.id == anchors.hiddenDivider && $0.pid == anchors.ownerPID }),
+                          let liveControl = live.first(where: { $0.id == anchors.control && $0.pid == anchors.ownerPID }),
                           let liveAlways = live.first(where: { $0.id == anchors.alwaysHiddenDivider && $0.pid == anchors.ownerPID }) else {
                         break
                     }
@@ -346,7 +352,8 @@ final class MenuBarOrganizerLayoutApplier {
                     }
                     let divider = section == .alwaysHidden ? liveAlways : liveHidden
                     let orderAnchor = neighbor ?? (section == .visible ? nil : divider)
-                    let bounds = Self.sectionBounds(for: section, hidden: liveHidden, always: liveAlways)
+                    let bounds = Self.sectionBounds(for: section, hidden: liveHidden,
+                                                    control: liveControl, always: liveAlways)
 
                     if Planner.isAlreadyPlaced(currentItem, leftOf: orderAnchor, in: live,
                                                sectionBounds: bounds, movingAwayIDs: movingAwayIDs,
@@ -356,9 +363,10 @@ final class MenuBarOrganizerLayoutApplier {
                         break
                     }
 
-                    // The first visible item goes to the right of the toggle.
-                    // Every subsequent item goes before its ordered neighbor.
-                    guard await dragCoordinator.drag(currentItem, relativeTo: orderAnchor ?? liveHidden,
+                    // The first visible item goes to the right of the compact
+                    // toggle. Every subsequent item goes before its ordered neighbor.
+                    guard await dragCoordinator.drag(currentItem,
+                                                     relativeTo: orderAnchor ?? (section == .visible ? liveControl : liveHidden),
                                                      side: orderAnchor == nil ? .after : .before,
                                                      holdDuration: .milliseconds(55),
                                                      canProceed: isInteractive) else {
@@ -391,6 +399,7 @@ final class MenuBarOrganizerLayoutApplier {
         guard let verifiedWindows = Items.windows(),
               Planner.hasValidDividers(in: verifiedWindows, ownerPID: anchors.ownerPID,
                                        hiddenDivider: anchors.hiddenDivider,
+                                       control: anchors.control,
                                        alwaysHiddenDivider: anchors.alwaysHiddenDivider,
                                        menuBar: anchors.menuBar) else {
             return .layoutUnavailable
@@ -399,6 +408,7 @@ final class MenuBarOrganizerLayoutApplier {
                                                           in: verifiedWindows,
                                                           ownerPID: anchors.ownerPID,
                                                           hiddenDivider: anchors.hiddenDivider,
+                                                          control: anchors.control,
                                                           alwaysHiddenDivider: anchors.alwaysHiddenDivider,
                                                           menuBar: anchors.menuBar) {
             AppLog.notice(.menuBarLayout, "Post-apply menu bar layout verification detected section or order mismatch")
@@ -409,10 +419,11 @@ final class MenuBarOrganizerLayoutApplier {
 
     private static func sectionBounds(for section: MenuBarOrganizerSection,
                                       hidden: Items.Window,
+                                      control: Items.Window,
                                       always: Items.Window) -> ClosedRange<CGFloat> {
         switch section {
         case .visible:
-            return hidden.frame.maxX...CGFloat.greatestFiniteMagnitude
+            return control.frame.maxX...CGFloat.greatestFiniteMagnitude
         case .hidden:
             return always.frame.maxX...max(always.frame.maxX, hidden.frame.minX)
         case .alwaysHidden:
@@ -438,12 +449,14 @@ final class MenuBarOrganizerLayoutApplier {
             guard let live = Items.windows(),
                   let currentItem = live.first(where: { item.identifies($0) }),
                   let liveHidden = live.first(where: { $0.id == anchors.hiddenDivider && $0.pid == anchors.ownerPID }),
+                  let liveControl = live.first(where: { $0.id == anchors.control && $0.pid == anchors.ownerPID }),
                   let liveAlways = live.first(where: { $0.id == anchors.alwaysHiddenDivider && $0.pid == anchors.ownerPID }) else {
                 continue
             }
             let anchor = orderAnchor.flatMap { previous in live.first(where: { previous.identifies($0) }) }
             if orderAnchor != nil && anchor == nil { continue }
-            let bounds = Self.sectionBounds(for: section, hidden: liveHidden, always: liveAlways)
+            let bounds = Self.sectionBounds(for: section, hidden: liveHidden,
+                                            control: liveControl, always: liveAlways)
             if Planner.isAlreadyPlaced(currentItem, leftOf: anchor, in: live,
                                        sectionBounds: bounds, movingAwayIDs: movingAwayIDs,
                                        requireAdjacent: requireAdjacent) {

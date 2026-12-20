@@ -22,6 +22,7 @@ struct MenuBarOrganizerFloatingItems {
     struct Section: Equatable, Sendable {
         let hiddenDivider: CGWindowID
         let alwaysHiddenDivider: CGWindowID
+        let control: CGWindowID
         let menuBar: CGRect
         let ownerPID: pid_t
 
@@ -74,10 +75,10 @@ struct MenuBarOrganizerFloatingItems {
         }
 
         func hasSafeSlot(for item: Window, after anchor: Window, in rightArea: CGRect) -> Bool {
-            guard anchor.id == hiddenDivider, anchor.pid == ownerPID, anchor.onScreen,
-                  anchor.frame.width >= menuBar.width, matchesMenuBar(anchor.frame) else { return false }
-            // Inserting on the right pushes the toggle left by the item's width.
-            // Only the trailing control of the wide divider needs to fit.
+            guard anchor.id == control, anchor.pid == ownerPID, anchor.onScreen,
+                  matchesMenuBar(anchor.frame) else { return false }
+            // Inserting on the right pushes the compact toggle left by the
+            // item's width, so both the toggle and the revealed item must fit.
             let width = MenuBarOrganizerLayout.controlWidth + item.frame.width
             let proposed = CGRect(x: anchor.frame.maxX - width, y: anchor.frame.minY,
                                   width: width, height: max(anchor.frame.height, item.frame.height))
@@ -86,9 +87,11 @@ struct MenuBarOrganizerFloatingItems {
 
         func isSafelyRevealed(_ item: Window, in windows: [Window], rightArea: CGRect) -> Bool {
             guard item.onScreen, matchesMenuBar(item.frame), rightArea.contains(item.frame),
-                  let (boundary, _) = dividers(in: windows), boundary.onScreen else { return false }
-            return item.frame.minX >= boundary.frame.maxX - 0.5
-                && rightArea.contains(MenuBarOrganizerLayout.controlFrame(in: boundary.frame))
+                  let toggle = windows.first(where: { $0.id == control && $0.pid == ownerPID }),
+                  toggle.onScreen, matchesMenuBar(toggle.frame),
+                  dividers(in: windows) != nil else { return false }
+            return item.frame.minX >= toggle.frame.maxX - 0.5
+                && rightArea.contains(toggle.frame)
         }
 
         private func dividers(in windows: [Window]) -> (Window, Window)? {
@@ -119,7 +122,7 @@ struct MenuBarOrganizerFloatingItems {
     static func previews(in section: Section, rightArea: CGRect, scale: CGFloat) async -> [Preview] {
         guard allowed else { return [] }
         guard let available = windows(),
-              let anchor = available.first(where: { $0.id == section.hiddenDivider && $0.pid == section.ownerPID }) else { return [] }
+              let anchor = available.first(where: { $0.id == section.control && $0.pid == section.ownerPID }) else { return [] }
         let candidates = section.hidden(in: available).filter { section.hasSafeSlot(for: $0, after: anchor, in: rightArea) }
         guard !candidates.isEmpty,
               let shareable = try? await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false),
