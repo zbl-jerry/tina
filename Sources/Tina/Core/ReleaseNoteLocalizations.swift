@@ -52,6 +52,8 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.23.2
+        "Menu Bar Organizer keeps hiding working when another app's icon sits between its invisible spacer and toggle, restores saved layouts after startup settles, and places newly created spacers beside the toggle.": "当其他 App 的图标排在菜单栏图标整理的隐形占位条与开关之间时，隐藏功能仍可正常工作；启动布局稳定后会恢复已保存的布局，新建的占位条也会放在开关旁边。",
         // 3.23.1
         "Menu Bar Organizer keeps its toggle icon visible and clickable while the hidden section is collapsed, so hidden icons can be expanded again.": "菜单栏图标整理在隐藏区折叠后仍会保留开关图标并可正常点击，方便再次展开隐藏图标。",
         // 3.23.0
@@ -375,6 +377,8 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.23.2
+        "Menu Bar Organizer keeps hiding working when another app's icon sits between its invisible spacer and toggle, restores saved layouts after startup settles, and places newly created spacers beside the toggle.": "當其他 App 的圖示排在選單列圖示整理的隱形佔位條與切換按鈕之間時，隱藏功能仍可正常運作；啟動版面穩定後會還原已儲存的版面，新建的佔位條也會放在切換按鈕旁邊。",
         // 3.23.1
         "Menu Bar Organizer keeps its toggle icon visible and clickable while the hidden section is collapsed, so hidden icons can be expanded again.": "選單列圖示整理在隱藏區收合後仍會保留切換按鈕圖示並可正常點擊，方便再次展開隱藏圖示。",
         // 3.23.0

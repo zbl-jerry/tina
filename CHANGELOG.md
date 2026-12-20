@@ -11,6 +11,11 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.23.2] - 2026-12-20
+
+### Fixed
+- Menu Bar Organizer keeps hiding working when another app's icon sits between its invisible spacer and toggle, restores saved layouts after startup settles, and places newly created spacers beside the toggle.
+
 ## [3.23.1] - 2026-12-20
 
 ### Fixed
