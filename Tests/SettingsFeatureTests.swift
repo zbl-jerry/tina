@@ -1323,6 +1323,37 @@ enum SettingsFeatureTests {
         suite.expect(filteredPins == [.page(.homebrew)],
                      "unavailable pinned features stay hidden without implicitly installing them")
 
+        // Visible pin reordering preserves hidden/uninstalled slots intact.
+        let mixedPins = [
+            SettingsPin.page(.hostsProfiles).storageValue,
+            SettingsPin.page(.homebrew).storageValue,
+            SettingsPin.page(.portManager).storageValue,
+        ]
+        let visibleSubset = [
+            SettingsPin.page(.hostsProfiles).storageValue,
+            SettingsPin.page(.portManager).storageValue,
+        ]
+        let movedVisible = SettingsPinSupport.moveVisible(
+            fromOffsets: IndexSet(integer: 1), toOffset: 0,
+            visibleValues: visibleSubset, in: mixedPins)
+        suite.expect(movedVisible == [
+                SettingsPin.page(.portManager).storageValue,
+                SettingsPin.page(.homebrew).storageValue,
+                SettingsPin.page(.hostsProfiles).storageValue,
+            ],
+            "reordering visible pinned rows leaves hidden uninstalled pins in place")
+        let movedDown = SettingsPinSupport.moveVisible(
+            .page(.portManager), by: 1, visibleValues: [
+                SettingsPin.page(.portManager).storageValue,
+                SettingsPin.page(.hostsProfiles).storageValue,
+            ], in: movedVisible)
+        suite.expect(movedDown == mixedPins,
+                     "step-moving a visible pin down restores the prior order without touching hidden pins")
+        let clampedUp = SettingsPinSupport.moveVisible(
+            .page(.hostsProfiles), by: -1, visibleValues: visibleSubset, in: mixedPins)
+        suite.expect(clampedUp == mixedPins,
+                     "moving the first visible pin up is a safe no-op")
+
         // Selection precedence & canonical domain mapping
         let pinnedV3Sections = SettingsNavigationSupport.v3SidebarSections(
             .enUS, language: .enUS, superKeySource: .capsLock,

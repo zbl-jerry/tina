@@ -399,32 +399,29 @@ struct SettingsView: View {
             let sectionKey = section.storageKey ?? String(section.id)
             let isCollapsible = sectionKey != SettingsSidebarSectionID.core.rawValue
             let isCollapsed = isCollapsible && collapsedSectionKeys.contains(sectionKey)
+            let isPinnedSection = sectionKey == SettingsSidebarSectionID.pinned.rawValue
+            let visiblePinValues: [String] = isPinnedSection
+                ? section.items.compactMap { item in
+                    if case .pinned(let rawPin) = item.id { return rawPin }
+                    return nil
+                }
+                : []
             Section {
                 if !isCollapsed {
-                    ForEach(section.items) { item in
-                        let pin = SettingsPinSupport.pin(for: item.destination)
-                        HStack(spacing: 9) {
-                            Image(systemName: item.icon)
-                                .foregroundStyle(selectedID == item.id
-                                    ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
-                                .frame(width: 18)
-                            Text(item.title)
+                    if isPinnedSection {
+                        ForEach(section.items) { item in
+                            sidebarItemRow(item, selectedID: selectedID, navStrings: navStrings,
+                                           visiblePinValues: visiblePinValues)
                         }
-                        .tag(item.id)
-                        .id(item.id)
-                        .help(item.title)
-                        .contextMenu {
-                            if case .pinned(let rawPin) = item.id,
-                               let existing = SettingsPin(storageValue: rawPin) {
-                                Button(navStrings.unpinAction) {
-                                    pinStore.toggle(existing)
-                                }
-                            } else if let pin {
-                                let pinned = pinStore.isPinned(pin)
-                                Button(pinned ? navStrings.unpinAction : navStrings.pinAction) {
-                                    pinStore.toggle(pin)
-                                }
-                            }
+                        .onMove { offsets, destination in
+                            pinStore.moveVisible(fromOffsets: offsets,
+                                                 toOffset: destination,
+                                                 visibleValues: visiblePinValues)
+                        }
+                    } else {
+                        ForEach(section.items) { item in
+                            sidebarItemRow(item, selectedID: selectedID, navStrings: navStrings,
+                                           visiblePinValues: [])
                         }
                     }
                 }
@@ -444,6 +441,52 @@ struct SettingsView: View {
                     .buttonStyle(.plain)
                 } else {
                     Text(section.title)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func sidebarItemRow(_ item: SettingsSidebarItem,
+                                selectedID: SettingsSidebarItem.ID?,
+                                navStrings: SettingsNavigationStrings,
+                                visiblePinValues: [String]) -> some View {
+        let pin = SettingsPinSupport.pin(for: item.destination)
+        HStack(spacing: 9) {
+            Image(systemName: item.icon)
+                .foregroundStyle(selectedID == item.id
+                    ? AnyShapeStyle(.primary) : AnyShapeStyle(.tint))
+                .frame(width: 18)
+            Text(item.title)
+        }
+        .tag(item.id)
+        .id(item.id)
+        .help(item.title)
+        .contextMenu {
+            if case .pinned(let rawPin) = item.id,
+               let existing = SettingsPin(storageValue: rawPin) {
+                if let index = visiblePinValues.firstIndex(of: rawPin) {
+                    if index > 0 {
+                        Button(navStrings.movePinUp) {
+                            pinStore.moveVisible(existing, by: -1, visibleValues: visiblePinValues)
+                        }
+                    }
+                    if index + 1 < visiblePinValues.count {
+                        Button(navStrings.movePinDown) {
+                            pinStore.moveVisible(existing, by: 1, visibleValues: visiblePinValues)
+                        }
+                    }
+                    if visiblePinValues.count > 1 {
+                        Divider()
+                    }
+                }
+                Button(navStrings.unpinAction) {
+                    pinStore.toggle(existing)
+                }
+            } else if let pin {
+                let pinned = pinStore.isPinned(pin)
+                Button(pinned ? navStrings.unpinAction : navStrings.pinAction) {
+                    pinStore.toggle(pin)
                 }
             }
         }

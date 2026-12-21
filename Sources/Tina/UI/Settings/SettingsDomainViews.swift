@@ -50,6 +50,17 @@ final class SettingsPinStore: ObservableObject {
         save(SettingsPinSupport.move(fromOffsets: fromOffsets, toOffset: toOffset, in: rawPins))
     }
 
+    func moveVisible(fromOffsets: IndexSet, toOffset: Int, visibleValues: [String]) {
+        save(SettingsPinSupport.moveVisible(fromOffsets: fromOffsets,
+                                            toOffset: toOffset,
+                                            visibleValues: visibleValues,
+                                            in: rawPins))
+    }
+
+    func moveVisible(_ pin: SettingsPin, by delta: Int, visibleValues: [String]) {
+        save(SettingsPinSupport.moveVisible(pin, by: delta, visibleValues: visibleValues, in: rawPins))
+    }
+
     private func save(_ pins: [String]) {
         rawPins = pins
         UserDefaults.standard.set(pins, forKey: DefaultsKey.settingsPinnedItems)
