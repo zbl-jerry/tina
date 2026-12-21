@@ -52,6 +52,15 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.24.1
+        "On macOS 27.3, Permissions shows when Accessibility or Full Disk Access applies only to selected apps or folders, and Cleaner, the Uninstaller and the permissions guide respect the limited grant.": "在 macOS 27.3 上，权限设置会在辅助功能或完全磁盘访问权限仅适用于所选 App 或文件夹时予以显示，清理器、卸载器和权限指南也会相应处理受限授权。",
+        "Finder cut and paste leaves the original shortcut to Finder when Accessibility cannot read the focused control, such as with a scoped Accessibility grant.": "当辅助功能权限无法读取当前焦点控件时（例如仅授予了所选 App 的辅助功能权限），访达剪切粘贴会把原始快捷键交还给访达。",
+        "Main-thread diagnostics attribute nested operations and periodic timers to the active operation instead of unknown.": "主线程诊断会把嵌套操作和周期性定时器归因到当前正在执行的操作，而不再标记为 `unknown`。",
+        "Window Layout reports when an app denies Accessibility access instead of moving another window.": "当某个 App 拒绝辅助功能访问时，窗口布局会报告该情况，而不会再移动其他窗口。",
+        "Screen Recorder no longer stops recordings or blocks video and image imports when macOS reports zero important-use free space for a disk that still has space.": "当 macOS 把仍有空间的磁盘报告为零可用重要空间时，屏幕录制不再停止录制，也不会阻止导入视频和图片。",
+        "Volume Mixer keeps a pending volume change when Finder first starts playing audio.": "访达刚开始播放音频时，音量混合器会保留待生效的音量调整。",
+        "Window Pinning stops scanning windows while no windows are pinned and its picker is closed.": "没有固定任何窗口且选择器已关闭时，窗口置顶会停止扫描窗口。",
+        "Menu Bar Organizer waits for dividers to settle before restoring saved layouts, retries brief invalid divider readings, and unfolds only after the same rejected geometry persists across consecutive checks.": "菜单栏图标整理会等待分隔线稳定后再恢复已保存的布局，短暂读取到无效分隔线时会重试，只有在连续多次检查中都得到相同的无效几何后才会展开。",
         // 3.24.0
         "Settings now includes a Management Tools workspace that groups installed editors, lists, and system managers in one place, hidden automatically when none are installed.": "设置窗口新增「管理工具」工作台，将已安装的编辑、列表与系统管理工具统一收拢，未安装任何管理工具时自动隐藏。",
         "Pin up to 8 frequent tools, domain pages, or feature sections directly to the Settings sidebar from the toolbar or context menu. Pinned items travel in settings backups and skip uninstalled tools on restore.": "支持通过工具栏或右键菜单将最多 8 个常用工具、领域页或子功能固定到设置侧栏；固定项会随设置备份迁移，恢复时自动跳过未安装项。",
@@ -385,6 +394,15 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.24.1
+        "On macOS 27.3, Permissions shows when Accessibility or Full Disk Access applies only to selected apps or folders, and Cleaner, the Uninstaller and the permissions guide respect the limited grant.": "在 macOS 27.3 上，權限設定會在輔助使用或完整磁碟存取權限僅適用於所選 App 或檔案夾時予以顯示，清理器、解除安裝器和權限指南也會相應處理受限授權。",
+        "Finder cut and paste leaves the original shortcut to Finder when Accessibility cannot read the focused control, such as with a scoped Accessibility grant.": "當輔助使用權限無法讀取目前焦點控制項時（例如僅授予所選 App 的輔助使用權限），Finder 剪下貼上會將原始快速鍵交還給 Finder。",
+        "Main-thread diagnostics attribute nested operations and periodic timers to the active operation instead of unknown.": "主執行緒診斷會將巢狀操作與週期性計時器歸因到目前執行中的操作，而不再標記為 `unknown`。",
+        "Window Layout reports when an app denies Accessibility access instead of moving another window.": "當某個 App 拒絕輔助使用存取時，視窗佈局會回報該情況，而不再移動其他視窗。",
+        "Screen Recorder no longer stops recordings or blocks video and image imports when macOS reports zero important-use free space for a disk that still has space.": "當 macOS 將仍有空間的磁碟回報為可用重要空間為零時，螢幕錄製不再因此停止錄製，也不會阻止匯入影片和圖片。",
+        "Volume Mixer keeps a pending volume change when Finder first starts playing audio.": "Finder 剛開始播放音訊時，音量混音器會保留待生效的音量調整。",
+        "Window Pinning stops scanning windows while no windows are pinned and its picker is closed.": "沒有釘選任何視窗且選擇器已關閉時，視窗置頂會停止掃描視窗。",
+        "Menu Bar Organizer waits for dividers to settle before restoring saved layouts, retries brief invalid divider readings, and unfolds only after the same rejected geometry persists across consecutive checks.": "選單列圖示整理會等待分隔線穩定後再還原已儲存的版面，短暫讀取到無效分隔線時會重試，只有在連續多次檢查中都得到相同的無效幾何後才會展開。",
         // 3.24.0
         "Settings now includes a Management Tools workspace that groups installed editors, lists, and system managers in one place, hidden automatically when none are installed.": "設定視窗新增「管理工具」工作台，將已安裝的編輯、清單與系統管理工具統一收攏，未安裝任何管理工具時自動隱藏。",
         "Pin up to 8 frequent tools, domain pages, or feature sections directly to the Settings sidebar from the toolbar or context menu. Pinned items travel in settings backups and skip uninstalled tools on restore.": "支援透過工具列或右鍵選單將最多 8 個常用工具、領域頁或子功能釘選至設定側邊欄；釘選項目會隨設定備份遷移，還原時自動略過未安裝項目。",

@@ -11,6 +11,20 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.24.1] - 2026-12-21
+
+### Changed
+- On macOS 27.3, Permissions shows when Accessibility or Full Disk Access applies only to selected apps or folders, and Cleaner, the Uninstaller and the permissions guide respect the limited grant.
+- Finder cut and paste leaves the original shortcut to Finder when Accessibility cannot read the focused control, such as with a scoped Accessibility grant.
+- Main-thread diagnostics attribute nested operations and periodic timers to the active operation instead of unknown.
+
+### Fixed
+- Window Layout reports when an app denies Accessibility access instead of moving another window.
+- Screen Recorder no longer stops recordings or blocks video and image imports when macOS reports zero important-use free space for a disk that still has space.
+- Volume Mixer keeps a pending volume change when Finder first starts playing audio.
+- Window Pinning stops scanning windows while no windows are pinned and its picker is closed.
+- Menu Bar Organizer waits for dividers to settle before restoring saved layouts, retries brief invalid divider readings, and unfolds only after the same rejected geometry persists across consecutive checks.
+
 ## [3.24.0] - 2026-12-21
 
 ### Added
