@@ -52,6 +52,12 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.24.0
+        "Settings now includes a Management Tools workspace that groups installed editors, lists, and system managers in one place, hidden automatically when none are installed.": "设置窗口新增「管理工具」工作台，将已安装的编辑、列表与系统管理工具统一收拢，未安装任何管理工具时自动隐藏。",
+        "Pin up to 8 frequent tools, domain pages, or feature sections directly to the Settings sidebar from the toolbar or context menu. Pinned items travel in settings backups and skip uninstalled tools on restore.": "支持通过工具栏或右键菜单将最多 8 个常用工具、领域页或子功能固定到设置侧栏；固定项会随设置备份迁移，恢复时自动跳过未安装项。",
+        "Monitor settings now offers quick section jump pills below the pinned live menu bar preview, and installing a feature in the Features hub offers an inline Open Settings action.": "监视设置在顶部固定实时预览下方新增轻量分段跳转芯片；在功能中心安装新功能后，行内会直接提供「前往设置」快捷按钮。",
+        "The Settings sidebar now organizes preferences by domain (Energy & Display, Sound, Mouse & Trackpad, Keyboard & Input, Windows & Dock, Clipboard & Files, Screen Capture, and Quick Tools) with shared live status overview legends, reducing full-install sidebar rows from 88 to 17 while keeping search, deep links, and back/forward history intact.": "设置侧栏现按领域聚合偏好设置（能耗与显示、声音、鼠标与触控板、键盘与输入、窗口与程序坞、剪贴板与文件、屏幕捕捉、快捷工具）并配备实时状态概览图例，将全量侧栏从 88 行精简至 17 行，同时完整保留搜索、深链接与前进后退历史。",
+        "Sidebar section collapse state now persists across launches locally without entering settings backups, and What's New and Support are reachable directly from About as well as search.": "侧栏分组的折叠状态现会在本机跨会话保留（不计入配置备份）；「新功能」与「支持」收纳至「关于」页内链，同时继续支持搜索与原有入口直达。",
         // 3.23.3
         "Scratchpad restores each note’s selection and scroll position when you switch between long and short notes in Dynamic Island.": "在灵动岛的便笺中切换长短不同的笔记时，每条笔记都会恢复各自的选区和滚动位置。",
         // 3.23.2
@@ -379,6 +385,12 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.24.0
+        "Settings now includes a Management Tools workspace that groups installed editors, lists, and system managers in one place, hidden automatically when none are installed.": "設定視窗新增「管理工具」工作台，將已安裝的編輯、清單與系統管理工具統一收攏，未安裝任何管理工具時自動隱藏。",
+        "Pin up to 8 frequent tools, domain pages, or feature sections directly to the Settings sidebar from the toolbar or context menu. Pinned items travel in settings backups and skip uninstalled tools on restore.": "支援透過工具列或右鍵選單將最多 8 個常用工具、領域頁或子功能釘選至設定側邊欄；釘選項目會隨設定備份遷移，還原時自動略過未安裝項目。",
+        "Monitor settings now offers quick section jump pills below the pinned live menu bar preview, and installing a feature in the Features hub offers an inline Open Settings action.": "監視設定在頂部固定即時預覽下方新增輕量分段跳轉標籤；在功能中心安裝新功能後，列內會直接提供「前往設定」快捷按鈕。",
+        "The Settings sidebar now organizes preferences by domain (Energy & Display, Sound, Mouse & Trackpad, Keyboard & Input, Windows & Dock, Clipboard & Files, Screen Capture, and Quick Tools) with shared live status overview legends, reducing full-install sidebar rows from 88 to 17 while keeping search, deep links, and back/forward history intact.": "設定側邊欄現改按領域彙整偏好設定（能耗與顯示、聲音、滑鼠與觸控板、鍵盤與輸入、視窗與 Dock、剪貼簿與檔案、螢幕擷取、快捷工具）並配備即時狀態概覽圖例，將全量側邊欄從 88 列精簡至 17 列，同時完整保留搜尋、深層連結與上一頁/下一頁紀錄。",
+        "Sidebar section collapse state now persists across launches locally without entering settings backups, and What's New and Support are reachable directly from About as well as search.": "側邊欄分組的收合狀態現會於本機跨啟動保留（不計入設定備份）；「新功能」與「支援」收納至「關於」頁內連結，同時繼續支援搜尋與原有入口直達。",
         // 3.23.3
         "Scratchpad restores each note’s selection and scroll position when you switch between long and short notes in Dynamic Island.": "在動態島的便箋中切換長短不同的筆記時，每則筆記都會還原各自的選取範圍和捲動位置。",
         // 3.23.2

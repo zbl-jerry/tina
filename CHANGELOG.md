@@ -11,6 +11,17 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.24.0] - 2026-12-21
+
+### Added
+- Settings now includes a Management Tools workspace that groups installed editors, lists, and system managers in one place, hidden automatically when none are installed.
+- Pin up to 8 frequent tools, domain pages, or feature sections directly to the Settings sidebar from the toolbar or context menu. Pinned items travel in settings backups and skip uninstalled tools on restore.
+- Monitor settings now offers quick section jump pills below the pinned live menu bar preview, and installing a feature in the Features hub offers an inline Open Settings action.
+
+### Changed
+- The Settings sidebar now organizes preferences by domain (Energy & Display, Sound, Mouse & Trackpad, Keyboard & Input, Windows & Dock, Clipboard & Files, Screen Capture, and Quick Tools) with shared live status overview legends, reducing full-install sidebar rows from 88 to 17 while keeping search, deep links, and back/forward history intact.
+- Sidebar section collapse state now persists across launches locally without entering settings backups, and What's New and Support are reachable directly from About as well as search.
+
 ## [3.23.3] - 2026-12-21
 
 ### Fixed
