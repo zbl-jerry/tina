@@ -71,6 +71,8 @@ final class ChargeLimitService: ObservableObject {
     private func checkAccess(_ reason: ChargeLimitAccess.Reason) {
         guard enabled, !isWorking else { return }
         access.check(reason) { [weak self] state, reasons in
+            var span = AppPerf.begin(.chargeLimit, "checkAccessCompletion", thresholdMs: 100)
+            defer { span.end() }
             guard let self, self.enabled else { return }
             self.accessState = state
             let plan = ChargeLimitAccess.plan(for: state, reasons: reasons)
@@ -284,8 +286,10 @@ final class ChargeLimitService: ObservableObject {
         // and re-sends the policy after a missed connection.
         let timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
             guard let self, self.enabled, !self.isWorking else { return }
-            self.access.keepAlive(state: self.accessState, connected: self.connection != nil,
-                                  hasError: self.error != nil, apply: self.applyLimit, refresh: self.refresh)
+            AppPerf.measure(.chargeLimit, "timerKeepAlive", thresholdMs: 100) {
+                self.access.keepAlive(state: self.accessState, connected: self.connection != nil,
+                                      hasError: self.error != nil, apply: self.applyLimit, refresh: self.refresh)
+            }
         }
         timer.tolerance = 5
         self.timer = timer

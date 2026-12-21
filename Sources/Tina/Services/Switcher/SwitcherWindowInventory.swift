@@ -181,7 +181,10 @@ final class SwitcherWindowInventory {
         fallbackTimer = nil
         guard needed else { return }
         fallbackTimer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
-            self?.invalidate()
+            guard let self else { return }
+            AppPerf.measure(.switcher, "fallbackPoll", thresholdMs: 50) {
+                self.invalidate()
+            }
         }
     }
 
@@ -622,6 +625,8 @@ final class SwitcherWindowInventory {
     }
 
     private func refresh() {
+        var span = AppPerf.begin(.switcher, "inventoryRefresh", thresholdMs: 100)
+        defer { span.end() }
         guard let generation = lifetime, !refreshInFlight,
               needsFullRefresh || !pendingPIDs.isEmpty else { return }
         pendingRefresh = nil
@@ -720,6 +725,8 @@ final class SwitcherWindowInventory {
     }
 
     private func adopt(_ result: WindowEnumerator.WindowList, replacing pids: Set<pid_t>?, discoveries: Set<UUID>) {
+        var span = AppPerf.begin(.switcher, "inventoryAdopt", thresholdMs: 100)
+        defer { span.end() }
         var updated = result
         updated.items.removeAll { item in
             terminatedDuringRefresh.contains(item.pid) || terminatedDuringRefresh.contains(item.windowOwnerPID)

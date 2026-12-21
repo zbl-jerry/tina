@@ -29,6 +29,7 @@ enum AppPerf {
         let signposter: OSSignposter
         let signpostState: OSSignpostIntervalState
         let context: String?
+        fileprivate let mainOperationToken: UInt64?
         fileprivate var ended = false
 
         @discardableResult
@@ -43,15 +44,22 @@ enum AppPerf {
                                      operation: opName,
                                      elapsedMs: elapsedMs,
                                      thresholdMs: thresholdMs,
-                                     context: extra ?? context)
+                                     context: extra ?? context,
+                                     mainOperationToken: mainOperationToken)
             return elapsedMs
         }
+    }
+
+    private struct ActiveMainOperation {
+        let token: UInt64
+        let label: String
     }
 
     private struct State {
         var signposters: [AppLogCategory: OSSignposter] = [:]
         var stats: [String: OperationStats] = [:]
-        var activeMainOperation: String?
+        var activeMainOperations: [ActiveMainOperation] = []
+        var nextMainOperationToken: UInt64 = 0
     }
 
     private static let maxTrackedOperations = 128
@@ -65,9 +73,15 @@ enum AppPerf {
         let signposter = signposter(for: category)
         let id = signposter.makeSignpostID()
         let state = signposter.beginInterval(name, id: id)
+        var mainOperationToken: UInt64?
         if tracksMainOperation && Thread.isMainThread {
             let label = "\(category.rawValue).\(name)"
-            lock.withLock { $0.activeMainOperation = label }
+            mainOperationToken = lock.withLock { state in
+                state.nextMainOperationToken &+= 1
+                let token = state.nextMainOperationToken
+                state.activeMainOperations.append(ActiveMainOperation(token: token, label: label))
+                return token
+            }
         }
         return Span(
             category: category,
@@ -76,7 +90,8 @@ enum AppPerf {
             startedNsec: clock_gettime_nsec_np(CLOCK_UPTIME_RAW),
             signposter: signposter,
             signpostState: state,
-            context: context
+            context: context,
+            mainOperationToken: mainOperationToken
         )
     }
 
@@ -107,10 +122,12 @@ enum AppPerf {
         signposter(for: category).emitEvent(name)
     }
 
-    /// Last operation that began on the main thread, used as a breadcrumb when
-    /// the main-thread hitch observer records a slow run-loop turn.
+    /// Innermost operation that began on the main thread, used as a breadcrumb
+    /// when the main-thread hitch observer records a slow run-loop turn.
+    /// Ending an inner span restores the outer one; spans ended off-main still
+    /// remove their own token instead of leaving a stale breadcrumb behind.
     static var currentMainOperation: String? {
-        lock.withLock { $0.activeMainOperation }
+        lock.withLock { $0.activeMainOperations.last?.label }
     }
 
     static func snapshotStats() -> [String: OperationStats] {
@@ -138,7 +155,7 @@ enum AppPerf {
     static func resetStats() {
         lock.withLock {
             $0.stats.removeAll()
-            $0.activeMainOperation = nil
+            $0.activeMainOperations.removeAll()
         }
     }
 
@@ -157,13 +174,14 @@ enum AppPerf {
                                          operation: String,
                                          elapsedMs: Double,
                                          thresholdMs: Double,
-                                         context: String?) {
+                                         context: String?,
+                                         mainOperationToken: UInt64?) {
         let key = "\(category.rawValue).\(operation)"
         let isSlow = thresholdMs > 0 && elapsedMs >= thresholdMs
 
         lock.withLock { state in
-            if Thread.isMainThread, state.activeMainOperation == key {
-                state.activeMainOperation = nil
+            if let mainOperationToken {
+                state.activeMainOperations.removeAll { $0.token == mainOperationToken }
             }
             if state.stats[key] == nil, state.stats.count >= maxTrackedOperations {
                 // Keep memory bounded; drop an operation with zero slow hits.
