@@ -207,7 +207,12 @@ final class CodexProfileLimitsService: ObservableObject {
             return
         }
         guard timer == nil else { return }
-        let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in self?.refresh() }
+        let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
+            guard let self else { return }
+            AppPerf.measure(.agentUsage, "profileLimitsTimer", thresholdMs: 100) {
+                self.refresh()
+            }
+        }
         timer.tolerance = 5
         RunLoop.main.add(timer, forMode: .common)
         self.timer = timer

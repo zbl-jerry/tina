@@ -154,6 +154,8 @@ final class UsageStatsService {
     }
 
     private func sample() {
+        var span = AppPerf.begin(.usageStats, "sample", thresholdMs: 100)
+        defer { span.end() }
         let now = Date()
         guard let portions = timeline?.settle(at: now, uptime: ProcessInfo.processInfo.systemUptime,
                                                calendar: calendar) else { return }

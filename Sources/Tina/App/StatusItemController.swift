@@ -340,7 +340,10 @@ final class StatusItemController {
         }
         guard titleTimer == nil else { return }
         let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
-            self?.refresh()
+            guard let self else { return }
+            AppPerf.measure(.menubar, "titleTimer", thresholdMs: 100) {
+                self.refresh()
+            }
         }
         timer.tolerance = 5
         RunLoop.main.add(timer, forMode: .common)

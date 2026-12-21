@@ -81,7 +81,10 @@ final class AutomationService: ObservableObject {
             lastScheduleCheck = Calendar.current.dateInterval(of: .minute, for: now)?.start
                 .addingTimeInterval(-1) ?? now
             let timer = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
-                self?.checkSchedule()
+                guard let self else { return }
+                AppPerf.measure(.automation, "scheduleTimer", thresholdMs: 100) {
+                    self.checkSchedule()
+                }
             }
             timer.tolerance = 5
             RunLoop.main.add(timer, forMode: .common)

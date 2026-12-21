@@ -276,19 +276,32 @@ final class MenuBarOrganizerLayoutApplier {
                isInteractive: () -> Bool = { true }) async -> ApplyOutcome {
         guard !desired.isEmpty else { return .applied }
         guard Self.canMoveItems else { return .missingPermission }
-        guard isInteractive(), let initialWindows = Items.windows() else {
-            AppLog.warning(.menuBarLayout, "organizer_apply_unavailable stage=initial reason=windows_or_interactive")
-            return .layoutUnavailable
+        var initialWindows: [Items.Window]?
+        for attempt in 0..<3 {
+            guard !Task.isCancelled else { return .cancelled }
+            guard isInteractive(), let windows = Items.windows() else {
+                AppLog.warning(.menuBarLayout, "organizer_apply_unavailable stage=initial reason=windows_or_interactive")
+                return .layoutUnavailable
+            }
+            if Planner.hasValidDividers(in: windows, ownerPID: anchors.ownerPID,
+                                        hiddenDivider: anchors.hiddenDivider,
+                                        control: anchors.control,
+                                        alwaysHiddenDivider: anchors.alwaysHiddenDivider,
+                                        menuBar: anchors.menuBar) {
+                initialWindows = windows
+                break
+            }
+            guard attempt < 2 else {
+                AppLog.warning(.menuBarLayout,
+                               "organizer_apply_unavailable stage=initial reason=invalid_dividers anchors=hidden:\(anchors.hiddenDivider),control:\(anchors.control),always:\(anchors.alwaysHiddenDivider) menuBar=\(Int(anchors.menuBar.minX)),\(Int(anchors.menuBar.minY)) \(Int(anchors.menuBar.width))x\(Int(anchors.menuBar.height)) owned=\(Self.ownedWindowSummary(windows, ownerPID: anchors.ownerPID))")
+                return .layoutUnavailable
+            }
+            // A divider window can still be settling after an expand, screen
+            // wake, or external menu bar manager rearrangement. Retry briefly
+            // before declaring the anchor geometry unusable.
+            try? await Task.sleep(for: .milliseconds(100))
         }
-        guard Planner.hasValidDividers(in: initialWindows, ownerPID: anchors.ownerPID,
-                                       hiddenDivider: anchors.hiddenDivider,
-                                       control: anchors.control,
-                                       alwaysHiddenDivider: anchors.alwaysHiddenDivider,
-                                       menuBar: anchors.menuBar) else {
-            AppLog.warning(.menuBarLayout,
-                           "organizer_apply_unavailable stage=initial reason=invalid_dividers anchors=hidden:\(anchors.hiddenDivider),control:\(anchors.control),always:\(anchors.alwaysHiddenDivider) menuBar=\(Int(anchors.menuBar.minX)),\(Int(anchors.menuBar.minY)) \(Int(anchors.menuBar.width))x\(Int(anchors.menuBar.height)) owned=\(Self.ownedWindowSummary(initialWindows, ownerPID: anchors.ownerPID))")
-            return .layoutUnavailable
-        }
+        guard let initialWindows else { return .layoutUnavailable }
 
         let bundles = Self.bundleIDMap(for: initialWindows)
         let classified = Planner.classify(windows: initialWindows, bundleIDs: bundles, ownerPID: anchors.ownerPID,
@@ -400,19 +413,29 @@ final class MenuBarOrganizerLayoutApplier {
         // Post-apply whole-bar verification: ensure dividers remain intact and
         // earlier sections were not disturbed by subsequent drags.
         guard !Task.isCancelled else { return .cancelled }
-        guard let verifiedWindows = Items.windows() else {
-            AppLog.warning(.menuBarLayout, "organizer_apply_unavailable stage=post reason=no_windows")
-            return .layoutUnavailable
+        var verifiedWindows: [Items.Window]?
+        for attempt in 0..<3 {
+            guard !Task.isCancelled else { return .cancelled }
+            guard let windows = Items.windows() else {
+                AppLog.warning(.menuBarLayout, "organizer_apply_unavailable stage=post reason=no_windows")
+                return .layoutUnavailable
+            }
+            if Planner.hasValidDividers(in: windows, ownerPID: anchors.ownerPID,
+                                        hiddenDivider: anchors.hiddenDivider,
+                                        control: anchors.control,
+                                        alwaysHiddenDivider: anchors.alwaysHiddenDivider,
+                                        menuBar: anchors.menuBar) {
+                verifiedWindows = windows
+                break
+            }
+            guard attempt < 2 else {
+                AppLog.warning(.menuBarLayout,
+                               "organizer_apply_unavailable stage=post reason=invalid_dividers owned=\(Self.ownedWindowSummary(windows, ownerPID: anchors.ownerPID))")
+                return .layoutUnavailable
+            }
+            try? await Task.sleep(for: .milliseconds(100))
         }
-        guard Planner.hasValidDividers(in: verifiedWindows, ownerPID: anchors.ownerPID,
-                                       hiddenDivider: anchors.hiddenDivider,
-                                       control: anchors.control,
-                                       alwaysHiddenDivider: anchors.alwaysHiddenDivider,
-                                       menuBar: anchors.menuBar) else {
-            AppLog.warning(.menuBarLayout,
-                           "organizer_apply_unavailable stage=post reason=invalid_dividers owned=\(Self.ownedWindowSummary(verifiedWindows, ownerPID: anchors.ownerPID))")
-            return .layoutUnavailable
-        }
+        guard let verifiedWindows else { return .layoutUnavailable }
         if !hadFailure && !Planner.verifySectionPlacement(expectedBySection: matchedBySection,
                                                           in: verifiedWindows,
                                                           ownerPID: anchors.ownerPID,

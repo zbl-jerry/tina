@@ -108,6 +108,50 @@ enum MenuBarOrganizerIssue: Equatable {
     case placement
 }
 
+/// Requires the same rejected geometry to persist across several safety checks
+/// before the organizer unfolds. AppKit and other menu bar managers can move
+/// or resize status windows through intermediate frames while rearranging;
+/// escalating on a single transient frame would expand the bar spuriously.
+struct MenuBarOrganizerValidationGate {
+    private(set) var consecutiveFailures = 0
+    private(set) var totalConsecutiveFailures = 0
+    private var lastFailure: String?
+    private let requiredFailures: Int
+    private let maximumUnstableFailures: Int
+
+    init(requiredFailures: Int = 3, maximumUnstableFailures: Int = 6) {
+        self.requiredFailures = max(1, requiredFailures)
+        self.maximumUnstableFailures = max(requiredFailures, maximumUnstableFailures)
+    }
+
+    mutating func reset() {
+        consecutiveFailures = 0
+        totalConsecutiveFailures = 0
+        lastFailure = nil
+    }
+
+    /// Records one validation outcome. Returns true when the same failure and
+    /// geometry persisted for `requiredFailures` checks, or when a failure
+    /// keeps changing for `maximumUnstableFailures` checks without recovering
+    /// so continuous external rearranging cannot disable safety forever.
+    mutating func record(failure: String?, fingerprint: String) -> Bool {
+        guard let failure else {
+            reset()
+            return false
+        }
+        let sample = "\(failure)|\(fingerprint)"
+        totalConsecutiveFailures += 1
+        if lastFailure == sample {
+            consecutiveFailures += 1
+        } else {
+            lastFailure = sample
+            consecutiveFailures = 1
+        }
+        return consecutiveFailures >= requiredFailures
+            || totalConsecutiveFailures >= maximumUnstableFailures
+    }
+}
+
 /// The visible toggle is a compact status item that macOS always renders.
 /// A separate invisible status item to its left is the long divider: when
 /// folded it grows left and pushes hidden icons off-screen while the toggle
@@ -177,6 +221,16 @@ struct MenuBarOrganizerLayout {
             return "\(Int(r.minX)),\(Int(r.minY)) \(Int(r.width))x\(Int(r.height))"
         }
         return "displayMinX=\(Int(displayMinX)) area=[\(box(area))] control=[\(box(control))] hidden=[\(box(hiddenDivider))] always=[\(box(alwaysHiddenDivider))] protected=[\(box(protectedItem))]"
+    }
+
+    /// Stable geometry signature used to tell an AppKit or external menu bar
+    /// manager's transient rearranging frames from a persistently broken fold.
+    var geometryFingerprint: String {
+        func box(_ rect: CGRect?) -> String {
+            guard let r = rect else { return "nil" }
+            return "\(Int(r.minX.rounded())),\(Int(r.minY.rounded())),\(Int(r.width.rounded())),\(Int(r.height.rounded()))"
+        }
+        return "area=\(box(area));control=\(box(control));hidden=\(box(hiddenDivider));always=\(box(alwaysHiddenDivider));protected=\(box(protectedItem))"
     }
 
     static func hidingWidth(screenWidths: [CGFloat]) -> CGFloat {

@@ -124,6 +124,8 @@ final class SwitcherWindowEvents {
 
     @discardableResult
     func watch(_ windowIDs: Set<CGWindowID>) -> Bool {
+        var span = AppPerf.begin(.switcher, "watchWindows", thresholdMs: 100)
+        defer { span.end() }
         guard let requestWindowNotifications else { return false }
         let connection = self.connection
         return watchState.update(to: windowIDs) { ids in

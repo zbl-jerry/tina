@@ -26,6 +26,8 @@ final class SwitcherWindowTitles {
     }
 
     func update(_ current: [CGWindowID: AXUIElement]) {
+        var span = AppPerf.begin(.switcher, "titlesUpdate", thresholdMs: 100)
+        defer { span.end() }
         if generation == nil { lifecycleLock.withLock { generation = UUID() } }
         var grouped: [pid_t: [CGWindowID: AXUIElement]] = [:]
         for (id, element) in current {

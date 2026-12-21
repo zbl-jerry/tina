@@ -1275,7 +1275,9 @@ final class KeepAwakeManager: ObservableObject {
         stopBatteryWatch()
         let t = Timer(timeInterval: 30, repeats: true) { [weak self] _ in
             guard let self else { return }
-            self.checkBattery(battery: self.batterySnapshot())
+            AppPerf.measure(.keepAwake, "batteryTimer", thresholdMs: 100) {
+                self.checkBattery(battery: self.batterySnapshot())
+            }
         }
         t.tolerance = 5
         RunLoop.main.add(t, forMode: .common)

@@ -200,6 +200,46 @@ enum DiagnosticsTests {
             asyncSpan.end()
         }
 
+        suite.run("perf main-operation breadcrumbs nest and clear across threads") {
+            AppPerf.resetStats()
+            defer { AppPerf.resetStats() }
+
+            var outer = AppPerf.begin(.perf, "outerBreadcrumb", thresholdMs: 10_000)
+            suite.expect(AppPerf.currentMainOperation == "perf.outerBreadcrumb",
+                         "a main-thread span stamps the watchdog breadcrumb")
+            var inner = AppPerf.begin(.perf, "innerBreadcrumb", thresholdMs: 10_000)
+            suite.expect(AppPerf.currentMainOperation == "perf.innerBreadcrumb",
+                         "the innermost active span wins the breadcrumb")
+            inner.end()
+            suite.expect(AppPerf.currentMainOperation == "perf.outerBreadcrumb",
+                         "ending a nested span restores the enclosing operation instead of clearing to unknown")
+
+            let box = SpanBox(AppPerf.begin(.perf, "crossThreadBreadcrumb", thresholdMs: 10_000))
+            let semaphore = DispatchSemaphore(value: 0)
+            DispatchQueue.global().async {
+                box.span?.end()
+                box.span = nil
+                semaphore.signal()
+            }
+            semaphore.wait()
+            suite.expect(AppPerf.currentMainOperation == "perf.outerBreadcrumb",
+                         "a span ended off-main removes only its token and preserves the outer operation")
+
+            let backgroundSemaphore = DispatchSemaphore(value: 0)
+            DispatchQueue.global().async {
+                var background = AppPerf.begin(.perf, "backgroundBreadcrumb", thresholdMs: 10_000)
+                background.end()
+                backgroundSemaphore.signal()
+            }
+            backgroundSemaphore.wait()
+            suite.expect(AppPerf.currentMainOperation == "perf.outerBreadcrumb",
+                         "background spans never overwrite the main-thread breadcrumb")
+
+            outer.end()
+            suite.expect(AppPerf.currentMainOperation == nil,
+                         "ending the final main-thread span clears the breadcrumb")
+        }
+
         suite.run("diagnosticsLogLevel excluded from portable settings backup") {
             suite.expect(!SettingsBackupSupport.exportKeys().contains(DefaultsKey.diagnosticsLogLevel),
                          "machine-local diagnosticsLogLevel must never travel in portable backups")
@@ -228,5 +268,13 @@ enum DiagnosticsTests {
             maxBufferEntries: 128,
             compressRotatedFiles: true
         )
+    }
+
+    private final class SpanBox: @unchecked Sendable {
+        var span: AppPerf.Span?
+
+        init(_ span: AppPerf.Span) {
+            self.span = span
+        }
     }
 }

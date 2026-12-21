@@ -4402,7 +4402,7 @@ enum PointerInputFeatureTests {
         suite.expect(mouseTapAppDelegateSource.contains("MouseButtonShortcutService.shared.suspend()"),
                "normal termination releases mouse-button tap state instead of waiting for a future Up")
         let accessibilitySink = mouseTapAppDelegateSource
-            .components(separatedBy: "Permissions.shared.$accessibility")
+            .components(separatedBy: "Permissions.shared.$accessibilityScope")
             .dropFirst().first?.components(separatedBy: "Permissions.shared.$screenRecording").first ?? ""
         suite.expect(accessibilitySink.contains(".quitWindowProtection"),
                "granting Accessibility starts quit protection without a relaunch")
