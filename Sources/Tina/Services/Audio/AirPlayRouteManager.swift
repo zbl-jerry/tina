@@ -421,8 +421,11 @@ final class AirPlayRouteManager: NSObject, ObservableObject {
                                                          available: isAvailable)
         if wanted, pollTimer == nil {
             pollTimer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
-                self?.refreshActiveDevice()
+                AppPerf.measure(.audio, "airPlayPoll", thresholdMs: 80) {
+                    self?.refreshActiveDevice()
+                }
             }
+            pollTimer?.tolerance = 0.2
         } else if !wanted, let timer = pollTimer {
             timer.invalidate()
             pollTimer = nil

@@ -240,6 +240,45 @@ enum DiagnosticsTests {
                          "ending the final main-thread span clears the breadcrumb")
         }
 
+        suite.run("watchdog attribution keeps longest completed main-thread span in current run-loop turn") {
+            AppPerf.resetStats()
+            defer { AppPerf.resetStats() }
+
+            AppPerf.beginMainRunLoopTurn()
+            suite.expect(AppPerf.watchdogMainOperation == nil,
+                         "fresh run-loop turn starts with no attributed operation")
+
+            AppPerf.measure(.perf, "shortTurnOp", thresholdMs: 10_000) {
+                _ = 1 + 1
+            }
+            AppPerf.measure(.lifecycle, "dominantTurnOp", thresholdMs: 10_000) {
+                Thread.sleep(forTimeInterval: 0.008)
+            }
+            let bgDone = DispatchSemaphore(value: 0)
+            DispatchQueue.global().async {
+                AppPerf.measure(.systemMonitor, "bgSlowOp", thresholdMs: 10_000) {
+                    Thread.sleep(forTimeInterval: 0.015)
+                }
+                bgDone.signal()
+            }
+            bgDone.wait()
+
+            let attributed = AppPerf.watchdogMainOperation
+            suite.expect(attributed?.key == "lifecycle.dominantTurnOp",
+                         "completed main-thread turn must attribute to its longest main-thread span (got \(attributed?.key ?? "nil"))")
+            suite.expect(attributed?.display.hasPrefix("lifecycle.dominantTurnOp(") == true,
+                         "completed span attribution must include rounded duration")
+
+            var active = AppPerf.begin(.menubar, "stillRunning", thresholdMs: 10_000)
+            suite.expect(AppPerf.watchdogMainOperation?.key == "menubar.stillRunning",
+                         "an active main-thread span takes precedence over earlier completed spans in the turn")
+            active.end()
+
+            AppPerf.beginMainRunLoopTurn()
+            suite.expect(AppPerf.watchdogMainOperation == nil,
+                         "starting the next run-loop turn clears completed-operation attribution")
+        }
+
         suite.run("diagnosticsLogLevel excluded from portable settings backup") {
             suite.expect(!SettingsBackupSupport.exportKeys().contains(DefaultsKey.diagnosticsLogLevel),
                          "machine-local diagnosticsLogLevel must never travel in portable backups")

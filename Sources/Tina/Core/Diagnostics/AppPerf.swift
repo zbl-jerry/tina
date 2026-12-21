@@ -55,10 +55,21 @@ enum AppPerf {
         let label: String
     }
 
+    private struct CompletedMainOperation {
+        let label: String
+        let elapsedMs: Double
+    }
+
+    struct MainOperationAttribution: Equatable, Sendable {
+        let key: String
+        let display: String
+    }
+
     private struct State {
         var signposters: [AppLogCategory: OSSignposter] = [:]
         var stats: [String: OperationStats] = [:]
         var activeMainOperations: [ActiveMainOperation] = []
+        var slowestMainOperationInTurn: CompletedMainOperation?
         var nextMainOperationToken: UInt64 = 0
     }
 
@@ -130,6 +141,29 @@ enum AppPerf {
         lock.withLock { $0.activeMainOperations.last?.label }
     }
 
+    /// Resets per-turn completed-operation attribution at `.afterWaiting` so
+    /// `.beforeWaiting` only attributes a hitch to work from the current turn.
+    static func beginMainRunLoopTurn() {
+        lock.withLock { $0.slowestMainOperationInTurn = nil }
+    }
+
+    /// Best main-thread operation attribution for a watchdog hitch reported at
+    /// `.beforeWaiting`: prefers any still-active span, otherwise falls back to
+    /// the longest completed main-thread span from the current run-loop turn.
+    static var watchdogMainOperation: MainOperationAttribution? {
+        lock.withLock { state in
+            if let active = state.activeMainOperations.last?.label {
+                return MainOperationAttribution(key: active, display: active)
+            }
+            guard let completed = state.slowestMainOperationInTurn else { return nil }
+            let roundedMs = Int(completed.elapsedMs.rounded())
+            return MainOperationAttribution(
+                key: completed.label,
+                display: "\(completed.label)(\(roundedMs)ms)"
+            )
+        }
+    }
+
     static func snapshotStats() -> [String: OperationStats] {
         lock.withLock { $0.stats }
     }
@@ -156,6 +190,7 @@ enum AppPerf {
         lock.withLock {
             $0.stats.removeAll()
             $0.activeMainOperations.removeAll()
+            $0.slowestMainOperationInTurn = nil
         }
     }
 
@@ -182,6 +217,13 @@ enum AppPerf {
         lock.withLock { state in
             if let mainOperationToken {
                 state.activeMainOperations.removeAll { $0.token == mainOperationToken }
+                if let current = state.slowestMainOperationInTurn {
+                    if elapsedMs > current.elapsedMs {
+                        state.slowestMainOperationInTurn = CompletedMainOperation(label: key, elapsedMs: elapsedMs)
+                    }
+                } else {
+                    state.slowestMainOperationInTurn = CompletedMainOperation(label: key, elapsedMs: elapsedMs)
+                }
             }
             if state.stats[key] == nil, state.stats.count >= maxTrackedOperations {
                 // Keep memory bounded; drop an operation with zero slow hits.

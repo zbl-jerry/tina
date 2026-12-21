@@ -145,6 +145,7 @@ final class RuntimeWatchdog {
         let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         if activity == .afterWaiting {
             turnStartedNsec = now
+            AppPerf.beginMainRunLoopTurn()
             return
         }
         guard activity == .beforeWaiting, turnStartedNsec > 0 else { return }
@@ -159,17 +160,19 @@ final class RuntimeWatchdog {
 
         hitchCount += 1
         if elapsedMs > maxHitchMs { maxHitchMs = elapsedMs }
-        let op = AppPerf.currentMainOperation ?? "unknown"
+        let attribution = AppPerf.watchdogMainOperation
+        let op = attribution?.display ?? "unknown"
+        let rateKey = attribution?.key ?? "unknown"
         let formatted = String(format: "%.1fms", locale: Locale(identifier: "en_US_POSIX"), elapsedMs)
         if elapsedMs >= Self.severeHitchMs {
             AppLog.error(.watchdog,
                          "main_thread_hang elapsed=\(formatted) mode=default op=\(op) count=\(hitchCount)",
-                         rateLimitKey: "hang:\(op)",
+                         rateLimitKey: "hang:\(rateKey)",
                          interval: 10)
         } else {
             AppLog.warning(.watchdog,
                            "main_thread_hitch elapsed=\(formatted) mode=default op=\(op) count=\(hitchCount)",
-                           rateLimitKey: "hitch:\(op)",
+                           rateLimitKey: "hitch:\(rateKey)",
                            interval: 15)
         }
     }
