@@ -45,6 +45,15 @@ struct WindowServerWindowEntry: Equatable {
     let frame: CGRect
 }
 
+/// Pure polling decision. Screen Recording may stay granted while the feature
+/// is enabled but idle, so the service must not scan the WindowServer unless
+/// it has a mirror to update or the picker is listing candidates.
+enum WindowPinningPolling {
+    static func shouldPoll(isEngaged: Bool, hasPins: Bool, isPickerOpen: Bool) -> Bool {
+        isEngaged && (hasPins || isPickerOpen)
+    }
+}
+
 /// Pure decisions for window pinning: which windows may be pinned, how large a
 /// mirror starts, when capture can pause, and how a mirror frame maps back to
 /// the screen. Everything here is testable without a screen or a permission.

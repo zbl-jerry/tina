@@ -68,11 +68,21 @@ final class WindowPinningService: ObservableObject {
             hidePicker()
             return
         }
-        startPolling()
+        updatePolling()
         for controller in controllers.values {
             controller.applyPreferences()
         }
         refreshPickerIfOpen()
+    }
+
+    private func updatePolling() {
+        if WindowPinningPolling.shouldPoll(isEngaged: isEngaged,
+                                           hasPins: !controllers.isEmpty,
+                                           isPickerOpen: isPickerOpen) {
+            startPolling()
+        } else {
+            stopPolling()
+        }
     }
 
     private func startPolling() {
@@ -97,11 +107,24 @@ final class WindowPinningService: ObservableObject {
             stopPolling()
             return
         }
-        let snapshot = WindowServerSnapshot.capture()
-        for controller in controllers.values {
-            controller.update(snapshot: snapshot)
+        guard WindowPinningPolling.shouldPoll(isEngaged: true,
+                                              hasPins: !controllers.isEmpty,
+                                              isPickerOpen: isPickerOpen) else {
+            stopPolling()
+            return
         }
-        refreshPickerIfOpen()
+        AppPerf.measure(.windowPinning, "poll", thresholdMs: 100) {
+            let snapshot = WindowServerSnapshot.capture()
+            for controller in Array(controllers.values) {
+                controller.update(snapshot: snapshot)
+            }
+            refreshPickerIfOpen(snapshot: snapshot)
+        }
+        if !WindowPinningPolling.shouldPoll(isEngaged: isEngaged,
+                                            hasPins: !controllers.isEmpty,
+                                            isPickerOpen: isPickerOpen) {
+            stopPolling()
+        }
     }
 
     // MARK: Pins
@@ -113,21 +136,24 @@ final class WindowPinningService: ObservableObject {
     func candidates() -> [WindowPinCandidate] {
         guard Permissions.shared.screenRecording else { return [] }
         return AppPerf.measure(.windowPinning, "listCandidates", thresholdMs: 150) {
-            let snapshot = WindowServerSnapshot.capture()
-            let ownPID = ProcessInfo.processInfo.processIdentifier
-            return snapshot.orderedOnScreen.compactMap { entry -> WindowPinCandidate? in
-                guard WindowPinningSupport.isPinnable(
-                    pid: entry.pid, layer: entry.layer, alpha: entry.alpha,
-                    frame: entry.frame, ownerName: snapshot.ownerName(for: entry),
-                    ownPID: ownPID, activationPolicy: snapshot.activationPolicy(for: entry))
-                else { return nil }
-                return WindowPinCandidate(windowID: entry.windowID,
-                                          pid: entry.pid,
-                                          appName: snapshot.appName(for: entry),
-                                          title: snapshot.windowTitle(for: entry),
-                                          bundleIdentifier: snapshot.bundleIdentifier(for: entry),
-                                          frame: entry.frame)
-            }
+            candidates(from: WindowServerSnapshot.capture())
+        }
+    }
+
+    fileprivate func candidates(from snapshot: WindowServerSnapshot) -> [WindowPinCandidate] {
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        return snapshot.orderedOnScreen.compactMap { entry -> WindowPinCandidate? in
+            guard WindowPinningSupport.isPinnable(
+                pid: entry.pid, layer: entry.layer, alpha: entry.alpha,
+                frame: entry.frame, ownerName: snapshot.ownerName(for: entry),
+                ownPID: ownPID, activationPolicy: snapshot.activationPolicy(for: entry))
+            else { return nil }
+            return WindowPinCandidate(windowID: entry.windowID,
+                                      pid: entry.pid,
+                                      appName: snapshot.appName(for: entry),
+                                      title: snapshot.windowTitle(for: entry),
+                                      bundleIdentifier: snapshot.bundleIdentifier(for: entry),
+                                      frame: entry.frame)
         }
     }
 
@@ -142,17 +168,18 @@ final class WindowPinningService: ObservableObject {
             UserDefaults.standard.set(true, forKey: DefaultsKey.windowPinningEnabled)
         }
         guard isEngaged else { return }
-        startPolling()
         let controller = PinnedWindowController(candidate: candidate, service: self)
         controllers[candidate.windowID] = controller
         controller.start(cascadeIndex: controllers.count - 1)
         publishPins()
+        updatePolling()
     }
 
     func unpin(_ windowID: CGWindowID) {
         guard let controller = controllers.removeValue(forKey: windowID) else { return }
         controller.stop()
         publishPins()
+        updatePolling()
     }
 
     func unpinAll() {
@@ -169,12 +196,13 @@ final class WindowPinningService: ObservableObject {
     }
 
     func closeAll() {
-        let existing = controllers.values
+        let existing = Array(controllers.values)
         controllers.removeAll()
         for controller in existing {
             controller.stop()
         }
         publishPins()
+        updatePolling()
     }
 
     func notifyPinChanged() {
@@ -215,16 +243,18 @@ final class WindowPinningService: ObservableObject {
         pickerPanel?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
         isPickerOpen = true
+        updatePolling()
     }
 
     func hidePicker() {
         pickerPanel?.orderOut(nil)
         isPickerOpen = false
+        updatePolling()
     }
 
-    private func refreshPickerIfOpen() {
+    private func refreshPickerIfOpen(snapshot: WindowServerSnapshot? = nil) {
         guard isPickerOpen else { return }
-        pickerModel.refresh()
+        pickerModel.refresh(snapshot: snapshot)
     }
 
     func candidateClosed(_ windowID: CGWindowID) {
@@ -339,9 +369,9 @@ final class WindowPinPickerModel: ObservableObject {
         self.service = service
     }
 
-    func refresh() {
+    func refresh(snapshot: WindowServerSnapshot? = nil) {
         let service = service ?? WindowPinningService.shared
-        let next = service.candidates()
+        let next = snapshot.map { service.candidates(from: $0) } ?? service.candidates()
         if next != candidates { candidates = next }
         let pinned = Set(service.pins.map(\.id))
         if pinned != pinnedIDs { pinnedIDs = pinned }

@@ -11,6 +11,7 @@ import Foundation
 enum WindowPinningTests {
     static func run(_ suite: TestSuite) {
         frameRate(suite)
+        polling(suite)
         candidates(suite)
         geometry(suite)
         occlusion(suite)
@@ -34,6 +35,19 @@ enum WindowPinningTests {
                 && WindowPinHandoff.sanitized("elsewhere") == .click
                 && WindowPinHandoff.sanitized(nil) == .click,
                      "hand-off modes sanitize to click")
+    }
+
+    private static func polling(_ suite: TestSuite) {
+        suite.expect(!WindowPinningPolling.shouldPoll(isEngaged: false, hasPins: false, isPickerOpen: false),
+                     "a disabled or unpermitted pinning feature never polls")
+        suite.expect(!WindowPinningPolling.shouldPoll(isEngaged: true, hasPins: false, isPickerOpen: false),
+                     "an enabled feature with no pins and a closed picker does not scan the WindowServer")
+        suite.expect(WindowPinningPolling.shouldPoll(isEngaged: true, hasPins: true, isPickerOpen: false),
+                     "a live mirror keeps the shared poll running")
+        suite.expect(WindowPinningPolling.shouldPoll(isEngaged: true, hasPins: false, isPickerOpen: true),
+                     "an open picker refreshes its candidate list")
+        suite.expect(!WindowPinningPolling.shouldPoll(isEngaged: false, hasPins: true, isPickerOpen: true),
+                     "permission loss or feature disable stops polling even with open surfaces")
     }
 
     private static func candidates(_ suite: TestSuite) {
