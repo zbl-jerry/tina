@@ -38,7 +38,7 @@ struct PanelAutoInputSourceView: View {
                 .font(.system(size: 12, weight: .semibold))
             Spacer()
             Button {
-                SettingsRouter.shared.page = .autoInputSource
+                SettingsRouter.shared.request(.autoInputSource)
                 appDelegate()?.openSettingsWindow()
             } label: {
                 Image(systemName: "gearshape")

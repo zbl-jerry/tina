@@ -43,7 +43,7 @@ struct PanelHostsProfilesView: View {
                 .font(.system(size: 12, weight: .semibold))
             Spacer()
             Button {
-                SettingsRouter.shared.page = .hostsProfiles
+                SettingsRouter.shared.request(.hostsProfiles)
                 appDelegate()?.openSettingsWindow()
             } label: {
                 Image(systemName: "gearshape")

@@ -1998,7 +1998,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     @objc private func menuOpenUninstaller() {
-        SettingsRouter.shared.page = .uninstaller
+        SettingsRouter.shared.request(.uninstaller)
         openSettingsWindow()
     }
 
@@ -2010,7 +2010,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         guard AppFeature.uninstaller.isAvailable,
               uninstaller.select(appURL: appURL, trashMove: trashMove) || (trashMove == nil && uninstaller.isRemoving)
         else { return }
-        SettingsRouter.shared.page = .uninstaller
+        SettingsRouter.shared.request(.uninstaller)
         openSettingsWindow()
     }
 

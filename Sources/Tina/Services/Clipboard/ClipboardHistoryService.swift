@@ -2624,7 +2624,7 @@ final class ClipboardHistoryService: ObservableObject {
 
     func openClipboardSettings() {
         hideHistoryWindow()
-        SettingsRouter.shared.page = .clipboard
+        SettingsRouter.shared.request(.clipboard)
         (NSApp.delegate as? AppDelegate)?.openSettingsWindow()
     }
 

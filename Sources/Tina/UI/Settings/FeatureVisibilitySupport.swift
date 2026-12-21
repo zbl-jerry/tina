@@ -313,6 +313,9 @@ final class SettingsRouter: ObservableObject {
             sidebarFeature = nil
             pendingDestinationRequest = nil
             pendingFeatureTarget = nil
+            if page != .notch {
+                notchCompanion = false
+            }
             if !isTraversingHistory {
                 history.removeSubrange((historyIndex + 1)..<history.count)
                 history.append(HistoryEntry(destination: destination, sidebarFeature: nil))
@@ -342,6 +345,10 @@ final class SettingsRouter: ObservableObject {
     private var isTraversingHistory = false
 
     init() {}
+
+    func request(_ page: SettingsPage) {
+        request(FeatureSettingsDestination(page))
+    }
 
     /// `replacingVisit` swaps what the current visit shows without adding a
     /// history entry, for a fallback when the visited tool went away.

@@ -2960,7 +2960,7 @@ final class CommandBarService: ObservableObject {
         uninstallFinderRequestID = nil
         if case .needsSetup(_, let page) = entry.trouble {
             hide()
-            SettingsRouter.shared.page = page
+            SettingsRouter.shared.request(page)
             appDelegate()?.openSettingsWindow()
             return
         }
@@ -3809,7 +3809,7 @@ final class CommandBarService: ObservableObject {
                     return nil
                 case ",":
                     self.hide()
-                    SettingsRouter.shared.page = .commandBar
+                    SettingsRouter.shared.request(.commandBar)
                     appDelegate()?.openSettingsWindow()
                     return nil
                 case "k":

@@ -874,7 +874,7 @@ struct AboutSettings: View {
 
             Section {
                 Button {
-                    SettingsRouter.shared.page = .releaseNotes
+                    SettingsRouter.shared.request(.releaseNotes)
                 } label: {
                     HStack {
                         Label(l10n.s.tabReleaseNotes, systemImage: "sparkles")
@@ -888,7 +888,7 @@ struct AboutSettings: View {
                 .buttonStyle(.plain)
 
                 Button {
-                    SettingsRouter.shared.page = .support
+                    SettingsRouter.shared.request(.support)
                 } label: {
                     HStack {
                         Label(l10n.s.tabSupport, systemImage: "heart.fill")
