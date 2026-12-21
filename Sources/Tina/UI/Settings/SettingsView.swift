@@ -186,13 +186,13 @@ struct SettingsView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .toolbar {
+            let navStrings = SettingsNavigationStrings.localized(l10n.language)
             // SwiftUI adds its sidebar button only to windows it creates, and
             // this one is AppKit's. Without it, a sidebar dragged shut could
             // only be dragged back from a one-point strip at the window's
             // edge, and a full-screen window could only peek at it.
             ToolbarItem(placement: .navigation) {
-                let strings = SettingsNavigationStrings.localized(l10n.language)
-                let title = sidebarShown ? strings.hideSidebar : strings.showSidebar
+                let title = sidebarShown ? navStrings.hideSidebar : navStrings.showSidebar
                 Button(action: toggleSidebar) {
                     Label(title, systemImage: "sidebar.left")
                 }
@@ -200,28 +200,26 @@ struct SettingsView: View {
                 .help(title)
             }
             ToolbarItemGroup(placement: .navigation) {
-                let strings = SettingsNavigationStrings.localized(l10n.language)
                 Button {
                     router.goBack(isPageVisible: isPageVisible)
                 } label: {
-                    Label(strings.back, systemImage: "chevron.backward")
+                    Label(navStrings.back, systemImage: "chevron.backward")
                 }
                 .disabled(!router.canGoBack(isPageVisible: isPageVisible))
-                .help(strings.back)
+                .help(navStrings.back)
 
                 Button {
                     router.goForward(isPageVisible: isPageVisible)
                 } label: {
-                    Label(strings.forward, systemImage: "chevron.forward")
+                    Label(navStrings.forward, systemImage: "chevron.forward")
                 }
                 .disabled(!router.canGoForward(isPageVisible: isPageVisible))
-                .help(strings.forward)
+                .help(navStrings.forward)
             }
             if let activePin = SettingsPinSupport.pin(for: router.destination) {
                 ToolbarItem(placement: .automatic) {
-                    let strings = SettingsNavigationStrings.localized(l10n.language)
                     let isPinned = pinStore.isPinned(activePin)
-                    let label = isPinned ? strings.unpinAction : strings.pinAction
+                    let label = isPinned ? navStrings.unpinAction : navStrings.pinAction
                     Button {
                         pinStore.toggle(activePin)
                     } label: {
