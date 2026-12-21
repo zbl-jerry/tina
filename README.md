@@ -66,7 +66,7 @@ Choose individual features or start with a preset. Uninstalled features stop loa
   <img src="docs/assets/readme/features-hub.png" width="720" alt="The Features hub in Settings, installing and uninstalling whole features">
 </p>
 
-Reorder or hide panel sections, choose a compact layout, and export settings to another Mac or [keep them in your dotfiles](docs/TROUBLESHOOTING.md#keeping-settings-in-your-dotfiles). The app supports more than a dozen languages.
+Reorder or hide panel sections, choose a compact layout, organize Settings by domain with a dedicated **Management Tools** workspace and up to 8 reorderable **pinned shortcuts**, and export settings to another Mac or [keep them in your dotfiles](docs/TROUBLESHOOTING.md#keeping-settings-in-your-dotfiles). The app supports more than a dozen languages.
 
 ## Everything it does
 
@@ -85,7 +85,7 @@ Reorder or hide panel sections, choose a compact layout, and export settings to 
 - **Live captions.** Transcribe a selected app, the Mac's audio, a microphone or both audio sources on this Mac. Resize the floating bar, pause, record audio on request and export local sessions as SRT, Markdown or plain text. macOS 15 and later supports on-device translation and bilingual exports. See [live captions](docs/LIVE-CAPTIONS.md).
 - **System monitor.** CPU, GPU, memory, temperatures, battery health, connected USB devices and power use, with history graphs and a view of energy-hungry apps.
 - **Fan Control (beta).** Set manual fan speeds or temperature curves (clicking between points adds a control point) and monitor live RPM.
-- **Menu bar organizer.** Install it from Settings → Features, then enable it in Settings → General → Menu Bar. Arrange status icons across visible, hidden and always-hidden sections with Ice-style visual layout bars, cross-section drag reordering, instant hover tooltips, persistent layouts across restarts and a customizable toggle icon (presets or any SF Symbol). The toggle icon or an optional global shortcut expands the hidden section, or enable **Floating menu bar** to open hidden icons in a bar below the menu bar (requires Accessibility and Screen Recording, with native expansion as fallback). Available on macOS 14 through 26. See [menu bar organizer](docs/MENU-BAR-ORGANIZER.md).
+- **Menu bar organizer.** Install it from Settings → Features, then enable it in Settings → General → Menu Bar. Arrange status icons across visible, hidden and always-hidden sections with Ice-style visual layout bars, cross-section drag reordering, instant hover tooltips, persistent layouts across restarts and a customizable toggle icon (presets or any SF Symbol) that also separates visible and hidden icons without taking extra bar space. The toggle icon or an optional global shortcut expands the hidden section, or enable **Floating menu bar** to open hidden icons in a bar below the menu bar (requires Accessibility and Screen Recording, with native expansion as fallback). Available on macOS 14 through 26. See [menu bar organizer](docs/MENU-BAR-ORGANIZER.md).
 - **Apple menu logo.** Replace the system Apple menu icon from Settings → General → Menu Bar with classic rainbow, chrome, glass presets, the frontmost app icon, a live battery indicator, or a custom color, emoji or image, with one-click restore to System.
 - **Menu bar readouts.** Put your chosen readings, usage bars, battery time, fan speed, Wi-Fi status, connected devices or output volume directly in the menu bar; click combined readings to inspect details or click volume for quick output controls.
 - **Usage statistics.** Opt-in, local-only daily screen time, per-app usage and aggregate keystroke and click counts, with 7/30/90-day retention and one-click clear. Never records key codes, typed text, window titles or file paths.
@@ -174,7 +174,7 @@ Reorder or hide panel sections, choose a compact layout, and export settings to 
 ### App management
 
 - **App updates.** Check store apps, package-managed apps and supported developer feeds in one list. Install managed updates together or open an app's own updater.
-- **Cleaner.** Remove caches, logs and app leftovers manually or on a schedule, review older Xcode archives, inspect a read-only System Data breakdown, and review cleanup run history.
+- **Cleaner.** Remove caches, logs and app leftovers manually or on a schedule, review older Xcode archives, inspect **Developer Storage** by project and Git worktree (trashing selected build files or exporting a report, also reachable from AI Agents project cards), inspect a read-only System Data breakdown, and review cleanup run history.
 - **Messaging downloads.** Review, organize or move messaging downloads to the Trash using retention rules.
 - **Uninstaller.** Remove apps, inspect their disk space and last-opened date, and review related caches, preferences and helpers before moving them to the Trash.
 - **App repair.** Diagnose why an installed app will not open and offer to clear its quarantine attribute only after its code signature and Gatekeeper security checks pass.
@@ -193,7 +193,7 @@ Reorder or hide panel sections, choose a compact layout, and export settings to 
 - **Night warmth.** Warm every display after sunset and return to daytime colours in the morning, with an optional bedtime temperature, presets, pause until sunrise and Warmer or Cooler nudges. Uses gamma tables only, asks for no permission, and restores the original colours when turned off. See [night warmth](docs/NIGHT-WARMTH.md).
 - **Wallpaper.** Browse local wallpaper collections and apply wallpapers across all Spaces.
 - **Bluetooth on sleep.** Disconnect Bluetooth during sleep and restore it on wake only if Tina turned it off.
-- **Charge limit (beta).** Hold a plugged-in MacBook at a chosen charge level, resuming a few points lower so it does not toggle, and charge to full once when needed. Uses Tina's existing privileged helper and restores normal charging when switched off or when Tina quits. See [charge limit](docs/CHARGE-LIMIT.md).
+- **Charge limit (beta).** Hold a plugged-in MacBook at a chosen charge level, resuming a few points lower so it does not toggle, and charge to full once when needed. Supports Apple Silicon MacBooks whose charging is managed by firmware as well as legacy SMC charging keys, using Tina's existing privileged helper and restoring normal charging when switched off or when Tina quits. See [charge limit](docs/CHARGE-LIMIT.md).
 
 ## Private by default
 
@@ -259,7 +259,7 @@ See [troubleshooting](docs/TROUBLESHOOTING.md) for launch problems, permissions 
 - [Troubleshooting](docs/TROUBLESHOOTING.md), the common fixes
 - [Contributing](CONTRIBUTING.md), workflow, PR scope and review standards
 - [Development](docs/DEVELOPMENT.md), code map, build flags, tests and feature contracts
-- [Agent guide](docs/AGENT-GUIDE.md) and [AI contributions](docs/AI-CONTRIBUTIONS.md), native verification, screenshots and releases
+- [Agent guide](docs/AGENT-GUIDE.md), [Agent diagnostics](docs/AGENT-DIAGNOSTICS.md) and [AI contributions](docs/AI-CONTRIBUTIONS.md), native verification, log/watchdog triage, screenshots and releases
 - [Support](SUPPORT.md), where to get help
 - [Security](SECURITY.md), how to report a vulnerability
 
