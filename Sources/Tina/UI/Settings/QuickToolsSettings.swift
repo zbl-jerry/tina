@@ -30,6 +30,43 @@ struct QuickToolsSettings: View {
 
     var body: some View {
         Form {
+            if AppFeature.commandBar.isAvailable || AppFeature.radialMenu.isAvailable {
+                Section {
+                    if AppFeature.commandBar.isAvailable {
+                        Button {
+                            SettingsRouter.shared.request(FeatureSettingsDestination(.commandBar))
+                        } label: {
+                            HStack {
+                                Label(FeatureStrings.commandBar(l10n.language).pageTitle,
+                                      systemImage: "command")
+                                Spacer()
+                                Image(systemName: "chevron.forward")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    if AppFeature.radialMenu.isAvailable {
+                        Button {
+                            SettingsRouter.shared.request(FeatureSettingsDestination(.radialMenu))
+                        } label: {
+                            HStack {
+                                Label(FeatureStrings.radialMenu(l10n.language).pageTitle,
+                                      systemImage: "circle.grid.cross")
+                                Spacer()
+                                Image(systemName: "chevron.forward")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
             if AppFeature.quickLauncher.isAvailable {
                 Section {
                     Button {

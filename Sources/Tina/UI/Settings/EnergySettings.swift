@@ -51,6 +51,9 @@ struct EnergySettings: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if focus == nil, energyLegendFeatures.count >= 2 {
+                    energyLegendCard
+                }
                 if (focus == nil || focus == .keepAwake), AppFeature.keepAwake.isAvailable {
                     keepAwakeCard
                         .settingsSectionAnchor(.keepAwake, cornerRadius: 16)
@@ -136,6 +139,36 @@ struct EnergySettings: View {
         case .chargeLimit: return FeatureStrings.chargeLimit(l10n.language).hubDescription
         default: return FeatureStrings.settingsPages(l10n.language).energyDescription
         }
+    }
+
+    private var energyLegendFeatures: [AppFeature] {
+        SettingsDomainCatalog.energyFeatures.filter { features.isAvailable($0) }
+    }
+
+    private func isEnergyFeatureOn(_ feature: AppFeature) -> Bool {
+        switch feature {
+        case .keepAwake: return awake.isActive || keepAwakeAutoStart
+        case .brightness: return brightnessEnabled
+        case .extraBrightness: return extraBrightnessEnabled
+        case .nightWarmth: return UserDefaults.standard.bool(forKey: DefaultsKey.nightWarmthEnabled)
+        case .bluetoothSleep: return bluetoothSleepEnabled
+        case .chargeLimit: return UserDefaults.standard.bool(forKey: DefaultsKey.chargeLimitEnabled)
+        default: return false
+        }
+    }
+
+    private var energyLegendCard: some View {
+        let hub = FeatureStrings.hub(l10n.language)
+        return SettingsLegendCard(items: energyLegendFeatures.map { feature in
+            SettingsLegendItem(
+                id: feature.rawValue,
+                title: feature.hubTitle(l10n.s, hub: hub),
+                isOn: isEnergyFeatureOn(feature)
+            ) {
+                SettingsRouter.shared.request(feature.settingsDestination,
+                                              sidebarFeature: feature)
+            }
+        })
     }
 
     // MARK: - Keep awake

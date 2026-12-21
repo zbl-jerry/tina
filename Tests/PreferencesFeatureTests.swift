@@ -57,8 +57,20 @@ enum PreferencesFeatureTests {
             && !SettingsBackupSupport.exportKeys().contains(DefaultsKey.whatsAppOrganizerDestinationPath)
             && !SettingsBackupSupport.exportKeys().contains(DefaultsKey.notchDownloadsFolderBookmark)
             && !SettingsBackupSupport.exportKeys().contains(DefaultsKey.wallpaperOwnBookmarks)
-            && !SettingsBackupSupport.exportKeys().contains(DefaultsKey.mediaImageWatermarkLogoPath),
-               "every chosen folder already excluded from backups stays excluded")
+            && !SettingsBackupSupport.exportKeys().contains(DefaultsKey.mediaImageWatermarkLogoPath)
+            && !SettingsBackupSupport.exportKeys().contains(DefaultsKey.settingsCollapsedSections),
+               "every chosen folder and machine-local sidebar collapse state stays excluded from backups")
+        suite.expect(SettingsBackupSupport.exportKeys().contains(DefaultsKey.settingsPinnedItems),
+               "pinned Settings shortcuts are portable and travel in settings backups")
+        let pinBackup = SettingsBackupSupport.payload(appVersion: "test") { key in
+            key == DefaultsKey.settingsPinnedItems
+                ? ["page:hostsProfiles", "bogus", "page:general", "page:hostsProfiles", "anchor:chargeLimit"]
+                : nil
+        }
+        suite.expect(
+            SettingsBackupSupport.sanitizedSettings(from: pinBackup)?[DefaultsKey.settingsPinnedItems] as? [String]
+                == ["page:hostsProfiles", "anchor:chargeLimit"],
+            "settings backup import sanitizes and deduplicates pinned Settings items")
         suite.expect(!SettingsBackupSupport.keysToClear(whenImporting: [:]).contains(DefaultsKey.recorderSaveFolder)
             && !SettingsBackupSupport.keysToClear(whenImporting: [:]).contains(DefaultsKey.screenshotSaveFolder)
             && !SettingsBackupSupport.keysToClear(whenImporting: [:]).contains(DefaultsKey.musicBlockReplacementPath),

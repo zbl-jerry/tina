@@ -167,35 +167,16 @@ struct MouseSettings: View {
     /// Every feature with a light for on or off; clicking one lands on its
     /// card, centered and lit, the same way a search result does.
     private var legendCard: some View {
-        SettingsCard {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 4)], alignment: .leading, spacing: 2) {
-                ForEach(legendFeatures, id: \.self) { feature in
-                    let on = isOn(feature)
-                    Button {
-                        SettingsRouter.shared.request(feature.settingsDestination,
-                                                      sidebarFeature: feature)
-                    } label: {
-                        HStack(spacing: 10) {
-                            Circle()
-                                .fill(on ? Color.accentColor : Color.secondary.opacity(0.35))
-                                .frame(width: 8, height: 8)
-                            Text(feature.hubTitle(l10n.s, hub: hub))
-                                .font(.callout)
-                                .foregroundStyle(on ? .primary : .secondary)
-                                .lineLimit(1)
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.forward")
-                                .font(.system(size: 9, weight: .semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                        .padding(.vertical, 6)
-                        .padding(.horizontal, 8)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                }
+        SettingsLegendCard(items: legendFeatures.map { feature in
+            SettingsLegendItem(
+                id: feature.rawValue,
+                title: feature.hubTitle(l10n.s, hub: hub),
+                isOn: isOn(feature)
+            ) {
+                SettingsRouter.shared.request(feature.settingsDestination,
+                                              sidebarFeature: feature)
             }
-        }
+        })
     }
 
     // MARK: - Scrolling

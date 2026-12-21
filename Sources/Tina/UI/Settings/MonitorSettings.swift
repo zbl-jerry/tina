@@ -45,31 +45,38 @@ struct MonitorSettings: View {
             .padding(.horizontal, 22)
             .padding(.vertical, 10)
             Divider()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(l10n.s.tabMonitor).font(.title2.bold())
-                        Text(FeatureStrings.settingsPages(l10n.language).monitorDescription)
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 20) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text(l10n.s.tabMonitor).font(.title2.bold())
+                            Text(FeatureStrings.settingsPages(l10n.language).monitorDescription)
+                                .font(.callout)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        monitorJumpPills(proxy: proxy)
+                        groupHeading(l10n.s.monitorMenuBarSection, symbol: "menubar.rectangle")
+                            .id("monitor-menubar")
+                        menuBarCard
+                        menuBarStyleCard
+                        groupHeading(l10n.s.monitorPanelSection, symbol: "macwindow")
+                            .id("monitor-panel")
+                        panelCard
+                        if AppFeature.fanControl.isAvailable {
+                            fanControlCard
+                                .settingsSectionAnchor(.fanControl, cornerRadius: 16)
+                                .id("monitor-fan")
+                        }
+                        groupHeading(FeatureStrings.monitorLayout(l10n.language).shared, symbol: "slider.horizontal.3")
+                            .id("monitor-shared")
+                        readingsCard
+                        alertsCard.settingsSectionAnchor(.monitorAlerts, cornerRadius: 16)
                     }
-                    groupHeading(l10n.s.monitorMenuBarSection, symbol: "menubar.rectangle")
-                    menuBarCard
-                    menuBarStyleCard
-                    groupHeading(l10n.s.monitorPanelSection, symbol: "macwindow")
-                    panelCard
-                    if AppFeature.fanControl.isAvailable {
-                        fanControlCard
-                            .settingsSectionAnchor(.fanControl, cornerRadius: 16)
-                    }
-                    groupHeading(FeatureStrings.monitorLayout(l10n.language).shared, symbol: "slider.horizontal.3")
-                    readingsCard
-                    alertsCard.settingsSectionAnchor(.monitorAlerts, cornerRadius: 16)
+                    .frame(maxWidth: 760)
+                    .frame(maxWidth: .infinity)
+                    .padding(22)
                 }
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity)
-                .padding(22)
             }
         }
         .toggleStyle(.switch)
@@ -80,6 +87,35 @@ struct MonitorSettings: View {
                 temperatureUnit = TemperatureUnit.celsius.rawValue
             }
             memoryMetric = Defaults.sanitizedMonitorMemoryMetric(memoryMetric)
+        }
+    }
+
+    private func monitorJumpPills(proxy: ScrollViewProxy) -> some View {
+        let pills: [(id: String, title: String)] = [
+            ("monitor-menubar", l10n.s.monitorMenuBarSection),
+            ("monitor-panel", l10n.s.monitorPanelSection),
+        ] + (AppFeature.fanControl.isAvailable
+             ? [("monitor-fan", FeatureStrings.fanControl(l10n.language).title)] : [])
+          + [("monitor-shared", FeatureStrings.monitorLayout(l10n.language).shared)]
+
+        return FlowLayoutLite(spacing: 6) {
+            ForEach(pills, id: \.id) { pill in
+                Button(pill.title) {
+                    if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                        proxy.scrollTo(pill.id, anchor: .top)
+                    } else {
+                        withAnimation(.easeInOut(duration: 0.22)) {
+                            proxy.scrollTo(pill.id, anchor: .top)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 4)
+                .background(.quaternary.opacity(0.45), in: Capsule())
+            }
         }
     }
 

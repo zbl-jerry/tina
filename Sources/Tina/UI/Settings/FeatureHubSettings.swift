@@ -730,6 +730,7 @@ private struct FeatureHubRow: View {
     @State private var confirmingExtensions = false
     @State private var hovering = false
     @State private var showingMetadata = false
+    @State private var installedThisSession = false
     let feature: AppFeature
     let hub: FeatureHubStrings
     var isHighlighted: Bool = false
@@ -912,12 +913,22 @@ private struct FeatureHubRow: View {
     @ViewBuilder
     private var installAction: some View {
         if installed {
-            Button(hub.uninstallButton) {
-                if installedExtensions.isEmpty { flip(to: false) } else { confirmingExtensions = true }
+            HStack(spacing: 6) {
+                if installedThisSession && opensSettings {
+                    Button(SettingsNavigationStrings.localized(l10n.language).openSettings) {
+                        SettingsRouter.shared.request(feature.settingsDestination,
+                                                      sidebarFeature: feature)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                }
+                Button(hub.uninstallButton) {
+                    if installedExtensions.isEmpty { flip(to: false) } else { confirmingExtensions = true }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityLabel("\(hub.uninstallButton) \(accessibilityTitle)")
             }
-            .buttonStyle(.bordered)
-            .controlSize(.small)
-            .accessibilityLabel("\(hub.uninstallButton) \(accessibilityTitle)")
         } else if let reason = unsupportedReason {
             // .help() never fires on a disabled control, so the tooltip
             // has to sit on this wrapper. Flattening it loses the only
@@ -939,6 +950,7 @@ private struct FeatureHubRow: View {
     }
 
     private func flip(to install: Bool, alongside companions: [AppFeature] = []) {
+        installedThisSession = install
         withAnimation(.easeOut(duration: 0.22)) {
             FeatureRuntime.shared.setAvailable([feature] + companions, install)
         }

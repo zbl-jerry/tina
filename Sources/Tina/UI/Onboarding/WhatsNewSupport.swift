@@ -160,7 +160,7 @@ enum WhatsNewSupport {
                     && !AppFeature.dynamicIslandExtensions.contains($0)
             }
             return owners.count == 1 ? owners[0] : nil
-        case .setting: return nil
+        case .setting, .pinned: return nil
         }
     }
 
