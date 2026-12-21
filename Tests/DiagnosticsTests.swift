@@ -279,6 +279,49 @@ enum DiagnosticsTests {
                          "starting the next run-loop turn clears completed-operation attribution")
         }
 
+        suite.run("stage breakdown evaluates lazily on slow spans and ranks top stages") {
+            let dir = makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let store = RollingLogStore(configuration: testConfig(directory: dir, maxActiveBytes: 64 * 1024))
+            AppLog.configure(store: store, fileLevel: .warning, enabled: true)
+            AppPerf.resetStats()
+            defer {
+                AppLog.resetConfiguration()
+                AppPerf.resetStats()
+            }
+
+            var fastEvaluated = false
+            var fastSpan = AppPerf.begin(.systemMonitor, "fastStageSample", thresholdMs: 10_000, tracksMainOperation: false)
+            fastSpan.end {
+                fastEvaluated = true
+                return "should-not-run"
+            }
+            suite.expect(!fastEvaluated,
+                         "extraIfSlow closure must not run when span finishes below threshold")
+
+            var stages = AppPerf.StageBreakdown(minStageMs: 1)
+            stages.measure("fast") { _ = 1 + 1 }
+            stages.measure("disk") { Thread.sleep(forTimeInterval: 0.006) }
+            stages.measure("gpu") { Thread.sleep(forTimeInterval: 0.002) }
+
+            var slowSpan = AppPerf.begin(.systemMonitor, "slowStageSample", thresholdMs: 0.001, tracksMainOperation: false)
+            Thread.sleep(forTimeInterval: 0.002)
+            slowSpan.end {
+                stages.summary(limit: 2).map { "stages=\($0)" }
+            }
+            store.flush(waitForCompression: true, timeout: 2.0)
+
+            let summary = stages.summary(limit: 2) ?? ""
+            suite.expect(summary.hasPrefix("disk:"),
+                         "stage breakdown must rank slowest stage first (got \(summary))")
+            suite.expect(summary.contains("gpu:") && !summary.contains("fast:"),
+                         "stage breakdown must include significant stages and omit sub-threshold noise (got \(summary))")
+
+            let logText = (try? String(contentsOf: store.activeFileURL, encoding: .utf8)) ?? ""
+            suite.expect(logText.contains("slow_op=slowStageSample") && logText.contains("stages=disk:"),
+                         "slow span log line must include lazy stage breakdown context")
+        }
+
         suite.run("diagnosticsLogLevel excluded from portable settings backup") {
             suite.expect(!SettingsBackupSupport.exportKeys().contains(DefaultsKey.diagnosticsLogLevel),
                          "machine-local diagnosticsLogLevel must never travel in portable backups")

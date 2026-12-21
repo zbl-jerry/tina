@@ -777,12 +777,23 @@ final class SystemMonitor: ObservableObject {
         if forcePeripheralSample { peripheralSampleDue = false }
         queue.async { [weak self] in
             guard let self else { return }
+            var stages = AppPerf.StageBreakdown(minStageMs: 5)
             var sampleSpan = AppPerf.begin(.systemMonitor, "sample", thresholdMs: 400,
-                                           context: "fg=\(foregroundSampling)")
-            defer { sampleSpan.end() }
-            self.prepareIfNeeded(needSMC: plan.needSMC,
-                                 needTemperature: plan.needTemperature,
-                                 needFanSpeed: plan.needFanSpeed)
+                                           context: "fg=\(foregroundSampling)",
+                                           tracksMainOperation: false)
+            defer {
+                sampleSpan.end {
+                    if let breakdown = stages.summary(limit: 4) {
+                        return "fg=\(foregroundSampling) stages=\(breakdown)"
+                    }
+                    return "fg=\(foregroundSampling)"
+                }
+            }
+            stages.measure("prepare") {
+                self.prepareIfNeeded(needSMC: plan.needSMC,
+                                     needTemperature: plan.needTemperature,
+                                     needFanSpeed: plan.needFanSpeed)
+            }
             let now = ProcessInfo.processInfo.systemUptime
 
             var next = SystemSnapshot()
@@ -808,20 +819,22 @@ final class SystemMonitor: ObservableObject {
             }
             if plan.needCPU {
                 let readsCPU = take(.cpu)
-                if readsCPU, plan.needCPUCores {
-                    next.cpuCoreUsage = self.cpuCoreSampler.sample(now: now)
-                }
-                if readsCPU,
-                   let cpu = self.readCPUUsage(now: now) {
-                    self.lastCPUUsage = cpu
-                    self.lastCPUUsageReadAt = now
-                    self.missedCPUUsageSamples = 0
-                    self.cpuHistory.push(cpu)
-                } else if self.missedCPUUsageSamples < 3 {
-                    self.missedCPUUsageSamples += 1
-                } else {
-                    self.lastCPUUsage = nil
-                    self.lastCPUUsageReadAt = nil
+                stages.measure("cpu") {
+                    if readsCPU, plan.needCPUCores {
+                        next.cpuCoreUsage = self.cpuCoreSampler.sample(now: now)
+                    }
+                    if readsCPU,
+                       let cpu = self.readCPUUsage(now: now) {
+                        self.lastCPUUsage = cpu
+                        self.lastCPUUsageReadAt = now
+                        self.missedCPUUsageSamples = 0
+                        self.cpuHistory.push(cpu)
+                    } else if self.missedCPUUsageSamples < 3 {
+                        self.missedCPUUsageSamples += 1
+                    } else {
+                        self.lastCPUUsage = nil
+                        self.lastCPUUsageReadAt = nil
+                    }
                 }
                 next.cpuUsage = self.lastCPUUsage
                 next.cpuUsageReadAt = self.lastCPUUsageReadAt
@@ -829,7 +842,7 @@ final class SystemMonitor: ObservableObject {
 
             if plan.needMemory {
                 if take(.memory),
-                   let (memory, isFresh) = self.stabilizedMemoryReading(now: now) {
+                   let (memory, isFresh) = stages.measure("memory", { self.stabilizedMemoryReading(now: now) }) {
                     next.memoryUsed = memory.used
                     next.memoryAppUsed = memory.appUsed
                     next.memoryTotal = memory.total
@@ -846,7 +859,7 @@ final class SystemMonitor: ObservableObject {
 
             if plan.needNetwork {
                 if take(.network) {
-                    let network = self.networkSampler.sample(now: now)
+                    let network = stages.measure("network") { self.networkSampler.sample(now: now) }
                     next.netDownBytesPerSec = network.downBytesPerSec
                     next.netUpBytesPerSec = network.upBytesPerSec
                     next.netTotalDown = network.totalDown
@@ -858,7 +871,7 @@ final class SystemMonitor: ObservableObject {
 
             if plan.needDisk {
                 if take(.disk) {
-                    let disk = self.diskSampler.sample(now: now, refreshMetadata: foregroundSampling)
+                    let disk = stages.measure("disk") { self.diskSampler.sample(now: now, refreshMetadata: foregroundSampling) }
                     self.lastDiskReading = disk
                     next.disk = disk
                     let ioDevices = disk.uniqueIODevices
@@ -877,7 +890,7 @@ final class SystemMonitor: ObservableObject {
 
             if plan.needPower, let powerSampler = self.powerSampler {
                 if take(plan.powerKind) {
-                    let power = powerSampler.sample()
+                    let power = stages.measure("power") { powerSampler.sample() }
                     self.lastPowerReading = power
                     next.power = power
                     if let watts = power.systemWatts { self.powerHistory.push(watts) }
@@ -890,7 +903,9 @@ final class SystemMonitor: ObservableObject {
             if plan.needPeripheralBattery {
                 if take(.peripheralBattery) || forcePeripheralSample {
                     sampledAnything = true
-                    self.lastPeripheralBatterySample = self.peripheralBatterySampler.sample(now: now)
+                    self.lastPeripheralBatterySample = stages.measure("peripheral") {
+                        self.peripheralBatterySampler.sample(now: now)
+                    }
                 }
                 next.peripheralBatterySample = self.lastPeripheralBatterySample
                 next.peripheralBatteries = self.lastPeripheralBatterySample.devices
@@ -903,7 +918,7 @@ final class SystemMonitor: ObservableObject {
                 let suppressGPUForUI = suppressImmediateGPU || now < suppressGPUReadsUntil
                 let shouldSampleGPU = !suppressGPUForUI && take(plan.gpuUsageKind)
                 if shouldSampleGPU {
-                    if let rawGPU = Self.readGPUUsage() {
+                    if let rawGPU = stages.measure("gpu", { Self.readGPUUsage() }) {
                         self.lastGPUUsage = MetricFormat.stabilizedGPUUsage(previous: self.lastGPUUsage,
                                                                             current: rawGPU)
                         self.missedGPUUsageSamples = 0
@@ -926,8 +941,9 @@ final class SystemMonitor: ObservableObject {
             let temperatureBridge = max(12, temperatureGap * 2.2)
             if plan.needCPUTemperature {
                 if take(plan.temperatureKind) {
+                    let rawTemp = stages.measure("cpuTemp") { self.cpuTemperature() }
                     next.cpuTemperature = TemperatureSensorSelector.stabilizedTemperature(
-                        self.cpuTemperature(),
+                        rawTemp,
                         cache: &self.cpuTemperatureCache,
                         now: now,
                         maxAge: temperatureBridge,
@@ -941,8 +957,9 @@ final class SystemMonitor: ObservableObject {
             }
             if plan.needGPUTemperature {
                 if take(plan.temperatureKind) {
+                    let rawTemp = stages.measure("gpuTemp") { self.maxTemperature(of: self.gpuKeys) }
                     next.gpuTemperature = TemperatureSensorSelector.stabilizedTemperature(
-                        self.maxTemperature(of: self.gpuKeys),
+                        rawTemp,
                         cache: &self.gpuTemperatureCache,
                         now: now,
                         maxAge: temperatureBridge,
@@ -953,8 +970,9 @@ final class SystemMonitor: ObservableObject {
             }
             if plan.needBatteryTemperature {
                 if take(plan.temperatureKind) {
+                    let rawTemp = stages.measure("batTemp") { self.maxTemperature(of: self.batteryKeys) }
                     next.batteryTemperature = TemperatureSensorSelector.stabilizedTemperature(
-                        self.maxTemperature(of: self.batteryKeys),
+                        rawTemp,
                         cache: &self.batteryTemperatureCache,
                         now: now,
                         maxAge: temperatureBridge)
@@ -965,7 +983,7 @@ final class SystemMonitor: ObservableObject {
             }
             if plan.needFanSpeed {
                 if take(plan.fanSpeedKind) {
-                    if let speeds = self.readFanSpeeds() {
+                    if let speeds = stages.measure("fan", { self.readFanSpeeds() }) {
                         self.lastFanSpeeds = speeds
                         self.missedFanSpeedSamples = 0
                     } else if self.missedFanSpeedSamples < 3 {
@@ -979,7 +997,7 @@ final class SystemMonitor: ObservableObject {
 
             if plan.needConnectedDevices {
                 if take(.connectedDevices) {
-                    self.lastConnectedDevices = self.usbSampler.sample()
+                    self.lastConnectedDevices = stages.measure("usb") { self.usbSampler.sample() }
                 }
                 next.connectedDevices = self.lastConnectedDevices
             }
@@ -988,13 +1006,13 @@ final class SystemMonitor: ObservableObject {
             // previous state between reads instead of re-asking every tick.
             if plan.needWiFi {
                 if take(.wifi) {
-                    self.lastWiFiStatus = self.wifiSampler.sample()
+                    self.lastWiFiStatus = stages.measure("wifi") { self.wifiSampler.sample() }
                 }
                 next.wifiStatus = self.lastWiFiStatus
             }
             if plan.needVolume {
                 if take(.volume) {
-                    self.lastOutputVolume = AppVolumeMixer.systemOutputReading()
+                    self.lastOutputVolume = stages.measure("volume") { AppVolumeMixer.systemOutputReading() }
                 }
                 next.outputVolume = self.lastOutputVolume
             }

@@ -34,19 +34,70 @@ enum AppPerf {
 
         @discardableResult
         mutating func end(extra: String? = nil) -> Double {
+            end(extraIfSlow: { extra })
+        }
+
+        /// Evaluates `extraIfSlow` only when the span exceeds `thresholdMs`,
+        /// keeping fast hot paths allocation-free while allowing rich breakdown
+        /// context on slow operations.
+        @discardableResult
+        mutating func end(extraIfSlow: () -> String?) -> Double {
             guard !ended else { return 0 }
             ended = true
             let elapsedNsec = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- startedNsec
             let elapsedMs = Double(elapsedNsec) / 1_000_000.0
             signposter.endInterval(name, signpostState)
             let opName = String(describing: name)
+            let isSlow = thresholdMs > 0 && elapsedMs >= thresholdMs
+            let resolvedContext = isSlow ? (extraIfSlow() ?? context) : nil
             AppPerf.recordCompletion(category: category,
                                      operation: opName,
                                      elapsedMs: elapsedMs,
                                      thresholdMs: thresholdMs,
-                                     context: extra ?? context,
+                                     context: resolvedContext,
                                      mainOperationToken: mainOperationToken)
             return elapsedMs
+        }
+    }
+
+    /// Lightweight per-stage duration recorder for multi-step spans (e.g.
+    /// `SystemMonitor.sample`). Only records stages meeting `minStageMs`, so
+    /// fast iterations stay allocation-free while slow runs reveal the culprit.
+    struct StageBreakdown {
+        private struct Entry {
+            let name: StaticString
+            let elapsedMs: Double
+        }
+
+        private let minStageMs: Double
+        private var entries: [Entry] = []
+
+        init(minStageMs: Double = 5) {
+            self.minStageMs = minStageMs
+        }
+
+        mutating func measure<T>(_ name: StaticString, _ body: () throws -> T) rethrows -> T {
+            let start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+            defer {
+                let elapsedMs = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- start) / 1_000_000.0
+                if elapsedMs >= minStageMs {
+                    entries.append(Entry(name: name, elapsedMs: elapsedMs))
+                }
+            }
+            return try body()
+        }
+
+        func summary(limit: Int = 4) -> String? {
+            guard !entries.isEmpty else { return nil }
+            let top = entries
+                .sorted { $0.elapsedMs > $1.elapsedMs }
+                .prefix(max(1, limit))
+            return top.map { entry in
+                String(format: "%@:%.0fms",
+                       locale: Locale(identifier: "en_US_POSIX"),
+                       String(describing: entry.name),
+                       entry.elapsedMs)
+            }.joined(separator: ",")
         }
     }
 
