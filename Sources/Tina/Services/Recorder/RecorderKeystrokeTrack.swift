@@ -322,24 +322,26 @@ enum RecorderKeystrokeLabel {
                 source, kTISPropertyUnicodeKeyLayoutData)
         else { return nil }
         let data = unsafeBitCast(property, to: CFData.self)
-        guard let bytes = CFDataGetBytePtr(data) else { return nil }
-        let layout = unsafeBitCast(bytes, to: UnsafePointer<UCKeyboardLayout>.self)
+        guard let bytes = CFDataGetBytePtr(data),
+              CFDataGetLength(data) >= MemoryLayout<UCKeyboardLayout>.size else { return nil }
 
         var deadKeyState: UInt32 = 0
         var length = 0
         var characters = [UniChar](repeating: 0, count: 8)
-        let status = characters.withUnsafeMutableBufferPointer { buffer -> OSStatus in
-            guard let base = buffer.baseAddress else { return -1 }
-            return UCKeyTranslate(layout,
-                                  UInt16(truncatingIfNeeded: keyCode),
-                                  UInt16(kUCKeyActionDisplay),
-                                  0,
-                                  UInt32(LMGetKbdType()),
-                                  OptionBits(kUCKeyTranslateNoDeadKeysBit),
-                                  &deadKeyState,
-                                  buffer.count,
-                                  &length,
-                                  base)
+        let status = bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) { layout in
+            characters.withUnsafeMutableBufferPointer { buffer -> OSStatus in
+                guard let base = buffer.baseAddress else { return -1 }
+                return UCKeyTranslate(layout,
+                                      UInt16(truncatingIfNeeded: keyCode),
+                                      UInt16(kUCKeyActionDisplay),
+                                      0,
+                                      UInt32(LMGetKbdType()),
+                                      OptionBits(kUCKeyTranslateNoDeadKeysBit),
+                                      &deadKeyState,
+                                      buffer.count,
+                                      &length,
+                                      base)
+            }
         }
         guard status == noErr, length > 0 else { return nil }
         return String(decoding: characters.prefix(length), as: UTF16.self)
