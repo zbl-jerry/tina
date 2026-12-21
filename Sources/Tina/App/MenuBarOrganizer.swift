@@ -52,7 +52,7 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
     private var pendingTopologyRestoreMode: MenuBarOrganizerMode?
     private var lastStoredLayoutRaw: String?
     private var appliedScreenFrames: [CGRect] = []
-    private var consecutiveValidationFailures = 0
+    private var validationGate = MenuBarOrganizerValidationGate()
 
     private struct FloatingRequest: Equatable {
         let displayID: CGDirectDisplayID
@@ -480,7 +480,7 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
         alwaysHiddenDivider?.length = newMode == .alwaysHidden ? width : Self.dividerWidth
         mode = newMode
         appliedScreenFrames = screenFrames
-        consecutiveValidationFailures = 0
+        validationGate.reset()
         if previous != newMode {
             let suffix = detail.map { " \($0)" } ?? ""
             let line = "organizer_mode_changed from=\(previous.logName) to=\(newMode.logName) reason=\(reason) screens=\(screenFrames.count)\(suffix)"
@@ -595,7 +595,7 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
         if let controlFrame = control?.button?.window?.frame,
            MenuBarOrganizerLayout.isMenuBarSlidOffTop(control: controlFrame,
                                                       screens: NSScreen.screens.map(\.frame)) {
-            consecutiveValidationFailures = 0
+            validationGate.reset()
             if floatingRequest != nil { closeFloatingBar() }
             AppLog.info(.menubar,
                         "organizer_validate_deferred reason=menu_bar_slid_off_top control=\(Int(controlFrame.minX)),\(Int(controlFrame.minY)) \(Int(controlFrame.width))x\(Int(controlFrame.height))",
@@ -605,29 +605,32 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
         }
         let current = layoutWithDiagnostic()
         let failureDetail: String?
+        let fingerprint: String
         if let currentLayout = current.layout {
+            fingerprint = currentLayout.geometryFingerprint
             if let failure = currentLayout.failureReason(for: mode) {
                 failureDetail = "check=\(failure) \(currentLayout.diagnosticSummary)"
             } else {
                 failureDetail = nil
             }
         } else {
+            fingerprint = "nil:\(current.nilReason ?? "layout_nil")"
             failureDetail = "check=\(current.nilReason ?? "layout_nil")"
         }
         if let failureDetail {
-            consecutiveValidationFailures += 1
-            if consecutiveValidationFailures < 2 {
+            let shouldRestore = validationGate.record(failure: failureDetail, fingerprint: fingerprint)
+            if !shouldRestore {
                 AppLog.info(.menubar,
-                            "organizer_validate_transient_failure attempt=\(consecutiveValidationFailures) \(failureDetail)",
+                            "organizer_validate_transient_failure attempt=\(validationGate.consecutiveFailures) \(failureDetail)",
                             rateLimitKey: "validate-transient",
                             interval: 15)
                 return
             }
-            consecutiveValidationFailures = 0
+            validationGate.reset()
             restoreForPlacement(trigger: "safety_validate_failed", detail: failureDetail)
             return
         }
-        consecutiveValidationFailures = 0
+        validationGate.reset()
         if let request = floatingRequest, makeFloatingRequest()?.1 != request || !MenuBarOrganizerFloatingItems.allowed {
             closeFloatingBar()
         }
@@ -876,6 +879,16 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
             }
             guard !Task.isCancelled, self.layoutTaskGeneration == generation,
                   self.running, self.isEnabled, self.temporaryItem == nil else { return }
+            guard await self.waitForOrganizerLayoutSettled(generation: generation) else {
+                guard !Task.isCancelled, self.layoutTaskGeneration == generation else { return }
+                self.layoutNotice = .layoutUnavailable
+                AppLog.warning(.menuBarLayout, "organizer_layout_skipped reason=dividers_not_settled")
+                if let restoreMode = self.pendingLayoutRestoreMode, self.layout()?.canKeep(.all) == true {
+                    self.pendingLayoutRestoreMode = nil
+                    self.setHiding(restoreMode, reason: "apply_saved_layout_unavailable_restore")
+                }
+                return
+            }
             guard let anchors = self.makeLayoutAnchors() else {
                 self.layoutNotice = .layoutUnavailable
                 AppLog.warning(.menuBarLayout, "organizer_layout_skipped reason=missing_anchors")
@@ -949,21 +962,9 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
             // briefly report a 0x0 off-screen window; applying then would
             // reject the dividers and skip restoring the saved layout for the
             // rest of this launch.
-            var settled = false
-            for _ in 0..<30 {
-                guard !Task.isCancelled, let self, self.layoutTaskGeneration == generation,
-                      self.running, self.isEnabled, !self.savedLayout.isEmpty else { return }
-                guard MenuBarOrganizerLayoutApplier.canMoveItems else {
-                    AppLog.warning(.menuBarLayout, "organizer_layout_skipped reason=missing_permission trigger=auto_restore")
-                    return
-                }
-                if self.isOrganizerLayoutSettled() {
-                    settled = true
-                    break
-                }
-                try? await Task.sleep(for: .milliseconds(100))
-            }
-            guard !Task.isCancelled, let self, self.layoutTaskGeneration == generation,
+            guard let self else { return }
+            let settled = await self.waitForOrganizerLayoutSettled(generation: generation)
+            guard !Task.isCancelled, self.layoutTaskGeneration == generation,
                   self.running, self.isEnabled, !self.savedLayout.isEmpty else { return }
             guard settled else {
                 AppLog.warning(.menuBarLayout, "organizer_layout_skipped reason=dividers_not_settled trigger=auto_restore")
@@ -971,6 +972,23 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
             }
             self.applySavedLayout(collapseIfHidden: true)
         }
+    }
+
+    /// Waits until AppKit's frames and WindowServer's status-window list agree
+    /// that Tina's organizer dividers are placed for layout work. Used by both
+    /// startup restoration and explicit layout applies, which can run while a
+    /// newly installed spacer is still a 0x0 off-screen window.
+    private func waitForOrganizerLayoutSettled(generation: UInt64, attempts: Int = 30) async -> Bool {
+        for attempt in 0..<attempts {
+            guard !Task.isCancelled, layoutTaskGeneration == generation,
+                  running, isEnabled, temporaryItem == nil else { return false }
+            guard MenuBarOrganizerLayoutApplier.canMoveItems else { return false }
+            if isOrganizerLayoutSettled() { return true }
+            if attempt + 1 < attempts {
+                try? await Task.sleep(for: .milliseconds(100))
+            }
+        }
+        return false
     }
 
     /// True once both AppKit's window frames and WindowServer's status-window

@@ -147,6 +147,35 @@ enum MenuBarOrganizerTests {
         suite.expect(MenuBarOrganizerLayout.hidingWidth(screenWidths: [1900, .nan, 2400, .infinity]) == 4800
                          && MenuBarOrganizerLayout.hidingWidth(screenWidths: [8000]) == 10_000,
                      "the longest screen controls a bounded finite spacer width")
+        let foldedGeometry = layout(hidden: slot(-500, 1470), always: slot(-540))
+        let clampedGeometry = layout(hidden: slot(42, 1216), always: slot(-218))
+        suite.expect(foldedGeometry.geometryFingerprint != clampedGeometry.geometryFingerprint,
+                     "geometry fingerprint distinguishes a full-cover fold from a clamped transient frame")
+        var gate = MenuBarOrganizerValidationGate(requiredFailures: 3)
+        suite.expect(!gate.record(failure: "hidden_divider_not_covering_left", fingerprint: "a")
+                         && gate.consecutiveFailures == 1,
+                     "the first failing geometry is treated as transient")
+        suite.expect(!gate.record(failure: "hidden_divider_not_covering_left", fingerprint: "b")
+                         && gate.consecutiveFailures == 1 && gate.totalConsecutiveFailures == 2,
+                     "a changed failing geometry from AppKit or another menu bar manager resets the stability window")
+        suite.expect(!gate.record(failure: "hidden_divider_not_covering_left", fingerprint: "b")
+                         && gate.consecutiveFailures == 2,
+                     "the same failure increments across consecutive checks")
+        suite.expect(gate.record(failure: "hidden_divider_not_covering_left", fingerprint: "b"),
+                     "a persistent failure reaches the safety restore threshold")
+        gate.reset()
+        suite.expect(gate.consecutiveFailures == 0 && gate.totalConsecutiveFailures == 0
+                         && !gate.record(failure: nil, fingerprint: "b"),
+                     "a healthy validation clears pending failures")
+        var unstableGate = MenuBarOrganizerValidationGate(requiredFailures: 3, maximumUnstableFailures: 6)
+        var unstableRestored = false
+        for index in 0..<5 {
+            unstableRestored = unstableGate.record(failure: "hidden_divider_not_covering_left",
+                                                   fingerprint: "frame-\(index)")
+            suite.expect(!unstableRestored, "changing transient frames do not escalate early")
+        }
+        suite.expect(unstableGate.record(failure: "hidden_divider_not_covering_left", fingerprint: "frame-5"),
+                     "continuously changing geometry cannot suppress the safety restore forever")
         floatingItems(suite)
         floatingPlacement(suite)
         controlIcons(suite)
