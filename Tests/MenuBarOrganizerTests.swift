@@ -411,6 +411,26 @@ enum MenuBarOrganizerTests {
                                              movingAwayIDs: [], requireAdjacent: false),
                      "an icon already in the gap before the toggle counts as visible without being dragged")
 
+        suite.expect(Planner.placementAttemptCount == 3
+                         && Planner.placementHoldDurationMs(attempt: 0) == 55
+                         && Planner.placementHoldDurationMs(attempt: 1) > Planner.placementHoldDurationMs(attempt: 0)
+                         && Planner.placementHoldDurationMs(attempt: 2) > Planner.placementHoldDurationMs(attempt: 1),
+                     "placement retries escalate Command-drag hold duration progressively")
+        let failureSummary = Planner.describePlacementFailure(
+            owner: "Logoer",
+            section: .hidden,
+            reason: "placement_unconfirmed",
+            itemFrame: CGRect(x: 920, y: 0, width: 24, height: 24),
+            anchorFrame: CGRect(x: 1180, y: 0, width: 4, height: 24),
+            bounds: 700...1180
+        )
+        suite.expect(failureSummary.contains("Logoer")
+                         && failureSummary.contains("reason=placement_unconfirmed")
+                         && failureSummary.contains("item=920,24")
+                         && failureSummary.contains("anchor=1180,4")
+                         && failureSummary.contains("bounds=700..1180"),
+                     "placement failure diagnostic reports reason, item/anchor geometry, and section bounds")
+
         layout = layout.removing(itemID: offline.id)
         suite.expect(layout.alwaysHidden.isEmpty, "removing an offline item drops it from the saved layout")
 

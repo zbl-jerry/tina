@@ -350,8 +350,12 @@ final class MenuBarOrganizerLayoutApplier {
 
                 var moved = false
                 var placedWindow: Items.Window?
+                var lastFailureReason = "unknown"
+                var lastItemFrame: CGRect?
+                var lastAnchorFrame: CGRect?
+                var lastBounds: ClosedRange<CGFloat>?
 
-                for _ in 0..<2 {
+                for attempt in 0..<Planner.placementAttemptCount {
                     guard !Task.isCancelled else { return .cancelled }
                     guard Self.canMoveItems else { return .missingPermission }
                     guard isInteractive() else { return .cancelled }
@@ -363,6 +367,7 @@ final class MenuBarOrganizerLayoutApplier {
                           let liveHidden = live.first(where: { $0.id == anchors.hiddenDivider && $0.pid == anchors.ownerPID }),
                           let liveControl = live.first(where: { $0.id == anchors.control && $0.pid == anchors.ownerPID }),
                           let liveAlways = live.first(where: { $0.id == anchors.alwaysHiddenDivider && $0.pid == anchors.ownerPID }) else {
+                        lastFailureReason = "missing_live_window"
                         break
                     }
                     let neighbor = currentOrderAnchor.flatMap { savedAnchor in
@@ -371,6 +376,10 @@ final class MenuBarOrganizerLayoutApplier {
                     let divider = section == .alwaysHidden ? liveAlways : liveHidden
                     let orderAnchor = neighbor ?? (section == .visible ? nil : divider)
                     let bounds = Self.sectionBounds(for: section, hidden: liveHidden, always: liveAlways)
+                    let dragAnchor = orderAnchor ?? (section == .visible ? liveControl : liveHidden)
+                    lastItemFrame = currentItem.frame
+                    lastAnchorFrame = dragAnchor.frame
+                    lastBounds = bounds
 
                     if Planner.isAlreadyPlaced(currentItem, leftOf: orderAnchor, in: live,
                                                sectionBounds: bounds, movingAwayIDs: movingAwayIDs,
@@ -382,13 +391,15 @@ final class MenuBarOrganizerLayoutApplier {
 
                     // The first visible item goes to the right of the compact
                     // toggle. Every subsequent item goes before its ordered neighbor.
+                    let holdMs = Planner.placementHoldDurationMs(attempt: attempt)
                     guard await dragCoordinator.drag(currentItem,
-                                                     relativeTo: orderAnchor ?? (section == .visible ? liveControl : liveHidden),
+                                                     relativeTo: dragAnchor,
                                                      side: orderAnchor == nil ? .after : .before,
-                                                     holdDuration: .milliseconds(55),
+                                                     holdDuration: .milliseconds(holdMs),
                                                      canProceed: isInteractive) else {
                         if !Self.canMoveItems { return .missingPermission }
                         if Task.isCancelled || !isInteractive() { return .cancelled }
+                        lastFailureReason = "drag_rejected"
                         break
                     }
                     if let confirmed = await waitForPlacement(item: currentItem,
@@ -400,11 +411,25 @@ final class MenuBarOrganizerLayoutApplier {
                         placedWindow = confirmed
                         break
                     }
+                    lastFailureReason = "placement_unconfirmed"
+                    if attempt + 1 < Planner.placementAttemptCount {
+                        try? await Task.sleep(for: .milliseconds(80))
+                    }
                 }
                 if moved, let placedWindow {
                     currentOrderAnchor = placedWindow
                 } else {
-                    AppLog.notice(.menuBarLayout, "Could not place status item \(target.owner) into \(section.rawValue)")
+                    AppLog.notice(
+                        .menuBarLayout,
+                        Planner.describePlacementFailure(
+                            owner: target.owner,
+                            section: section,
+                            reason: lastFailureReason,
+                            itemFrame: lastItemFrame,
+                            anchorFrame: lastAnchorFrame,
+                            bounds: lastBounds
+                        )
+                    )
                     hadFailure = true
                 }
             }

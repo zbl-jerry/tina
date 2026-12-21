@@ -894,6 +894,40 @@ enum MenuBarOrganizerLayoutPlanner {
         return !between
     }
 
+    static let placementAttemptCount = 3
+
+    /// Escalates Command-drag hold time across retries so slower third-party
+    /// status items settling after login or relaunch have time to register the
+    /// drag without slowing down fast first-attempt moves.
+    static func placementHoldDurationMs(attempt: Int) -> Int {
+        switch max(0, attempt) {
+        case 0: return 55
+        case 1: return 85
+        default: return 120
+        }
+    }
+
+    static func describePlacementFailure(owner: String,
+                                         section: MenuBarOrganizerSection,
+                                         reason: String,
+                                         itemFrame: CGRect?,
+                                         anchorFrame: CGRect?,
+                                         bounds: ClosedRange<CGFloat>?) -> String {
+        func formatRect(_ rect: CGRect?) -> String {
+            guard let rect else { return "none" }
+            return "\(Int(rect.minX)),\(Int(rect.width))"
+        }
+        let boundsText: String
+        if let bounds {
+            let lo = bounds.lowerBound.isFinite ? String(Int(bounds.lowerBound)) : "-inf"
+            let hi = bounds.upperBound.isFinite ? String(Int(bounds.upperBound)) : "+inf"
+            boundsText = "\(lo)..\(hi)"
+        } else {
+            boundsText = "none"
+        }
+        return "Could not place status item \(owner) into \(section.rawValue) reason=\(reason) item=\(formatRect(itemFrame)) anchor=\(formatRect(anchorFrame)) bounds=\(boundsText)"
+    }
+
     private static func immovableWindowIDs(in candidates: [MenuBarOrganizerFloatingItems.Window],
                                            bundleIDs: [pid_t: String]) -> Set<CGWindowID> {
         var excluded = Set<CGWindowID>()
