@@ -50,6 +50,8 @@ final class RecentCaptureService: ObservableObject {
 
     private init() {
         thumbnailCache.countLimit = ScreenshotSupport.recentCaptureLimit
+        thumbnailCache.totalCostLimit = 24 * 1024 * 1024
+        AppMemoryPressure.register(cache: thumbnailCache, id: "recent-capture-thumbs")
         hotkey.onPress = { [weak self] in self?.showHistoryWindow() }
         reload()
     }

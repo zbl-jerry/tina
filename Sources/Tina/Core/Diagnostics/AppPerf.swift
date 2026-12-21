@@ -305,3 +305,50 @@ enum AppPerf {
         }
     }
 }
+
+/// Shared, zero-coupling registry for volatile in-memory caches that should
+/// shed entries when `RuntimeWatchdog` receives kernel memory pressure.
+/// Caches register lazily inside their own initializer so unused features pay
+/// zero startup or memory cost.
+enum AppMemoryPressure {
+    private struct Entry {
+        let id: String
+        let handler: @Sendable (Bool) -> Void
+    }
+
+    private static let lock = OSAllocatedUnfairLock(initialState: [Entry]())
+
+    static func register(id: String, handler: @escaping @Sendable (_ isCritical: Bool) -> Void) {
+        lock.withLock { entries in
+            entries.removeAll { $0.id == id }
+            entries.append(Entry(id: id, handler: handler))
+        }
+    }
+
+    private final class WeakCacheBox<K: AnyObject, V: AnyObject>: @unchecked Sendable {
+        weak var cache: NSCache<K, V>?
+        init(_ cache: NSCache<K, V>) { self.cache = cache }
+    }
+
+    /// Registers an `NSCache` (thread-safe per Foundation) to purge under
+    /// kernel memory pressure without retaining instance-scoped caches.
+    static func register<K: AnyObject, V: AnyObject>(cache: NSCache<K, V>, id: String) {
+        let box = WeakCacheBox(cache)
+        register(id: id) { _ in
+            box.cache?.removeAllObjects()
+        }
+    }
+
+    @discardableResult
+    static func dispatch(isCritical: Bool) -> Int {
+        let snapshot = lock.withLock { $0 }
+        for entry in snapshot {
+            entry.handler(isCritical)
+        }
+        return snapshot.count
+    }
+
+    static func resetForTesting() {
+        lock.withLock { $0.removeAll() }
+    }
+}

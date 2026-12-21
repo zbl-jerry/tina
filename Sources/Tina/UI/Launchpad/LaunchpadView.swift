@@ -7,12 +7,19 @@ import SwiftUI
 /// but asking it again for every cell on every redraw is what made the grid
 /// stutter.
 enum LaunchpadIcons {
-    private static let cache = NSCache<NSString, NSImage>()
+    private static let cache: NSCache<NSString, NSImage> = {
+        let cache = NSCache<NSString, NSImage>()
+        cache.countLimit = 256
+        cache.totalCostLimit = 16 * 1024 * 1024
+        AppMemoryPressure.register(cache: cache, id: "launchpad-icons")
+        return cache
+    }()
 
     static func icon(for path: String) -> NSImage {
         if let cached = cache.object(forKey: path as NSString) { return cached }
         let icon = NSWorkspace.shared.icon(forFile: path)
-        cache.setObject(icon, forKey: path as NSString)
+        let cost = max(1, Int(icon.size.width * icon.size.height) * 16)
+        cache.setObject(icon, forKey: path as NSString, cost: cost)
         return icon
     }
 }

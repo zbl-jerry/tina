@@ -185,20 +185,22 @@ final class RuntimeWatchdog {
         source.setEventHandler { [weak self, weak source] in
             guard let source else { return }
             let event = source.data
-            let level = event.contains(.critical) ? "critical" : "warning"
+            let isCritical = event.contains(.critical)
+            let level = isCritical ? "critical" : "warning"
+            let purged = AppMemoryPressure.dispatch(isCritical: isCritical)
             let footprintMB = Self.currentPhysicalFootprintMB()
             let footprintText = footprintMB.map {
                 String(format: "%.1fMB", locale: Locale(identifier: "en_US_POSIX"), $0)
             } ?? "n/a"
             let topSlow = AppPerf.summaryLine(limit: 4)
-            if event.contains(.critical) {
+            if isCritical {
                 AppLog.error(.watchdog,
-                             "memory_pressure level=\(level) phys=\(footprintText) slowOps=[\(topSlow)]",
+                             "memory_pressure level=\(level) phys=\(footprintText) purgedCaches=\(purged) slowOps=[\(topSlow)]",
                              rateLimitKey: "mem-critical",
                              interval: 30)
             } else {
                 AppLog.warning(.watchdog,
-                               "memory_pressure level=\(level) phys=\(footprintText) slowOps=[\(topSlow)]",
+                               "memory_pressure level=\(level) phys=\(footprintText) purgedCaches=\(purged) slowOps=[\(topSlow)]",
                                rateLimitKey: "mem-warning",
                                interval: 60)
             }

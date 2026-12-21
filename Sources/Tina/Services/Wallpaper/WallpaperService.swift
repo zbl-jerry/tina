@@ -625,6 +625,8 @@ enum WallpaperThumbnailCache {
     private static let cache: NSCache<NSString, NSImage> = {
         let cache = NSCache<NSString, NSImage>()
         cache.countLimit = 400
+        cache.totalCostLimit = 32 * 1024 * 1024
+        AppMemoryPressure.register(cache: cache, id: "wallpaper-thumbs")
         return cache
     }()
 
@@ -642,7 +644,8 @@ enum WallpaperThumbnailCache {
     }
 
     static func store(_ image: NSImage, for url: URL, maxPixel: Int = 160) {
-        cache.setObject(image, forKey: key(url, maxPixel))
+        let cost = max(1, Int(image.size.width * image.size.height) * 16)
+        cache.setObject(image, forKey: key(url, maxPixel), cost: cost)
     }
 
     static func clear() {

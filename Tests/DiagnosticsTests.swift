@@ -322,6 +322,47 @@ enum DiagnosticsTests {
                          "slow span log line must include lazy stage breakdown context")
         }
 
+        suite.run("memory pressure registry deduplicates handlers and dispatches warning/critical levels") {
+            AppMemoryPressure.resetForTesting()
+            defer { AppMemoryPressure.resetForTesting() }
+
+            final class EventRecorder: @unchecked Sendable {
+                private let lock = NSLock()
+                private var items: [(String, Bool)] = []
+                func append(_ item: (String, Bool)) { lock.withLock { items.append(item) } }
+                var snapshot: [(String, Bool)] { lock.withLock { items } }
+            }
+            let recorder = EventRecorder()
+            AppMemoryPressure.register(id: "cache-a") { critical in
+                recorder.append(("a1", critical))
+            }
+            AppMemoryPressure.register(id: "cache-a") { critical in
+                recorder.append(("a2", critical))
+            }
+            AppMemoryPressure.register(id: "cache-b") { critical in
+                recorder.append(("b", critical))
+            }
+
+            let warnCount = AppMemoryPressure.dispatch(isCritical: false)
+            let critCount = AppMemoryPressure.dispatch(isCritical: true)
+            let snapshot = recorder.snapshot
+            suite.expect(warnCount == 2 && critCount == 2,
+                         "re-registering the same cache id replaces the previous handler instead of duplicating")
+            suite.expect(snapshot.count == 4
+                         && snapshot[0] == ("a2", false)
+                         && snapshot[1] == ("b", false)
+                         && snapshot[2] == ("a2", true)
+                         && snapshot[3] == ("b", true),
+                         "memory pressure dispatch delivers severity to each registered cache")
+
+            let cache = NSCache<NSString, NSString>()
+            cache.setObject("value", forKey: "key")
+            AppMemoryPressure.register(cache: cache, id: "test-nscache")
+            _ = AppMemoryPressure.dispatch(isCritical: false)
+            suite.expect(cache.object(forKey: "key") == nil,
+                         "registered NSCache must purge entries on memory pressure dispatch")
+        }
+
         suite.run("diagnosticsLogLevel excluded from portable settings backup") {
             suite.expect(!SettingsBackupSupport.exportKeys().contains(DefaultsKey.diagnosticsLogLevel),
                          "machine-local diagnosticsLogLevel must never travel in portable backups")

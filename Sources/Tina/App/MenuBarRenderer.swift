@@ -243,6 +243,7 @@ enum MenuBarRenderer {
         // The keys embed live metric values, so continuously changing numbers
         // mint new entries all day; the byte ceiling keeps that harmless.
         cache.totalCostLimit = 8 * 1024 * 1024
+        AppMemoryPressure.register(cache: cache, id: "menubar-blocks")
         return cache
     }()
 
