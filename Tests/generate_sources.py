@@ -2704,6 +2704,8 @@ def main():
                                    "    private func cancelSession(", "    private func endSession(",
                                    "    private func refreshSessionPreviews(", "    private func enqueuePreviewUpdate(",
                                    "    private func cancelSessionPreviews(", "    func syncWithPreferences(",
+                                   "    private func schedulePanelPrewarmIfNeeded(",
+                                   "    private func cancelPanelPrewarm(",
                                    "    private static var allWindowsShortcut:",
                                    "    private func dismissForClickOutsidePanel(", "    private var iconRowItemCount:",
                                    "    private func iconRowIndex(", "    private func selectionIndex(forIconRowIndex",

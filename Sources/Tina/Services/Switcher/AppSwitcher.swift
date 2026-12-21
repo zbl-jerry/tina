@@ -90,6 +90,8 @@ final class AppSwitcher: ObservableObject {
     }
 
     private var panel: NSPanel?
+    private var panelPrewarmWork: DispatchWorkItem?
+    private var panelPrewarmed = false
     private var sessionItems: [SwitcherItem] = []
     // A process can exit and its PID be reused before the first Q or W.
     private var sessionCloseTargets: [String: SwitcherCloseTarget] = [:]
@@ -302,11 +304,11 @@ final class AppSwitcher: ObservableObject {
                 exclusiveFullscreenWatch.start()
                 applyNativeHotkeySuppressionIfTapLive()
             }
-            // Build the panel and its SwiftUI tree now: the first hosting-view
-            // render costs hundreds of milliseconds, far too slow to pay on
-            // the first ⌘Tab.
-            let panel = ensurePanel()
-            panel.contentViewController?.view.layoutSubtreeIfNeeded()
+            // Warm the panel and its SwiftUI tree right after startup settles
+            // instead of blocking FeatureRuntime.syncAtLaunch on the main thread;
+            // the first ⌘Tab still gets a pre-built tree (and calls ensurePanel
+            // directly if triggered immediately).
+            schedulePanelPrewarmIfNeeded()
             if !capturesPreviews {
                 cancelSessionPreviews()
                 WindowPreviewProvider.shared.stopWarming()
@@ -314,6 +316,7 @@ final class AppSwitcher: ObservableObject {
                 WindowPreviewProvider.shared.startWarming()
             }
         } else {
+            cancelPanelPrewarm()
             windowInventory.stop()
             secureInputWatch.stop()
             stopObservingExclusiveFullscreen()
@@ -329,6 +332,7 @@ final class AppSwitcher: ObservableObject {
     /// resets its own permissions, so a revoked Accessibility grant can never
     /// leave a live tap behind.
     func suspend() {
+        cancelPanelPrewarm()
         routeLock.withLock { routeCanStartSession = false }
         windowInventory.stop()
         secureInputWatch.stop()
@@ -2757,6 +2761,31 @@ final class AppSwitcher: ObservableObject {
                       y: screen.midY - size.height / 2,
                       width: size.width,
                       height: size.height)
+    }
+
+    private func schedulePanelPrewarmIfNeeded() {
+        guard !panelPrewarmed, panel == nil, panelPrewarmWork == nil else { return }
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.panelPrewarmWork = nil
+            guard self.tapIsWanted else { return }
+            guard self.panel == nil else {
+                self.panelPrewarmed = true
+                return
+            }
+            AppPerf.measure(.switcher, "prewarmPanel", thresholdMs: 120) {
+                let panel = self.ensurePanel()
+                panel.contentViewController?.view.layoutSubtreeIfNeeded()
+                self.panelPrewarmed = true
+            }
+        }
+        panelPrewarmWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+    }
+
+    private func cancelPanelPrewarm() {
+        panelPrewarmWork?.cancel()
+        panelPrewarmWork = nil
     }
 
     private func ensurePanel() -> NSPanel {
