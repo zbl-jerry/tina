@@ -2542,21 +2542,21 @@ enum SwitcherModelFeatureTests {
                "update showcase intro starts unseen")
         suite.expect(registeredDefaults[DefaultsKey.updateShowcaseMediaOverride] as? String == "",
                "update showcase media override is empty by default")
-        suite.expect(SupportUpdateIntroInfo.releaseVersion == "3.4.6"
-               && SupportUpdateIntroInfo.seenVersion == "3.4.6-support",
-               "the support invitation has its own marker for the 3.4.6 stable release")
-        suite.expect(SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.6", lastSeenVersion: "3.3.2")
-               && SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.6", lastSeenVersion: nil),
+        suite.expect(SupportUpdateIntroInfo.releaseVersion == "3.4.7"
+               && SupportUpdateIntroInfo.seenVersion == "3.4.7-support",
+               "the support invitation has its own marker for the 3.4.7 stable release")
+        suite.expect(SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.7", lastSeenVersion: "3.3.2")
+               && SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.7", lastSeenVersion: nil),
                "support prompt shows once after updating to its pinned release")
-        suite.expect(SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.6", lastSeenVersion: "3.4.5-support")
-               && SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.10", lastSeenVersion: "3.4.5-support"),
+        suite.expect(SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.7", lastSeenVersion: "3.4.6-support")
+               && SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.10", lastSeenVersion: "3.4.6-support"),
                "people who completed the previous invitation receive the new one even if they skip its first patch")
-        suite.expect(!SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.6", lastSeenVersion: SupportUpdateIntroInfo.seenVersion)
-               && !SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.7", lastSeenVersion: SupportUpdateIntroInfo.seenVersion),
+        suite.expect(!SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.7", lastSeenVersion: SupportUpdateIntroInfo.seenVersion)
+               && !SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.8", lastSeenVersion: SupportUpdateIntroInfo.seenVersion),
                "support prompt stays hidden after it is seen, through later patches")
-        suite.expect(SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.6", lastSeenVersion: "3.4.0"),
+        suite.expect(SupportUpdateIntroInfo.shouldShow(appVersion: "3.4.7", lastSeenVersion: "3.4.0"),
                "premature support markers from beta onboarding do not suppress the stable invitation")
-        suite.expect(["3.4.0", "3.4.1", "3.4.2", "3.4.3", "3.4.4", "3.4.5", "3.4.5-beta.1", "3.4.6-beta.1", "3.4.6-rc.1", "3.5.0", "3.9.0", "3.10.0", "3.11.0", "3.12.0", "3.13.0", "3.14.0", "3.15.0", "3.16.0", "3.17.0", "3.17.1", "3.17.2", "3.17.3", "3.17.4", "3.17.5", "3.18.0", "3.18.1", "3.19.0", "3.20.0", "3.20.1", "3.21.0", "3.21.1", "3.21.2", "3.21.3", "3.21.4", "3.21.5", "3.22.0", "3.23.0", "3.23.1", "3.23.2", "3.23.3", "3.24.0"].allSatisfy {
+        suite.expect(["3.4.0", "3.4.1", "3.4.2", "3.4.3", "3.4.4", "3.4.5", "3.4.5-beta.1", "3.4.6", "3.4.6-beta.1", "3.4.6-rc.1", "3.4.7-beta.1", "3.4.7-rc.1", "3.5.0", "3.9.0", "3.10.0", "3.11.0", "3.12.0", "3.13.0", "3.14.0", "3.15.0", "3.16.0", "3.17.0", "3.17.1", "3.17.2", "3.17.3", "3.17.4", "3.17.5", "3.18.0", "3.18.1", "3.19.0", "3.20.0", "3.20.1", "3.21.0", "3.21.1", "3.21.2", "3.21.3", "3.21.4", "3.21.5", "3.22.0", "3.23.0", "3.23.1", "3.23.2", "3.23.3", "3.24.0"].allSatisfy {
                    !SupportUpdateIntroInfo.shouldShow(appVersion: $0, lastSeenVersion: nil)
                },
                "support prompt never leaks into another release or a beta")

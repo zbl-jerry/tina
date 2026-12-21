@@ -479,6 +479,7 @@ if (( TEST )); then
         Sources/Tina/Core/KeepAwakeStrings.swift
         Sources/Tina/Core/BluetoothSleepStrings.swift
         Sources/Tina/Core/PermissionGuideStrings.swift
+        Sources/Tina/Core/PermissionSupport.swift
         Sources/Tina/Core/FanControlStrings.swift
         Sources/Tina/Core/ConnectedDevicesStrings.swift
         Sources/Tina/Services/FanControl/FanControlSupport.swift

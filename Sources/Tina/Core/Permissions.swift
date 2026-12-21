@@ -16,15 +16,23 @@ import UserNotifications
 final class Permissions: ObservableObject {
     static let shared = Permissions()
 
-    @Published private(set) var accessibility = false
+    static var supportsScopedAccess: Bool { PrivacySettings.supportsScopedAccess }
+    @Published private(set) var accessibilityScope: AccessibilityScope = .missing
+    var accessibility: Bool { accessibilityScope.isGranted }
+    var accessibilityIsPartial: Bool { accessibilityScope == .partial }
     @Published private(set) var screenRecording = false
     /// Input Monitoring is needed only by the recorder's optional key overlay:
     /// macOS withholds key events from a listen-only tap without it.
     @Published private(set) var inputMonitoring = false
-    /// Optional — only used to make the uninstaller's scan more thorough by
-    /// reaching protected locations. There is no API prompt for it; the user
-    /// grants it in System Settings.
-    @Published private(set) var fullDiskAccess = false
+
+    @Published private(set) var diskAccess = DiskAccess()
+    var fullDiskAccess: Bool { diskAccess.full == true }
+    var fullDiskAccessIsLimited: Bool { diskAccess.limited }
+    var diskAccessIsUnknown: Bool { diskAccess.full == nil }
+    private var diskSurfaces: Set<UUID> = []
+    private var watchingTrash = false
+    private var diskRevision = 0
+    private let diskQueue = DispatchQueue(label: "com.tina.disk-permissions", qos: .utility)
     /// Refreshed inside refresh() only (launch and activation); notifications
     /// have no cheap poll and the portal calls refresh() when it appears.
     @Published private(set) var notifications: NotificationPermissionState = .unknown
@@ -77,20 +85,16 @@ final class Permissions: ObservableObject {
         // Seed cheap, side-effect-free TCC flags synchronously so `syncAtLaunch()`
         // sees real initial grants immediately instead of syncing every feature
         // once as `false` and a second time on the next main-queue turn.
-        accessibility = AXIsProcessTrusted()
+        accessibilityScope = AccessibilityScope.current()
         screenRecording = CGPreflightScreenCaptureAccess()
         inputMonitoring = CGPreflightListenEventAccess()
         AppLog.notice(.permissions,
-                      "permissions_initial accessibility=\(accessibility) screenRecording=\(screenRecording) inputMonitoring=\(inputMonitoring)")
+                      "permissions_initial accessibility=\(accessibilityScope) screenRecording=\(screenRecording) inputMonitoring=\(inputMonitoring)")
         refresh()
         // Watch Accessibility and Screen Recording only while a running
         // feature or visible permission surface can use the result. One-shot
         // tools refresh when invoked, so their mere availability must not keep
         // a timer alive in the background.
-        // Full Disk Access is deliberately NOT polled here: it can only change
-        // across a relaunch (a running process never gains or is meant to lose
-        // it mid-session), and probing it touches protected paths, so polling it
-        // would just be repeated denied accesses for no gain.
         scheduleActivePermissionPolling()
         // Re-check everything the instant the user returns from System Settings
         // (e.g. after relaunching for Full Disk Access), so the state reflects
@@ -164,7 +168,7 @@ final class Permissions: ObservableObject {
         scheduleActivePermissionPolling()
     }
 
-    /// Full refresh including Full Disk Access. Runs at launch and on activation.
+    /// Disk checks are only needed by visible disk tools and the opt-in Trash watcher.
     func refresh() {
         refreshActivePermissions()
         refreshNotificationPermission()
@@ -177,19 +181,41 @@ final class Permissions: ObservableObject {
         }
         refreshMicrophonePermission()
         refreshSpeechPermission()
-        // Checking Full Disk Access means asking the system about protected
-        // folders, and every refused answer costs time. Doing that where the
-        // app is starting up holds back the menu bar icon, so it moves off
-        // and reports back.
-        DispatchQueue.global(qos: .utility).async {
-            let granted = AppPerf.measure(.permissions, "probeFullDiskAccess", thresholdMs: 250) {
-                Self.probeFullDiskAccess()
+        refreshDiskAccess()
+    }
+
+    func setDiskSurface(_ id: UUID, visible: Bool) {
+        if visible {
+            if diskSurfaces.insert(id).inserted { refreshDiskAccess() }
+        } else {
+            diskSurfaces.remove(id)
+        }
+    }
+
+    func setTrashMonitoring(_ enabled: Bool) {
+        guard enabled != watchingTrash else { return }
+        watchingTrash = enabled
+        diskRevision &+= 1
+        if !enabled, diskAccess.trash != .unknown { diskAccess.trash = .unknown }
+        refreshDiskAccess()
+    }
+
+    private func refreshDiskAccess() {
+        guard watchingTrash || !diskSurfaces.isEmpty else { return }
+        diskRevision &+= 1
+        let revision = diskRevision
+        let watch = watchingTrash
+        diskQueue.async { [weak self] in
+            let result = DiskAccess.read(watchingTrash: watch, fullAccess: PermissionPreflight.fullDiskAccess) {
+                let home = FileManager.default.homeDirectoryForCurrentUser
+                return TrashAccess.check(UninstallerSupport.trashURL(home: home))
             }
-            DispatchQueue.main.async {
-                if self.fullDiskAccess != granted {
-                    self.fullDiskAccess = granted
-                    AppLog.notice(.permissions, "permission_changed kind=fullDiskAccess granted=\(granted)")
-                }
+            DispatchQueue.main.async { [weak self] in
+                // Ignore a check that finished after the watcher was turned off.
+                guard let self, self.diskRevision == revision, self.diskAccess != result else { return }
+                self.diskAccess = result
+                AppLog.notice(.permissions,
+                              "permission_changed kind=diskAccess full=\(String(describing: result.full)) trash=\(result.trash)")
             }
         }
     }
@@ -273,13 +299,14 @@ final class Permissions: ObservableObject {
     /// Accessibility and Screen Recording only — free, side-effect-free checks
     /// suitable for frequent polling.
     private func refreshActivePermissions() {
-        let ax = AXIsProcessTrusted()
+        let ax = AccessibilityScope.current()
         let sr = CGPreflightScreenCaptureAccess()
         let im = CGPreflightListenEventAccess()
         DispatchQueue.main.async {
-            if self.accessibility != ax {
-                self.accessibility = ax
-                AppLog.notice(.permissions, "permission_changed kind=accessibility granted=\(ax)")
+            if self.accessibilityScope != ax {
+                self.accessibilityScope = ax
+                AppLog.notice(.permissions,
+                              "permission_changed kind=accessibility granted=\(ax.isGranted) partial=\(ax == .partial)")
             }
             if self.screenRecording != sr {
                 self.screenRecording = sr
@@ -295,51 +322,17 @@ final class Permissions: ObservableObject {
         }
     }
 
-    /// Protected directories safe to use both as access probes and as
-    /// registration attempts. Request-only paths stay separate because every
-    /// entry here must remain a reliable signal that access was granted.
-    private static let fdaGatedDirectories = [
-        "Library/Safari",
-        "Library/Mail",
-        "Library/Messages",
-        "Library/Cookies",
-        "Library/Suggestions",
-        "Library/Application Support/MobileSync",
-    ]
-
-    /// Detects Full Disk Access without a prompt. Reading the TCC database is the
-    /// classic signal, but that file is absent on some macOS versions (so a
-    /// missing file would read as "no access" forever, even once granted). The
-    /// dependable fallback is to list a protected directory that exists: that
-    /// listing is denied without Full Disk Access and succeeds with it.
-    private static func probeFullDiskAccess() -> Bool {
-        let home = NSHomeDirectory()
-        let fm = FileManager.default
-
-        // Preferred when present: the TCC database is readable only with access.
-        let tccDB = (home as NSString)
-            .appendingPathComponent("Library/Application Support/com.apple.TCC/TCC.db")
-        if let handle = FileHandle(forReadingAtPath: tccDB) {
-            let ok = (try? handle.read(upToCount: 1)) != nil
-            try? handle.close()
-            if ok { return true }
-        }
-
-        // Works on every version: each of these is gated by Full Disk Access, so
-        // a successful listing (even of an empty directory) means it is granted.
-        let gatedDirs = fdaGatedDirectories.map { (home as NSString).appendingPathComponent($0) }
-        return gatedDirs.contains { (try? fm.contentsOfDirectory(atPath: $0)) != nil }
-    }
-
-    /// Shows the system Accessibility prompt (once per TCC reset) and floats
-    /// the little guide card for the System Settings round trip.
+    /// Several feature switches call this unconditionally. A partial grant
+    /// is a valid choice, not an invitation to prompt for more on every toggle.
     func requestAccessibility() {
-        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
-        AXIsProcessTrustedWithOptions(options)
-        refreshActivePermissions()
-        if !accessibility {
-            PermissionGuideOverlay.shared.show(for: .accessibility)
+        guard !AXIsProcessTrusted() else {
+            refreshActivePermissions()
+            return
         }
+        let options = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        let trusted = AXIsProcessTrustedWithOptions(options)
+        refreshActivePermissions()
+        if !trusted { PermissionGuideOverlay.shared.show(for: .accessibility) }
     }
 
     /// Shows the system Screen Recording prompt (once per TCC reset) and
@@ -379,6 +372,11 @@ final class Permissions: ObservableObject {
         // hop back also lets the button's click finish before the card that
         // holds the button is rebuilt by the new request.
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            // A grant may have landed between the guide showing and this click.
+            if kind == .accessibility ? AXIsProcessTrusted() : CGPreflightScreenCaptureAccess() {
+                DispatchQueue.main.async { [weak self] in self?.refreshActivePermissions() }
+                return
+            }
             _ = Shell.run("/usr/bin/tccutil", ["reset", service, bundleID])
             DispatchQueue.main.async {
                 guard let self else { return }
@@ -432,33 +430,16 @@ final class Permissions: ObservableObject {
         open(pane: "Privacy_FilesAndFolders")
     }
 
-    /// Full Disk Access has no prompt API, and an app only shows up (toggled
-    /// off) in its System Settings list once it has attempted to read a
-    /// protected location. Touch likely protected paths to register the app,
-    /// then open the pane after a short delay so tccd has recorded the denial
-    /// before System Settings reads the list. If it still does not appear, the
-    /// user can add the app with the list's "+" button.
     func requestFullDiskAccess() {
-        DispatchQueue.global(qos: .userInitiated).async {
-            let home = NSHomeDirectory()
-            let fm = FileManager.default
-            // The TCC database is the classic trigger when present. Some macOS
-            // versions omit it, so the protected directories below are the
-            // fallback registration attempts.
-            let tccDB = (home as NSString)
-                .appendingPathComponent("Library/Application Support/com.apple.TCC/TCC.db")
-            _ = try? Data(contentsOf: URL(fileURLWithPath: tccDB), options: .mappedIfSafe)
-            if let handle = FileHandle(forReadingAtPath: tccDB) {
-                _ = try? handle.read(upToCount: 1)
-                try? handle.close()
-            }
-            // Protected locations, harmless when absent. The TCC directory is
-            // useful for registration but is not part of the access probe.
-            let dirs = (["Library/Application Support/com.apple.TCC"] + Self.fdaGatedDirectories)
-                .map { (home as NSString).appendingPathComponent($0) }
-            for path in dirs { _ = try? fm.contentsOfDirectory(atPath: path) }
-
-            // Let tccd persist the denial before the pane loads its list.
+        guard !Self.supportsScopedAccess else {
+            openFullDiskAccessSettings()
+            return
+        }
+        // On older systems a protected access can add this app to the list.
+        // Use only the directory the uninstaller actually watches.
+        diskQueue.async {
+            let home = FileManager.default.homeDirectoryForCurrentUser
+            _ = TrashAccess.check(UninstallerSupport.trashURL(home: home))
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) {
                 self.openFullDiskAccessSettings()
             }
@@ -539,8 +520,10 @@ final class Permissions: ObservableObject {
     }
 
     private func open(pane: String) {
-        let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)")!
-        NSWorkspace.shared.open(url)
+        let url = PrivacySettings.url(for: pane)
+        if !NSWorkspace.shared.open(url), url != PrivacySettings.overview {
+            NSWorkspace.shared.open(PrivacySettings.overview)
+        }
     }
 
     // MARK: - Automation (Apple Events)
