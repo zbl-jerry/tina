@@ -52,6 +52,13 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.25.0
+        "Pinned items in the Settings sidebar can be reordered with drag and drop or with Move Up and Move Down in the context menu.": "设置侧栏中的固定项现可通过拖放或右键菜单中的「上移」「下移」调整顺序。",
+        "Tina no longer spends launch time prewarming the app switcher panel, so startup stays responsive while the first ⌘Tab remains instant.": "启动时不再为预热应用切换器面板而阻塞，启动更流畅，首次 ⌘Tab 仍可即时响应。",
+        "Opening Settings skips redundant synchronous layout passes, and image caches for Launchpad, wallpaper thumbnails, and recent captures are bounded and released under memory pressure.": "打开设置窗口时会跳过多余的同步布局，启动台、壁纸缩略图和最近捕获的图片缓存也设有上限，并会在内存压力升高时释放。",
+        "Main-thread diagnostics attribute completed run-loop work and periodic timers to the active operation instead of unknown, and slow System Monitor samples report a per-stage timing breakdown.": "主线程诊断会把已完成的运行循环操作和周期性定时器归因到当前正在执行的操作，而不再标记为 `unknown`；系统监视器采样过慢时会报告各阶段的耗时明细。",
+        "Opening Settings from menu panel tools, Snippet Library, Clipboard History, Radial Menu, Command Bar, the Uninstaller, and About links clears an active sidebar search and expands collapsed sections.": "从菜单面板工具、文本片段库、剪贴板历史、轮盘菜单、命令栏、卸载器和「关于」链接打开设置时，会清除当前侧栏搜索并展开已折叠的分组。",
+        "Menu Bar Organizer retries a rejected status item drag with a longer hold and logs the failing geometry when placement still cannot be confirmed.": "菜单栏图标整理在状态项拖放被拒绝后会用更长的按住时间重试，仍无法确认放置位置时会在日志中记录失败的几何信息。",
         // 3.24.1
         "On macOS 27.3, Permissions shows when Accessibility or Full Disk Access applies only to selected apps or folders, and Cleaner, the Uninstaller and the permissions guide respect the limited grant.": "在 macOS 27.3 上，权限设置会在辅助功能或完全磁盘访问权限仅适用于所选 App 或文件夹时予以显示，清理器、卸载器和权限指南也会相应处理受限授权。",
         "Finder cut and paste leaves the original shortcut to Finder when Accessibility cannot read the focused control, such as with a scoped Accessibility grant.": "当辅助功能权限无法读取当前焦点控件时（例如仅授予了所选 App 的辅助功能权限），访达剪切粘贴会把原始快捷键交还给访达。",
@@ -394,6 +401,13 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.25.0
+        "Pinned items in the Settings sidebar can be reordered with drag and drop or with Move Up and Move Down in the context menu.": "設定側邊欄中的釘選項目現可透過拖放或右鍵選單中的「上移」「下移」調整順序。",
+        "Tina no longer spends launch time prewarming the app switcher panel, so startup stays responsive while the first ⌘Tab remains instant.": "啟動時不再為預熱應用程式切換器面板而阻塞，啟動更流暢，首次 ⌘Tab 仍可即時回應。",
+        "Opening Settings skips redundant synchronous layout passes, and image caches for Launchpad, wallpaper thumbnails, and recent captures are bounded and released under memory pressure.": "開啟設定視窗時會略過多餘的同步版面配置，啟動台、桌布縮圖和最近擷取的圖片快取也設有上限，並會在記憶體壓力升高時釋放。",
+        "Main-thread diagnostics attribute completed run-loop work and periodic timers to the active operation instead of unknown, and slow System Monitor samples report a per-stage timing breakdown.": "主執行緒診斷會將已完成的執行迴圈操作與週期性計時器歸因到目前執行中的操作，而不再標記為 `unknown`；系統監視器取樣過慢時會回報各階段的耗時明細。",
+        "Opening Settings from menu panel tools, Snippet Library, Clipboard History, Radial Menu, Command Bar, the Uninstaller, and About links clears an active sidebar search and expands collapsed sections.": "從選單列面板工具、文字片段庫、剪貼簿歷史、轉盤選單、命令列、解除安裝器和「關於」連結開啟設定時，會清除目前的側邊欄搜尋並展開已收合的分組。",
+        "Menu Bar Organizer retries a rejected status item drag with a longer hold and logs the failing geometry when placement still cannot be confirmed.": "選單列圖示整理在狀態項目拖放被拒絕後會以更長的按住時間重試，仍無法確認放置位置時會在日誌中記錄失敗的幾何資訊。",
         // 3.24.1
         "On macOS 27.3, Permissions shows when Accessibility or Full Disk Access applies only to selected apps or folders, and Cleaner, the Uninstaller and the permissions guide respect the limited grant.": "在 macOS 27.3 上，權限設定會在輔助使用或完整磁碟存取權限僅適用於所選 App 或檔案夾時予以顯示，清理器、解除安裝器和權限指南也會相應處理受限授權。",
         "Finder cut and paste leaves the original shortcut to Finder when Accessibility cannot read the focused control, such as with a scoped Accessibility grant.": "當輔助使用權限無法讀取目前焦點控制項時（例如僅授予所選 App 的輔助使用權限），Finder 剪下貼上會將原始快速鍵交還給 Finder。",

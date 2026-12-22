@@ -11,6 +11,20 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.25.0] - 2026-12-22
+
+### Added
+- Pinned items in the Settings sidebar can be reordered with drag and drop or with Move Up and Move Down in the context menu.
+
+### Changed
+- Tina no longer spends launch time prewarming the app switcher panel, so startup stays responsive while the first ⌘Tab remains instant.
+- Opening Settings skips redundant synchronous layout passes, and image caches for Launchpad, wallpaper thumbnails, and recent captures are bounded and released under memory pressure.
+- Main-thread diagnostics attribute completed run-loop work and periodic timers to the active operation instead of unknown, and slow System Monitor samples report a per-stage timing breakdown.
+
+### Fixed
+- Opening Settings from menu panel tools, Snippet Library, Clipboard History, Radial Menu, Command Bar, the Uninstaller, and About links clears an active sidebar search and expands collapsed sections.
+- Menu Bar Organizer retries a rejected status item drag with a longer hold and logs the failing geometry when placement still cannot be confirmed.
+
 ## [3.24.1] - 2026-12-21
 
 ### Changed
