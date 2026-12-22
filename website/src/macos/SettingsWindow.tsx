@@ -70,6 +70,9 @@ import {
   ShieldAlert,
   FileCode,
   RefreshCw,
+  Layers,
+  ChevronUp,
+  X,
 } from 'lucide-react'
 import type { MacCopy } from './i18n'
 import type { MixerChannel } from './DynamicIsland'
@@ -80,10 +83,21 @@ export type TinaAppearance = 'system' | 'light' | 'dark'
 export type MonitorStyle = 'numeric' | 'bars'
 export type IslandSize = 'compact' | 'spacious' | 'custom'
 
+export type SettingsDomainId =
+  | 'energy'
+  | 'sound'
+  | 'mouse'
+  | 'keyboard'
+  | 'windowsDock'
+  | 'files'
+  | 'capture'
+  | 'quickTools'
+
 export type SettingsPageId =
   | 'general'
   | 'menubar'
   | 'features'
+  | 'workspace'
   | 'island'
   | 'monitor'
   | 'fan'
@@ -98,6 +112,7 @@ export type SettingsPageId =
   | 'support'
   | 'guide'
   | 'changelog'
+  | `domain:${SettingsDomainId}`
   | `feature:${string}`
 
 export interface CatalogFeature {
@@ -194,6 +209,163 @@ interface Props {
 }
 
 const ICON_CHOICES = ['tina', 'bolt', 'star', 'heart', 'flame', 'sparkles', 'leaf', 'cpu', 'fan', 'command']
+const MAX_PINS = 8
+
+const WORKSPACE_GROUPS: {
+  id: 'devOps' | 'contentAutomation' | 'maintenance'
+  zh: string
+  en: string
+  features: string[]
+}[] = [
+  {
+    id: 'devOps',
+    zh: '开发与运维',
+    en: 'Dev & System',
+    features: ['hostsProfiles', 'homebrew', 'portManager', 'killProcess', 'launchItems'],
+  },
+  {
+    id: 'contentAutomation',
+    zh: '内容与自动化',
+    en: 'Content & Automation',
+    features: ['textSnippets', 'automation', 'totpAuthenticator', 'mediaTools', 'inputRemapping'],
+  },
+  {
+    id: 'maintenance',
+    zh: '维护与诊断',
+    en: 'Maintenance & Diagnostics',
+    features: ['cleaner', 'uninstaller', 'appUpdates', 'appRepair', 'macSettings', 'usageStats'],
+  },
+]
+
+const WORKSPACE_FEATURE_SET = new Set(WORKSPACE_GROUPS.flatMap((g) => g.features))
+
+const DOMAIN_DEFS: {
+  id: SettingsDomainId
+  zh: string
+  en: string
+  descZh: string
+  descEn: string
+  icon: typeof Settings
+  features: string[]
+}[] = [
+  {
+    id: 'energy',
+    zh: '能耗与显示',
+    en: 'Energy & Display',
+    descZh: '保持唤醒、显示器亮度与预设、夜间暖色、蓝牙休眠与充电上限。',
+    descEn: 'Keep Awake, display brightness and presets, Night Warmth, Bluetooth sleep, and Charge Limit.',
+    icon: Zap,
+    features: ['keepAwake', 'brightness', 'extraBrightness', 'nightWarmth', 'bluetoothSleep', 'chargeLimit'],
+  },
+  {
+    id: 'sound',
+    zh: '声音',
+    en: 'Sound',
+    descZh: '各 App 音量混音、音频设备切换、实时字幕与音效控制。',
+    descEn: 'Per-app volume, output switching, captions, and audio controls.',
+    icon: Volume2,
+    features: ['mixer', 'soundOutputSwitcher', 'audioPriority', 'micMute', 'musicBlock', 'captions', 'typingSounds'],
+  },
+  {
+    id: 'mouse',
+    zh: '鼠标与触控板',
+    en: 'Mouse & Trackpad',
+    descZh: '平滑滚动、滚动方向、指针加速、鼠标按键快捷键与防抖过滤。',
+    descEn: 'Smooth scrolling, scroll direction, acceleration, button shortcuts, and click filtering.',
+    icon: Mouse,
+    features: [
+      'scrollInverter',
+      'scrollHorizontal',
+      'scrollZoom',
+      'focusFollowsMouse',
+      'smoothScroll',
+      'linearScroll',
+      'scrollSpeed',
+      'mouseAcceleration',
+      'mouseNavigation',
+      'mouseButtonShortcuts',
+      'mouseClickDebounce',
+      'middleClick',
+    ],
+  },
+  {
+    id: 'keyboard',
+    zh: '键盘与输入',
+    en: 'Keyboard & Input',
+    descZh: '按键行为、自动切换输入法与防误触保护。',
+    descEn: 'Key behavior, input source switching, and quit protection.',
+    icon: Keyboard,
+    features: ['superKey', 'keyboardDebounce', 'layoutFix', 'autoInputSource', 'quitWindowProtection'],
+  },
+  {
+    id: 'windowsDock',
+    zh: '窗口与程序坞',
+    en: 'Windows & Dock',
+    descZh: '窗口切换、分屏布局、程序坞预览与窗口置顶。',
+    descEn: 'Window switching, tiling layouts, Dock previews, and pinning.',
+    icon: AppWindow,
+    features: [
+      'switcher',
+      'dockPreview',
+      'dockClick',
+      'spacesOrder',
+      'windowLayout',
+      'windowMaximizer',
+      'windowPinning',
+      'launchpad',
+      'autoQuit',
+    ],
+  },
+  {
+    id: 'files',
+    zh: '剪贴板与文件',
+    en: 'Clipboard & Files',
+    descZh: '剪贴板历史、访达增强、暂存架与链接清理。',
+    descEn: 'Clipboard history, Finder actions, Shelf, and URL cleanup.',
+    icon: Clipboard,
+    features: ['clipboardHistory', 'pastePlain', 'finderCutPaste', 'finderRename', 'finderNewFile', 'shelf', 'urlCleaner'],
+  },
+  {
+    id: 'capture',
+    zh: '屏幕捕捉',
+    en: 'Screen Capture',
+    descZh: '截图、滚动截图、录屏、屏幕文字识别与取色器。',
+    descEn: 'Screenshots, scrolling capture, screen recording, OCR, and color picker.',
+    icon: Camera,
+    features: ['screenshot', 'screenRecorder', 'screenOCR', 'colorPicker'],
+  },
+  {
+    id: 'quickTools',
+    zh: '快捷工具',
+    en: 'Quick Tools',
+    descZh: '命令栏、环形菜单、快捷面板、开关、壁纸、便签与清洁模式。',
+    descEn: 'Command Bar, Radial Menu, Quick Panel, toggles, wallpaper, Scratchpad, and Cleaning Mode.',
+    icon: Sparkles,
+    features: [
+      'commandBar',
+      'radialMenu',
+      'quickLauncher',
+      'quickToggles',
+      'quitApps',
+      'cameraPreview',
+      'wallpaper',
+      'scratchpad',
+      'cleaningMode',
+    ],
+  },
+]
+
+const NON_PINNABLE_PAGES = new Set<SettingsPageId>([
+  'features',
+  'general',
+  'workspace',
+  'shortcuts',
+  'advanced',
+  'about',
+  'changelog',
+  'support',
+  'guide',
+])
 
 export default function SettingsWindow(props: Props) {
   const {
@@ -276,6 +448,10 @@ export default function SettingsWindow(props: Props) {
   })
   const [fanFocusRing, setFanFocusRing] = useState(false)
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({})
+  const [pinnedPages, setPinnedPages] = useState<SettingsPageId[]>([])
+  const [pinLimitShown, setPinLimitShown] = useState(false)
+  const [draggingPin, setDraggingPin] = useState<SettingsPageId | null>(null)
+  const [dragOverPin, setDragOverPin] = useState<SettingsPageId | null>(null)
   const [history, setHistory] = useState<SettingsPageId[]>([page])
   const [histIdx, setHistIdx] = useState(0)
   const [hoveredCode, setHoveredCode] = useState<string | null>(null)
@@ -312,6 +488,7 @@ export default function SettingsWindow(props: Props) {
   const [aboutWhatsNewAfter, setAboutWhatsNewAfter] = useState(true)
 
   const navigate = (next: SettingsPageId) => {
+    setSidebarSearch('')
     if (next === page) return
     const sliced = history.slice(0, histIdx + 1)
     sliced.push(next)
@@ -459,196 +636,313 @@ export default function SettingsWindow(props: Props) {
     return map[id] ?? Wrench
   }
 
-  const sidebarGroups: {
-    id: string
-    title: string
-    items: { id: SettingsPageId; label: string; icon: typeof Settings }[]
-  }[] = useMemo(() => {
-    const installedSet = new Set(installed)
-    const featureById = new Map(features.map((f) => [f.id, f]))
+  const installedSet = useMemo(() => new Set(installed), [installed])
+  const featureById = useMemo(() => new Map(features.map((f) => [f.id, f])), [features])
 
-    const makeRow = (
-      featureId: string,
-      overrideZh?: string,
-      overrideEn?: string,
-      pageOverride?: SettingsPageId,
-    ): { id: SettingsPageId; label: string; icon: typeof Settings } | null => {
-      const f = featureById.get(featureId)
-      if (!installedSet.has(featureId)) return null
-      const label =
-        (isZh ? overrideZh : overrideEn) || f?.title || featureId
-      return {
-        id: pageOverride ?? dedicatedPageForFeature(featureId),
-        label,
-        icon: iconForSidebarId(featureId),
-      }
+  const isPinnablePage = (target: SettingsPageId): boolean => !NON_PINNABLE_PAGES.has(target)
+
+  const isPageAvailable = (target: SettingsPageId): boolean => {
+    if (
+      target === 'features' ||
+      target === 'general' ||
+      target === 'menubar' ||
+      target === 'shortcuts' ||
+      target === 'advanced' ||
+      target === 'about' ||
+      target === 'changelog' ||
+      target === 'support' ||
+      target === 'guide'
+    ) {
+      return true
     }
+    if (target === 'workspace') {
+      return WORKSPACE_GROUPS.some((g) => g.features.some((id) => installedSet.has(id)))
+    }
+    if (target === 'island') {
+      return [
+        'notch', 'notchCalendar', 'notchNotifications', 'notchGestures', 'notchTimer',
+        'notchAccessories', 'notchLyrics', 'notchQueue', 'notchLiveEqualizer',
+        'notchDownloads', 'notchAgents', 'notchWatch', 'notchMascot',
+      ].some((id) => installedSet.has(id))
+    }
+    if (target === 'monitor') {
+      return [
+        'monitorCPU', 'monitorGPU', 'monitorMemory', 'monitorNetwork',
+        'monitorDisk', 'monitorPower', 'connectedDevices', 'fanControl',
+      ].some((id) => installedSet.has(id))
+    }
+    if (target === 'fan') return installedSet.has('fanControl')
+    if (target === 'totp') return installedSet.has('totpAuthenticator')
+    if (target === 'mixer') return installedSet.has('mixer')
+    if (target === 'captions') return installedSet.has('captions')
+    if (target === 'awake') return installedSet.has('keepAwake')
+    if (target === 'organizer') return installedSet.has('menuBarOrganizer')
+    if (target.startsWith('domain:')) {
+      const domId = target.slice('domain:'.length) as SettingsDomainId
+      const def = DOMAIN_DEFS.find((d) => d.id === domId)
+      return Boolean(def?.features.some((id) => installedSet.has(id)))
+    }
+    if (target.startsWith('feature:')) {
+      const fid = target.slice('feature:'.length)
+      if (fid === 'screenshotScrolling') return installedSet.has('screenshot')
+      return installedSet.has(fid)
+    }
+    return false
+  }
 
-    const filterRows = (
-      list: ({ id: SettingsPageId; label: string; icon: typeof Settings } | null)[],
-    ) => list.filter((x): x is { id: SettingsPageId; label: string; icon: typeof Settings } => x !== null)
+  const pagePresentation = (
+    target: SettingsPageId,
+  ): { label: string; icon: typeof Settings } => {
+    switch (target) {
+      case 'features':
+        return { label: isZh ? '功能与权限' : 'Features & Permissions', icon: LayoutGrid }
+      case 'general':
+        return { label: isZh ? '通用' : 'General', icon: Settings }
+      case 'menubar':
+        return { label: isZh ? '菜单栏' : 'Menu Bar', icon: PanelTop }
+      case 'workspace':
+        return { label: isZh ? '管理工具' : 'Management Tools', icon: Layers }
+      case 'island':
+        return { label: 'Dynamic Island', icon: Laptop }
+      case 'monitor':
+        return { label: isZh ? '监视' : 'Monitor', icon: Activity }
+      case 'fan':
+        return { label: isZh ? '风扇控制' : 'Fan Control', icon: Fan }
+      case 'totp':
+        return { label: featureById.get('totpAuthenticator')?.title ?? (isZh ? '验证码' : 'Verification Codes'), icon: KeyRound }
+      case 'mixer':
+        return { label: featureById.get('mixer')?.title ?? (isZh ? '音量混音器' : 'Volume Mixer'), icon: Volume2 }
+      case 'captions':
+        return { label: featureById.get('captions')?.title ?? (isZh ? '实时字幕' : 'Live Captions'), icon: Captions }
+      case 'awake':
+        return { label: featureById.get('keepAwake')?.title ?? (isZh ? '保持唤醒' : 'Keep Awake'), icon: Moon }
+      case 'organizer':
+        return { label: featureById.get('menuBarOrganizer')?.title ?? l.organizer, icon: PanelTop }
+      case 'shortcuts':
+        return { label: isZh ? '键盘快捷键' : 'Keyboard Shortcuts', icon: Command }
+      case 'advanced':
+        return { label: isZh ? '高级' : 'Advanced', icon: Wrench }
+      case 'about':
+        return { label: isZh ? '关于' : 'About', icon: Info }
+      case 'changelog':
+        return { label: isZh ? '新功能' : "What's New", icon: Sparkles }
+      case 'support':
+        return { label: isZh ? '支持' : 'Support', icon: Heart }
+      case 'guide':
+        return { label: l.guide, icon: FileText }
+      default:
+        break
+    }
+    if (target.startsWith('domain:')) {
+      const domId = target.slice('domain:'.length) as SettingsDomainId
+      const def = DOMAIN_DEFS.find((d) => d.id === domId)
+      if (def) return { label: isZh ? def.zh : def.en, icon: def.icon }
+    }
+    if (target.startsWith('feature:')) {
+      const fid = target.slice('feature:'.length)
+      const feat = featureById.get(fid)
+      return { label: feat?.title ?? fid, icon: iconForSidebarId(fid) }
+    }
+    return { label: String(target), icon: Wrench }
+  }
 
-    // 1. 基础功能 (exact real Tina order)
-    const essentials: { id: SettingsPageId; label: string; icon: typeof Settings }[] = [
+  const visiblePinnedPages = useMemo(
+    () => pinnedPages.filter((p) => isPinnablePage(p) && isPageAvailable(p)),
+    [pinnedPages, installedSet],
+  )
+
+  const togglePin = (target: SettingsPageId) => {
+    if (!isPinnablePage(target)) return
+    setPinnedPages((prev) => {
+      if (prev.includes(target)) {
+        setPinLimitShown(false)
+        onShowHud(isZh ? '已从侧栏取消固定' : 'Unpinned from sidebar')
+        return prev.filter((p) => p !== target)
+      }
+      if (prev.length >= MAX_PINS) {
+        setPinLimitShown(true)
+        onShowHud(isZh ? '最多可固定 8 项，请先取消一项后再添加。' : 'Up to 8 pinned items. Unpin one to add another.')
+        return prev
+      }
+      setPinLimitShown(false)
+      onShowHud(isZh ? '已固定到侧栏' : 'Pinned to sidebar')
+      return [...prev, target]
+    })
+  }
+
+  const moveVisiblePin = (source: SettingsPageId, targetIndexInVisible: number) => {
+    setPinnedPages((prev) => {
+      const visibleSet = new Set(visiblePinnedPages)
+      const existingVisible = prev.filter((p) => visibleSet.has(p))
+      const fromIdx = existingVisible.indexOf(source)
+      if (fromIdx < 0) return prev
+      const clampedTo = Math.max(0, Math.min(existingVisible.length - 1, targetIndexInVisible))
+      if (fromIdx === clampedTo) return prev
+      const reordered = [...existingVisible]
+      const [item] = reordered.splice(fromIdx, 1)
+      reordered.splice(clampedTo, 0, item)
+      let cursor = 0
+      return prev.map((token) => (visibleSet.has(token) ? reordered[cursor++] : token))
+    })
+  }
+
+  // Exact V3 Settings Sidebar (4 sections / 17 rows at full 98-feature install;
+  // 3 sections / 7 rows on Battery & Quiet preset; empty Workspace hidden).
+  const sidebarGroups: {
+    id: 'core' | 'pinned' | 'workspace' | 'preferences' | 'app'
+    title: string
+    collapsible: boolean
+    items: { id: SettingsPageId; label: string; icon: typeof Settings; isPinnedRow?: boolean }[]
+  }[] = useMemo(() => {
+    const coreItems: { id: SettingsPageId; label: string; icon: typeof Settings }[] = [
+      { id: 'features', label: isZh ? '功能与权限' : 'Features & Permissions', icon: LayoutGrid },
       { id: 'general', label: isZh ? '通用' : 'General', icon: Settings },
       { id: 'menubar', label: isZh ? '菜单栏' : 'Menu Bar', icon: PanelTop },
-      { id: 'features', label: isZh ? '功能' : 'Features', icon: LayoutGrid },
     ]
-    const anyNotch = [
-      'notch', 'notchCalendar', 'notchNotifications', 'notchGestures', 'notchTimer',
-      'notchAccessories', 'notchLyrics', 'notchQueue', 'notchLiveEqualizer',
-      'notchDownloads', 'notchAgents', 'notchWatch', 'notchMascot',
-    ].some((id) => installedSet.has(id))
-    if (anyNotch) {
-      essentials.push({ id: 'island', label: 'Dynamic Island', icon: Laptop })
+    if (isPageAvailable('island')) {
+      coreItems.push({ id: 'island', label: 'Dynamic Island', icon: Laptop })
     }
-    const anyMonitor = [
-      'monitorCPU', 'monitorGPU', 'monitorMemory', 'monitorNetwork',
-      'monitorDisk', 'monitorPower', 'connectedDevices', 'fanControl',
-    ].some((id) => installedSet.has(id))
-    if (anyMonitor) {
-      essentials.push({ id: 'monitor', label: isZh ? '监视' : 'Monitor', icon: Activity })
-    }
-    if (installedSet.has('fanControl')) {
-      essentials.push({ id: 'fan', label: isZh ? '风扇控制' : 'Fan Control', icon: Fan })
+    if (isPageAvailable('monitor')) {
+      coreItems.push({ id: 'monitor', label: isZh ? '监视' : 'Monitor', icon: Activity })
     }
 
-    // 2. 实用工具 (exact real Tina SettingsDirectory order, 21 items)
-    const utilities = filterRows([
-      makeRow('commandBar'),
-      makeRow('macSettings'),
-      makeRow('launchItems'),
-      makeRow('inputRemapping'),
-      makeRow('usageStats'),
-      makeRow('appRepair'),
-      makeRow('automation'),
-      makeRow('totpAuthenticator'),
-      makeRow('quickLauncher'),
-      makeRow('quickToggles'),
-      makeRow('quitApps'),
-      makeRow('cameraPreview'),
-      makeRow('wallpaper'),
-      makeRow('scratchpad'),
-      makeRow('cleaningMode'),
-      makeRow('screenshot'),
-      installedSet.has('screenshot')
-        ? {
-            id: 'feature:screenshotScrolling',
-            label: isZh ? '滚动截图' : 'Scrolling Capture',
-            icon: Camera,
-          }
-        : null,
-      makeRow('screenRecorder'),
-      makeRow('screenOCR'),
-      makeRow('colorPicker'),
-      makeRow('radialMenu'),
-    ])
+    const pinnedItems = visiblePinnedPages.map((pinPage) => {
+      const pres = pagePresentation(pinPage)
+      return { id: pinPage, label: pres.label, icon: pres.icon, isPinnedRow: true }
+    })
 
-    // 3. 声音 (exact real Tina order, 7 items)
-    const sound = filterRows([
-      makeRow('musicBlock'),
-      makeRow('mixer'),
-      makeRow('soundOutputSwitcher'),
-      makeRow('audioPriority'),
-      makeRow('captions'),
-      makeRow('typingSounds'),
-      makeRow('micMute'),
-    ])
+    const workspaceItems: { id: SettingsPageId; label: string; icon: typeof Settings }[] =
+      isPageAvailable('workspace')
+        ? [{ id: 'workspace', label: isZh ? '管理工具' : 'Management Tools', icon: Layers }]
+        : []
 
-    // 4. 能耗与显示 (exact real Tina order, 6 items)
-    const energy = filterRows([
-      makeRow('keepAwake'),
-      makeRow('brightness', '显示器', 'Displays'),
-      makeRow('extraBrightness'),
-      makeRow('nightWarmth'),
-      makeRow('bluetoothSleep'),
-      makeRow('chargeLimit'),
-    ])
+    const prefItems: { id: SettingsPageId; label: string; icon: typeof Settings }[] = DOMAIN_DEFS.filter((def) =>
+      def.features.some((id) => installedSet.has(id)),
+    ).map((def) => ({
+      id: `domain:${def.id}` as SettingsPageId,
+      label: isZh ? def.zh : def.en,
+      icon: def.icon,
+    }))
 
-    // 5. 窗口与程序坞 (exact real Tina order, 9 items)
-    const windowsDock = filterRows([
-      makeRow('switcher'),
-      makeRow('dockPreview'),
-      makeRow('dockClick'),
-      makeRow('spacesOrder'),
-      makeRow('launchpad'),
-      makeRow('windowLayout'),
-      makeRow('windowMaximizer'),
-      makeRow('windowPinning'),
-      makeRow('autoQuit'),
-    ])
-
-    // 6. 鼠标与键盘 (exact real Tina order, 18 items)
-    const mouseKeyboard = filterRows([
-      makeRow('scrollInverter'),
-      makeRow('scrollHorizontal'),
-      makeRow('scrollZoom'),
-      makeRow('middleClick'),
-      makeRow('focusFollowsMouse'),
-      makeRow('smoothScroll'),
-      makeRow('linearScroll'),
-      makeRow('scrollSpeed'),
-      makeRow('mouseAcceleration'),
-      makeRow('mouseNavigation'),
-      makeRow('mouseButtonShortcuts'),
-      makeRow('mouseClickDebounce'),
-      makeRow('quitWindowProtection'),
-      makeRow('keyboardDebounce'),
-      makeRow('superKey'),
-      makeRow('layoutFix'),
-      makeRow('autoInputSource'),
-      makeRow('textSnippets'),
-    ])
-
-    // 7. 文件 (exact real Tina order, 8 items)
-    const files = filterRows([
-      makeRow('clipboardHistory', '剪贴板历史', 'Clipboard History'),
-      makeRow('pastePlain'),
-      makeRow('finderCutPaste'),
-      makeRow('finderRename'),
-      makeRow('finderNewFile'),
-      makeRow('shelf'),
-      makeRow('mediaTools', '媒体', 'Media'),
-      makeRow('urlCleaner'),
-    ])
-
-    // 8. App 管理 (exact real Tina order, 7 items)
-    const appManagement = filterRows([
-      makeRow('appUpdates'),
-      makeRow('cleaner'),
-      makeRow('homebrew'),
-      makeRow('uninstaller'),
-      makeRow('killProcess'),
-      makeRow('portManager'),
-      makeRow('hostsProfiles'),
-    ])
-
-    // 9. App (exact real Tina order, 5 items)
-    const appGroup: { id: SettingsPageId; label: string; icon: typeof Settings }[] = [
+    const appItems: { id: SettingsPageId; label: string; icon: typeof Settings }[] = [
       { id: 'shortcuts', label: isZh ? '键盘快捷键' : 'Keyboard Shortcuts', icon: Command },
       { id: 'advanced', label: isZh ? '高级' : 'Advanced', icon: Wrench },
       { id: 'about', label: isZh ? '关于' : 'About', icon: Info },
-      { id: 'changelog', label: isZh ? '新功能' : "What's New", icon: Sparkles },
-      { id: 'support', label: isZh ? '支持' : 'Support', icon: Heart },
     ]
 
-    const groups: {
-      id: string
+    const result: {
+      id: 'core' | 'pinned' | 'workspace' | 'preferences' | 'app'
       title: string
-      items: { id: SettingsPageId; label: string; icon: typeof Settings }[]
-    }[] = [
-      { id: 'essentials', title: isZh ? '基础功能' : 'Essentials', items: essentials },
-      { id: 'utilities', title: isZh ? '实用工具' : 'Utilities', items: utilities },
-      { id: 'sound', title: isZh ? '声音' : 'Sound', items: sound },
-      { id: 'energy', title: isZh ? '能耗与显示' : 'Energy & Display', items: energy },
-      { id: 'windowsDock', title: isZh ? '窗口与程序坞' : 'Windows & Dock', items: windowsDock },
-      { id: 'mouseKeyboard', title: isZh ? '鼠标与键盘' : 'Mouse & Keyboard', items: mouseKeyboard },
-      { id: 'files', title: isZh ? '文件' : 'Files', items: files },
-      { id: 'appManagement', title: isZh ? 'App 管理' : 'App Management', items: appManagement },
-      { id: 'app', title: 'App', items: appGroup },
-    ]
-    return groups.filter((g) => g.items.length > 0)
-  }, [isZh, features, installed])
+      collapsible: boolean
+      items: { id: SettingsPageId; label: string; icon: typeof Settings; isPinnedRow?: boolean }[]
+    }[] = [{ id: 'core', title: isZh ? '核心' : 'Core', collapsible: false, items: coreItems }]
+
+    if (pinnedItems.length > 0) {
+      result.push({
+        id: 'pinned',
+        title: isZh ? '已固定' : 'Pinned',
+        collapsible: true,
+        items: pinnedItems,
+      })
+    }
+    if (workspaceItems.length > 0) {
+      result.push({
+        id: 'workspace',
+        title: isZh ? '工作台' : 'Workspace',
+        collapsible: true,
+        items: workspaceItems,
+      })
+    }
+    if (prefItems.length > 0) {
+      result.push({
+        id: 'preferences',
+        title: isZh ? '偏好设置' : 'Preferences',
+        collapsible: true,
+        items: prefItems,
+      })
+    }
+    result.push({ id: 'app', title: 'App', collapsible: true, items: appItems })
+    return result
+  }, [isZh, installedSet, visiblePinnedPages, featureById])
+
+  const canonicalSidebarSelection = useMemo((): { section: 'pinned' | 'normal'; id: SettingsPageId } => {
+    if (visiblePinnedPages.includes(page)) {
+      return { section: 'pinned', id: page }
+    }
+    if (page === 'changelog' || page === 'support') return { section: 'normal', id: 'about' }
+    if (page === 'fan') return { section: 'normal', id: 'monitor' }
+    if (page === 'organizer') return { section: 'normal', id: 'menubar' }
+    if (page === 'totp') return { section: 'normal', id: 'workspace' }
+    if (page === 'mixer' || page === 'captions') return { section: 'normal', id: 'domain:sound' }
+    if (page === 'awake') return { section: 'normal', id: 'domain:energy' }
+    if (page.startsWith('feature:')) {
+      const fid = page.slice('feature:'.length)
+      if (WORKSPACE_FEATURE_SET.has(fid)) return { section: 'normal', id: 'workspace' }
+      const ownerDomain = DOMAIN_DEFS.find((d) => d.features.includes(fid))
+      if (ownerDomain) return { section: 'normal', id: `domain:${ownerDomain.id}` }
+      if (fid === 'screenshotScrolling') return { section: 'normal', id: 'domain:capture' }
+    }
+    return { section: 'normal', id: page }
+  }, [page, visiblePinnedPages])
+
+  const sidebarSearchMatches = useMemo(() => {
+    const q = sidebarSearch.trim().toLowerCase()
+    if (!q) return []
+    const hits: {
+      key: string
+      label: string
+      sub?: string
+      icon: typeof Settings
+      installed: boolean
+      onSelect: () => void
+    }[] = []
+    const seen = new Set<string>()
+    const addPageHit = (target: SettingsPageId, extraKeywords = '') => {
+      if (seen.has(target)) return
+      const pres = pagePresentation(target)
+      const haystack = `${pres.label} ${extraKeywords}`.toLowerCase()
+      if (!haystack.includes(q)) return
+      seen.add(target)
+      hits.push({
+        key: `page:${target}`,
+        label: pres.label,
+        icon: pres.icon,
+        installed: true,
+        onSelect: () => navigate(target),
+      })
+    }
+    for (const grp of sidebarGroups) {
+      if (grp.id === 'pinned') continue
+      for (const item of grp.items) addPageHit(item.id, grp.title)
+    }
+    addPageHit('changelog', 'release notes changelog 更新日志 新功能')
+    addPageHit('support', 'github star help 支持')
+    for (const f of features) {
+      const target = dedicatedPageForFeature(f.id)
+      const hay = `${f.title} ${f.description} ${f.group} ${f.id}`.toLowerCase()
+      if (!hay.includes(q)) continue
+      if (seen.has(`feat:${f.id}`)) continue
+      seen.add(`feat:${f.id}`)
+      const isInst = installedSet.has(f.id)
+      hits.push({
+        key: `feat:${f.id}`,
+        label: f.title,
+        sub: isInst ? f.group : isZh ? '未安装' : 'Not installed',
+        icon: iconForSidebarId(f.id),
+        installed: isInst,
+        onSelect: () => {
+          if (isInst) {
+            navigate(target)
+          } else {
+            setFeatureTab('features')
+            setFeatureSearch(f.title)
+            navigate('features')
+          }
+        },
+      })
+    }
+    return hits.slice(0, 24)
+  }, [sidebarSearch, sidebarGroups, features, installedSet, isZh])
 
   const groupedFeatures = useMemo(() => {
     const q = featureSearch.trim().toLowerCase()
@@ -733,14 +1027,41 @@ export default function SettingsWindow(props: Props) {
         </div>
 
         <span className="tina-tb-title">{l.tinaSettings}</span>
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 6 }}>
+        <div style={{ marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: 6 }}>
+          {isPinnablePage(page) && (
+            <button
+              className="tina-tb-btn tina-tb-pin-btn"
+              aria-pressed={pinnedPages.includes(page)}
+              aria-label={
+                pinnedPages.includes(page)
+                  ? isZh
+                    ? '取消固定'
+                    : 'Unpin from Sidebar'
+                  : isZh
+                    ? '固定到侧栏'
+                    : 'Pin to Sidebar'
+              }
+              title={
+                pinnedPages.includes(page)
+                  ? isZh
+                    ? '取消固定'
+                    : 'Unpin from Sidebar'
+                  : isZh
+                    ? '固定到侧栏'
+                    : 'Pin to Sidebar'
+              }
+              onClick={() => togglePin(page)}
+            >
+              <Pin size={14} />
+            </button>
+          )}
           <a className="tina-tb-dl" href={downloadURL}>
             <Download size={12} /> {l.download} {version}
           </a>
         </div>
       </div>
 
-      {/* Split View: Authentic Tina Sidebar + Detail Scroll */}
+      {/* Split View: Authentic Tina V3 Sidebar + Detail Scroll */}
       <div className="tina-settings-split" data-sidebar={sidebarOpen}>
         {sidebarOpen && (
           <aside className="tina-sidebar">
@@ -753,43 +1074,156 @@ export default function SettingsWindow(props: Props) {
               onChange={(e) => setSidebarSearch(e.target.value)}
             />
             <div className="tina-sidebar-scroll">
-              {sidebarGroups.map((grp) => {
-                const q = sidebarSearch.trim().toLowerCase()
-                const visibleItems = q
-                  ? grp.items.filter((i) => i.label.toLowerCase().includes(q))
-                  : grp.items
-                if (!visibleItems.length) return null
-                const collapsed = Boolean(collapsedGroups[grp.id]) && !q
-                return (
-                  <div key={grp.id} className="tina-sb-group">
-                    <button
-                      className="tina-sb-group-head"
-                      onClick={() =>
-                        setCollapsedGroups((prev) => ({ ...prev, [grp.id]: !prev[grp.id] }))
-                      }
-                    >
-                      {collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
-                      <span>{grp.title}</span>
-                    </button>
-                    {!collapsed &&
-                      visibleItems.map((item) => {
-                        const Icon = item.icon
-                        const active = page === item.id
-                        return (
-                          <button
-                            key={item.id}
-                            className="tina-sb-row"
-                            aria-current={active ? 'page' : undefined}
-                            onClick={() => navigate(item.id)}
-                          >
-                            <Icon size={15} className="tina-sb-icon" />
-                            <span>{item.label}</span>
-                          </button>
-                        )
-                      })}
-                  </div>
-                )
-              })}
+              {sidebarSearch.trim() ? (
+                <div className="tina-sb-group">
+                  {sidebarSearchMatches.length === 0 ? (
+                    <div className="tina-row-sub" style={{ padding: '10px 8px' }}>
+                      {isZh ? '没有匹配的设置项' : 'No matching settings'}
+                    </div>
+                  ) : (
+                    sidebarSearchMatches.map((hit) => {
+                      const Icon = hit.icon
+                      return (
+                        <button
+                          key={hit.key}
+                          className="tina-sb-row"
+                          onClick={hit.onSelect}
+                        >
+                          <Icon size={15} className="tina-sb-icon" />
+                          <span>{hit.label}</span>
+                          {!hit.installed && (
+                            <span className="tina-sb-search-badge">{hit.sub}</span>
+                          )}
+                        </button>
+                      )
+                    })
+                  )}
+                </div>
+              ) : (
+                sidebarGroups.map((grp) => {
+                  const collapsed = grp.collapsible && Boolean(collapsedGroups[grp.id])
+                  return (
+                    <div key={grp.id} className="tina-sb-group" data-section={grp.id}>
+                      {grp.collapsible ? (
+                        <button
+                          className="tina-sb-group-head"
+                          onClick={() =>
+                            setCollapsedGroups((prev) => ({ ...prev, [grp.id]: !prev[grp.id] }))
+                          }
+                        >
+                          {collapsed ? <ChevronRight size={11} /> : <ChevronDown size={11} />}
+                          <span>{grp.title}</span>
+                        </button>
+                      ) : (
+                        <div className="tina-sb-group-label">{grp.title}</div>
+                      )}
+                      {!collapsed &&
+                        grp.items.map((item, idx) => {
+                          const Icon = item.icon
+                          const active = item.isPinnedRow
+                            ? canonicalSidebarSelection.section === 'pinned' &&
+                              canonicalSidebarSelection.id === item.id
+                            : canonicalSidebarSelection.section === 'normal' &&
+                              canonicalSidebarSelection.id === item.id
+
+                          const handleRowClick = () => {
+                            if (item.id.startsWith('domain:')) {
+                              const domId = item.id.slice('domain:'.length) as SettingsDomainId
+                              const def = DOMAIN_DEFS.find((d) => d.id === domId)
+                              const avail = def?.features.filter((fid) => installedSet.has(fid)) ?? []
+                              if (avail.length === 1) {
+                                navigate(dedicatedPageForFeature(avail[0]))
+                                return
+                              }
+                            }
+                            navigate(item.id)
+                          }
+
+                          if (item.isPinnedRow) {
+                            return (
+                              <div
+                                key={`pinned:${item.id}`}
+                                className="tina-sb-pin-wrap"
+                                data-active={active}
+                                data-dragging={draggingPin === item.id}
+                                data-drop-target={dragOverPin === item.id && draggingPin !== item.id}
+                                draggable
+                                onDragStart={() => setDraggingPin(item.id)}
+                                onDragOver={(e) => {
+                                  e.preventDefault()
+                                  setDragOverPin(item.id)
+                                }}
+                                onDrop={(e) => {
+                                  e.preventDefault()
+                                  if (draggingPin) moveVisiblePin(draggingPin, idx)
+                                  setDraggingPin(null)
+                                  setDragOverPin(null)
+                                }}
+                                onDragEnd={() => {
+                                  setDraggingPin(null)
+                                  setDragOverPin(null)
+                                }}
+                              >
+                                <button
+                                  className="tina-sb-row"
+                                  aria-current={active ? 'page' : undefined}
+                                  onClick={handleRowClick}
+                                >
+                                  <Icon size={15} className="tina-sb-icon" />
+                                  <span>{item.label}</span>
+                                </button>
+                                <div className="tina-sb-pin-actions">
+                                  {grp.items.length > 1 && (
+                                    <>
+                                      <button
+                                        className="tina-sb-pin-act"
+                                        disabled={idx === 0}
+                                        aria-label={isZh ? '上移' : 'Move Up'}
+                                        title={isZh ? '上移' : 'Move Up'}
+                                        onClick={() => moveVisiblePin(item.id, idx - 1)}
+                                      >
+                                        <ChevronUp size={11} />
+                                      </button>
+                                      <button
+                                        className="tina-sb-pin-act"
+                                        disabled={idx === grp.items.length - 1}
+                                        aria-label={isZh ? '下移' : 'Move Down'}
+                                        title={isZh ? '下移' : 'Move Down'}
+                                        onClick={() => moveVisiblePin(item.id, idx + 1)}
+                                      >
+                                        <ChevronDown size={11} />
+                                      </button>
+                                    </>
+                                  )}
+                                  <button
+                                    className="tina-sb-pin-act"
+                                    aria-label={isZh ? '取消固定' : 'Unpin'}
+                                    title={isZh ? '取消固定' : 'Unpin'}
+                                    onClick={() => togglePin(item.id)}
+                                  >
+                                    <X size={11} />
+                                  </button>
+                                </div>
+                              </div>
+                            )
+                          }
+
+                          return (
+                            <button
+                              key={item.id}
+                              className="tina-sb-row"
+                              aria-current={active ? 'page' : undefined}
+                              onClick={handleRowClick}
+                            >
+                              <Icon size={15} className="tina-sb-icon" />
+                              <span>{item.label}</span>
+                            </button>
+                          )
+                        })}
+                    </div>
+                  )
+                })
+              )}
             </div>
           </aside>
         )}
@@ -1069,10 +1503,10 @@ export default function SettingsWindow(props: Props) {
             </div>
           )}
 
-          {/* 3. FEATURES HUB (1:1 with real Tina Features Page) */}
+          {/* 3. FEATURES HUB (1:1 with real Tina V3 Features & Permissions Page) */}
           {page === 'features' && (
             <div className="tina-pane">
-              <h2 className="tina-pane-title">{isZh ? '功能' : 'Features'}</h2>
+              <h2 className="tina-pane-title">{isZh ? '功能与权限' : 'Features & Permissions'}</h2>
               <p className="tina-pane-sub">
                 {isZh
                   ? '只安装你会用到的功能。卸载的功能会从整个 App 中消失，不再加载。'
@@ -1161,18 +1595,28 @@ export default function SettingsWindow(props: Props) {
                                   <div className="tina-row-title">{f.title}</div>
                                   <div className="tina-row-sub">{f.description}</div>
                                 </div>
-                                <button
-                                  className={isInstalled ? 'tina-native-btn' : 'tina-native-btn primary'}
-                                  onClick={() =>
-                                    setInstalled(
-                                      isInstalled
-                                        ? installed.filter((id) => id !== f.id)
-                                        : [...installed, f.id],
-                                    )
-                                  }
-                                >
-                                  {isInstalled ? l.remove : l.install}
-                                </button>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flex: 'none' }}>
+                                  {isInstalled && f.id !== 'diskImageInstaller' && (
+                                    <button
+                                      className="tina-native-btn"
+                                      onClick={() => navigate(dedicatedPageForFeature(f.id))}
+                                    >
+                                      {isZh ? '前往设置' : 'Open Settings'}
+                                    </button>
+                                  )}
+                                  <button
+                                    className={isInstalled ? 'tina-native-btn' : 'tina-native-btn primary'}
+                                    onClick={() =>
+                                      setInstalled(
+                                        isInstalled
+                                          ? installed.filter((id) => id !== f.id)
+                                          : [...installed, f.id],
+                                      )
+                                    }
+                                  >
+                                    {isInstalled ? l.remove : l.install}
+                                  </button>
+                                </div>
                               </div>
                             </div>
                           )
@@ -1521,6 +1965,27 @@ export default function SettingsWindow(props: Props) {
                     </span>
                   )}
                 </div>
+                <div className="tina-monitor-jumps">
+                  {[
+                    { id: 'mon-sec-menubar', zh: '菜单栏', en: 'Menu Bar' },
+                    { id: 'mon-sec-panel', zh: '面板与样式', en: 'Panel & Style' },
+                    { id: 'mon-sec-readings', zh: '读数与提醒', en: 'Readings & Alerts' },
+                    ...(installedSet.has('fanControl')
+                      ? [{ id: 'mon-sec-fan', zh: '风扇控制', en: 'Fan Control' }]
+                      : []),
+                  ].map((chip) => (
+                    <button
+                      key={chip.id}
+                      className="tina-jump-pill"
+                      onClick={() => {
+                        document.getElementById(chip.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+                        if (chip.id === 'mon-sec-fan') setFanFocusRing(true)
+                      }}
+                    >
+                      {isZh ? chip.zh : chip.en}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <h2 className="tina-pane-title" style={{ marginTop: 14 }}>
@@ -1533,7 +1998,7 @@ export default function SettingsWindow(props: Props) {
               </p>
 
               {/* In Menu Bar — full 14-metric selectable grid */}
-              <div className="tina-card">
+              <div id="mon-sec-menubar" className="tina-card">
                 <div className="tina-card-heading">{isZh ? '在菜单栏中' : 'In Menu Bar'}</div>
                 <div className="tina-metric-grid">
                   {monitorChoices.map((m) => {
@@ -1587,7 +2052,7 @@ export default function SettingsWindow(props: Props) {
               </div>
 
               {/* Usage Style + Bar Colors */}
-              <div className="tina-card">
+              <div id="mon-sec-panel" className="tina-card">
                 <div className="tina-card-heading">{isZh ? '使用率显示' : 'Usage Style'}</div>
                 <div className="tina-style-grid">
                   <button
@@ -1642,6 +2107,7 @@ export default function SettingsWindow(props: Props) {
 
               {/* Chart Cap & Fan Control BETA */}
               <div
+                id="mon-sec-fan"
                 className="tina-card"
                 style={
                   fanFocusRing
@@ -1693,7 +2159,7 @@ export default function SettingsWindow(props: Props) {
               </div>
 
               {/* Readings & Alerts (1:1 with real Tina screenshot) */}
-              <div className="tina-card">
+              <div id="mon-sec-readings" className="tina-card">
                 <div className="tina-card-heading">{isZh ? '读数与提醒' : 'Readings & Alerts'}</div>
                 <div className="tina-row">
                   <div className="tina-row-left">
@@ -2374,6 +2840,28 @@ export default function SettingsWindow(props: Props) {
                   </button>
                 </div>
               </div>
+
+              <div className="tina-card">
+                <button className="tina-about-link-btn" onClick={() => navigate('changelog')}>
+                  <div className="tina-row-left">
+                    <span className="tina-badge-icon">
+                      <Sparkles size={14} />
+                    </span>
+                    <span className="tina-row-title">{isZh ? '新功能' : "What's New"}</span>
+                  </div>
+                  <ChevronRight size={14} opacity={0.5} />
+                </button>
+                <div className="tina-divider" />
+                <button className="tina-about-link-btn" onClick={() => navigate('support')}>
+                  <div className="tina-row-left">
+                    <span className="tina-badge-icon">
+                      <Heart size={14} />
+                    </span>
+                    <span className="tina-row-title">{isZh ? '支持' : 'Support'}</span>
+                  </div>
+                  <ChevronRight size={14} opacity={0.5} />
+                </button>
+              </div>
             </div>
           )}
 
@@ -2469,6 +2957,188 @@ export default function SettingsWindow(props: Props) {
               ))}
             </div>
           )}
+
+          {/* V3 WORKSPACE HUB (16 Management Tools in 3 Groups) */}
+          {page === 'workspace' && (
+            <div className="tina-pane">
+              <h2 className="tina-pane-title">{isZh ? '管理工具' : 'Management Tools'}</h2>
+              <p className="tina-pane-sub">
+                {isZh
+                  ? '集中打开已安装的编辑、列表与系统管理工具，点按图钉可将常用项固定到侧栏。'
+                  : 'Open installed editors, lists and system managers. Pin frequent tools to the sidebar.'}
+              </p>
+
+              {pinLimitShown && (
+                <div className="tina-limit-banner">
+                  <Pin size={14} color="var(--ts-accent)" />
+                  <span>
+                    {isZh
+                      ? '最多可固定 8 项，请先取消一项后再添加。'
+                      : 'Up to 8 pinned items. Unpin one to add another.'}
+                  </span>
+                </div>
+              )}
+
+              {WORKSPACE_GROUPS.map((group) => {
+                const members = group.features
+                  .filter((id) => installedSet.has(id))
+                  .map((id) => featureById.get(id))
+                  .filter((f): f is CatalogFeature => Boolean(f))
+                if (members.length === 0) return null
+                return (
+                  <div key={group.id} className="tina-card">
+                    <div className="tina-card-heading">{isZh ? group.zh : group.en}</div>
+                    {members.map((feat, idx) => {
+                      const target = dedicatedPageForFeature(feat.id)
+                      const Icon = iconForSidebarId(feat.id)
+                      const pinned = pinnedPages.includes(target)
+                      return (
+                        <div key={feat.id}>
+                          {idx > 0 && <div className="tina-divider" />}
+                          <div className="tina-domain-row">
+                            <button
+                              className="tina-domain-main"
+                              onClick={() => navigate(target)}
+                            >
+                              <span className="tina-badge-icon">
+                                <Icon size={14} />
+                              </span>
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                  <span className="tina-row-title">{feat.title}</span>
+                                  {feat.beta && <span className="tina-beta-tag">BETA</span>}
+                                </div>
+                                <div className="tina-row-sub">{feat.description}</div>
+                              </div>
+                            </button>
+                            <button
+                              className="tina-pin-btn"
+                              aria-pressed={pinned}
+                              aria-label={
+                                pinned
+                                  ? `${isZh ? '取消固定' : 'Unpin'} ${feat.title}`
+                                  : `${isZh ? '固定' : 'Pin'} ${feat.title}`
+                              }
+                              title={pinned ? (isZh ? '取消固定' : 'Unpin from Sidebar') : isZh ? '固定到侧栏' : 'Pin to Sidebar'}
+                              onClick={() => togglePin(target)}
+                            >
+                              <Pin size={13} />
+                            </button>
+                            <ChevronRight size={14} opacity={0.45} />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
+          {/* V3 DOMAIN HUB PAGES (8 Preference Domains with SettingsLegendCard) */}
+          {page.startsWith('domain:') &&
+            (() => {
+              const domId = page.slice('domain:'.length) as SettingsDomainId
+              const def = DOMAIN_DEFS.find((d) => d.id === domId)
+              if (!def) return null
+              const members = def.features
+                .filter((id) => installedSet.has(id))
+                .map((id) => featureById.get(id))
+                .filter((f): f is CatalogFeature => Boolean(f))
+              return (
+                <div className="tina-pane">
+                  <h2 className="tina-pane-title">{isZh ? def.zh : def.en}</h2>
+                  <p className="tina-pane-sub">{isZh ? def.descZh : def.descEn}</p>
+
+                  {pinLimitShown && (
+                    <div className="tina-limit-banner">
+                      <Pin size={14} color="var(--ts-accent)" />
+                      <span>
+                        {isZh
+                          ? '最多可固定 8 项，请先取消一项后再添加。'
+                          : 'Up to 8 pinned items. Unpin one to add another.'}
+                      </span>
+                    </div>
+                  )}
+
+                  {members.length >= 2 && (
+                    <div className="tina-card">
+                      <div className="tina-card-heading">
+                        {isZh ? '本领域概览' : 'Overview'}
+                      </div>
+                      <div className="tina-legend-grid">
+                        {members.map((feat) => {
+                          const on = !disabledFeatures.has(feat.id)
+                          const target = dedicatedPageForFeature(feat.id)
+                          return (
+                            <button
+                              key={feat.id}
+                              className="tina-legend-item"
+                              onClick={() => navigate(target)}
+                            >
+                              <span className="tina-status-dot" data-on={on} />
+                              <span>{feat.title}</span>
+                              <ChevronRight size={11} opacity={0.45} />
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="tina-card">
+                    {members.map((feat, idx) => {
+                      const target = dedicatedPageForFeature(feat.id)
+                      const Icon = iconForSidebarId(feat.id)
+                      const on = !disabledFeatures.has(feat.id)
+                      const pinned = pinnedPages.includes(target)
+                      return (
+                        <div key={feat.id}>
+                          {idx > 0 && <div className="tina-divider" />}
+                          <div className="tina-domain-row">
+                            <button
+                              className="tina-domain-main"
+                              onClick={() => navigate(target)}
+                            >
+                              <span className="tina-badge-icon">
+                                <Icon size={14} />
+                              </span>
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                  <span className="tina-row-title">{feat.title}</span>
+                                  {feat.beta && <span className="tina-beta-tag">BETA</span>}
+                                </div>
+                                <div className="tina-row-sub">{feat.description}</div>
+                              </div>
+                            </button>
+                            <span className="tina-domain-status">
+                              <span className="tina-status-dot" data-on={on} />
+                              {on ? (isZh ? '已开启' : 'On') : isZh ? '未开启' : 'Off'}
+                            </span>
+                            {isPinnablePage(target) && (
+                              <button
+                                className="tina-pin-btn"
+                                aria-pressed={pinned}
+                                aria-label={
+                                  pinned
+                                    ? `${isZh ? '取消固定' : 'Unpin'} ${feat.title}`
+                                    : `${isZh ? '固定' : 'Pin'} ${feat.title}`
+                                }
+                                title={pinned ? (isZh ? '取消固定' : 'Unpin from Sidebar') : isZh ? '固定到侧栏' : 'Pin to Sidebar'}
+                                onClick={() => togglePin(target)}
+                              >
+                                <Pin size={13} />
+                              </button>
+                            )}
+                            <ChevronRight size={14} opacity={0.45} />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })()}
 
           {/* 8. DYNAMIC FEATURE DETAIL & LIVE DEMO FOR ALL 98 CATALOG FEATURES */}
           {page.startsWith('feature:') &&

@@ -1,0 +1,23 @@
+{
+  "tag": "v3.24.1",
+  "changes": [
+    {
+      "featureIds": ["cleaner", "notchAgents"],
+      "review": ["changelog", "features"],
+      "decision": "notes-only",
+      "reason": "3.22.0 adds Developer Storage per-project and Git worktree cleanup in Cleaner, also reachable from AI Agents project cards."
+    },
+    {
+      "featureIds": ["chargeLimit", "menuBarOrganizer", "windowPinning", "screenRecorder", "mixer"],
+      "review": ["changelog", "features"],
+      "decision": "notes-only",
+      "reason": "3.22.0–3.24.1 improvements for Apple Silicon firmware Charge Limit, Menu Bar Organizer toggle divider and geometry settling, Window Pinning idle polling, Screen Recorder free-space handling, and Volume Mixer are synced in release notes and the interactive simulator."
+    },
+    {
+      "featureIds": ["hostsProfiles", "portManager", "totpAuthenticator", "monitorCPU", "keepAwake"],
+      "review": ["changelog", "features"],
+      "decision": "simulator-updated",
+      "reason": "3.24.0 Settings V3 domain-organized sidebar (17 rows across 4 sections), Management Tools workspace (16 tools in 3 groups), up to 8 reorderable pinned shortcuts, domain overview legend cards, Monitor quick-jump pills, and About inline links are mirrored 1:1 in the website Settings simulator."
+    }
+  ]
+}
