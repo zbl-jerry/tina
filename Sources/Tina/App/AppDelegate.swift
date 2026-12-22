@@ -1998,7 +1998,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     @objc private func menuOpenUninstaller() {
-        SettingsRouter.shared.page = .uninstaller
+        SettingsRouter.shared.request(.uninstaller)
         openSettingsWindow()
     }
 
@@ -2010,7 +2010,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         guard AppFeature.uninstaller.isAvailable,
               uninstaller.select(appURL: appURL, trashMove: trashMove) || (trashMove == nil && uninstaller.isRemoving)
         else { return }
-        SettingsRouter.shared.page = .uninstaller
+        SettingsRouter.shared.request(.uninstaller)
         openSettingsWindow()
     }
 
@@ -2210,11 +2210,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             settingsWindow?.makeKeyAndOrderFront(nil)
         }
         SettingsWindowVisibility.shared.set(true)
-        NotificationCenter.default.post(name: LaunchAtLoginSupport.settingsRefreshRequested, object: nil)
         DispatchQueue.main.async { [weak self] in
             guard let self, let window = self.settingsWindow else { return }
             guard SettingsWindowVisibility.shared.isOpen else { return }
             self.positionSettingsWindow(window, force: false, on: targetScreen)
+            NotificationCenter.default.post(name: LaunchAtLoginSupport.settingsRefreshRequested, object: nil)
         }
     }
 
@@ -2241,7 +2241,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     }
 
     private func positionSettingsWindow(_ window: NSWindow, force: Bool, on targetScreen: NSScreen? = nil) {
-        window.contentView?.layoutSubtreeIfNeeded()
         let popoverWindow = popover.isShown ? popover.contentViewController?.view.window : nil
         let screen = targetScreen.flatMap { $0.isStillAttached ? $0 : nil } ?? popoverWindow?.screen ?? window.screen
         let visible = screen?.visibleFrame ?? NSScreen.pointerVisibleFrame
@@ -2279,7 +2278,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             frame.origin.x = min(max(frame.origin.x, visible.minX + margin / 2), visible.maxX - width - margin / 2)
             frame.origin.y = min(max(frame.origin.y, visible.minY + margin / 2), visible.maxY - height - margin / 2)
         }
-        window.setFrame(frame.integral, display: false)
+        let targetFrame = frame.integral
+        if window.frame.integral != targetFrame {
+            window.setFrame(targetFrame, display: false)
+        }
     }
 
     /// Only the first launch of a newer version gets this bounded check. Normal

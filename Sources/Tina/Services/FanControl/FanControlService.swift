@@ -1095,7 +1095,9 @@ final class FanControlService: ObservableObject {
         if awaitingSystemControl || checkingUnregister { isWorking = true }
         guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            self?.poll()
+            AppPerf.measure(.fanControl, "poll", thresholdMs: 80) {
+                self?.poll()
+            }
         }
         // The helper drops cooling once a heartbeat is `heartbeatLimit` seconds
         // old, so a second's cadence has six to spare; matching the leeway the

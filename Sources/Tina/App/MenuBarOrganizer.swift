@@ -496,8 +496,11 @@ final class MenuBarOrganizer: NSObject, ObservableObject {
         guard newMode != .all else { return }
         // Wait for AppKit placement to settle before checking the new layout.
         let timer = Timer(fire: Date(timeIntervalSinceNow: 0.25), interval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.validateHiding() }
+            AppPerf.measure(.menubar, "validateHiding", thresholdMs: 80) {
+                MainActor.assumeIsolated { self?.validateHiding() }
+            }
         }
+        timer.tolerance = 0.15
         RunLoop.main.add(timer, forMode: .common)
         safetyTimer = timer
     }

@@ -145,6 +145,7 @@ final class RuntimeWatchdog {
         let now = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
         if activity == .afterWaiting {
             turnStartedNsec = now
+            AppPerf.beginMainRunLoopTurn()
             return
         }
         guard activity == .beforeWaiting, turnStartedNsec > 0 else { return }
@@ -159,17 +160,19 @@ final class RuntimeWatchdog {
 
         hitchCount += 1
         if elapsedMs > maxHitchMs { maxHitchMs = elapsedMs }
-        let op = AppPerf.currentMainOperation ?? "unknown"
+        let attribution = AppPerf.watchdogMainOperation
+        let op = attribution?.display ?? "unknown"
+        let rateKey = attribution?.key ?? "unknown"
         let formatted = String(format: "%.1fms", locale: Locale(identifier: "en_US_POSIX"), elapsedMs)
         if elapsedMs >= Self.severeHitchMs {
             AppLog.error(.watchdog,
                          "main_thread_hang elapsed=\(formatted) mode=default op=\(op) count=\(hitchCount)",
-                         rateLimitKey: "hang:\(op)",
+                         rateLimitKey: "hang:\(rateKey)",
                          interval: 10)
         } else {
             AppLog.warning(.watchdog,
                            "main_thread_hitch elapsed=\(formatted) mode=default op=\(op) count=\(hitchCount)",
-                           rateLimitKey: "hitch:\(op)",
+                           rateLimitKey: "hitch:\(rateKey)",
                            interval: 15)
         }
     }
@@ -182,20 +185,22 @@ final class RuntimeWatchdog {
         source.setEventHandler { [weak self, weak source] in
             guard let source else { return }
             let event = source.data
-            let level = event.contains(.critical) ? "critical" : "warning"
+            let isCritical = event.contains(.critical)
+            let level = isCritical ? "critical" : "warning"
+            let purged = AppMemoryPressure.dispatch(isCritical: isCritical)
             let footprintMB = Self.currentPhysicalFootprintMB()
             let footprintText = footprintMB.map {
                 String(format: "%.1fMB", locale: Locale(identifier: "en_US_POSIX"), $0)
             } ?? "n/a"
             let topSlow = AppPerf.summaryLine(limit: 4)
-            if event.contains(.critical) {
+            if isCritical {
                 AppLog.error(.watchdog,
-                             "memory_pressure level=\(level) phys=\(footprintText) slowOps=[\(topSlow)]",
+                             "memory_pressure level=\(level) phys=\(footprintText) purgedCaches=\(purged) slowOps=[\(topSlow)]",
                              rateLimitKey: "mem-critical",
                              interval: 30)
             } else {
                 AppLog.warning(.watchdog,
-                               "memory_pressure level=\(level) phys=\(footprintText) slowOps=[\(topSlow)]",
+                               "memory_pressure level=\(level) phys=\(footprintText) purgedCaches=\(purged) slowOps=[\(topSlow)]",
                                rateLimitKey: "mem-warning",
                                interval: 60)
             }

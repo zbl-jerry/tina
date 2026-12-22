@@ -1,8 +1,710 @@
 {
   "schemaVersion" : 1,
-  "sourceCommit" : "739a611c77d9e6b85f17ead89e881ce3533383aa",
-  "tag" : "v3.20.1",
+  "sourceCommit" : "dd2316e09c6857256026c09f438b887475e73b56",
+  "tag" : "v3.24.1",
   "versions" : [
+    {
+      "date" : "2026-12-21",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "On macOS 27.3, Permissions shows when Accessibility or Full Disk Access applies only to selected apps or folders, and Cleaner, the Uninstaller and the permissions guide respect the limited grant.",
+              "zh-Hans" : "在 macOS 27.3 上，权限设置会在辅助功能或完全磁盘访问权限仅适用于所选 App 或文件夹时予以显示，清理器、卸载器和权限指南也会相应处理受限授权。",
+              "zh-HK" : "在 macOS 27.3 上，權限設定會在輔助使用或完整磁碟存取權限僅適用於所選 App 或檔案夾時予以顯示，清理器、解除安裝器和權限指南也會相應處理受限授權。",
+              "zh-TW" : "在 macOS 27.3 上，權限設定會在輔助使用或完整磁碟存取權限僅適用於所選 App 或檔案夾時予以顯示，清理器、解除安裝器和權限指南也會相應處理受限授權。"
+            },
+            {
+              "en-US" : "Finder cut and paste leaves the original shortcut to Finder when Accessibility cannot read the focused control, such as with a scoped Accessibility grant.",
+              "zh-Hans" : "当辅助功能权限无法读取当前焦点控件时（例如仅授予了所选 App 的辅助功能权限），访达剪切粘贴会把原始快捷键交还给访达。",
+              "zh-HK" : "當輔助使用權限無法讀取目前焦點控制項時（例如僅授予所選 App 的輔助使用權限），Finder 剪下貼上會將原始快速鍵交還給 Finder。",
+              "zh-TW" : "當輔助使用權限無法讀取目前焦點控制項時（例如僅授予所選 App 的輔助使用權限），Finder 剪下貼上會將原始快速鍵交還給 Finder。"
+            },
+            {
+              "en-US" : "Main-thread diagnostics attribute nested operations and periodic timers to the active operation instead of unknown.",
+              "zh-Hans" : "主线程诊断会把嵌套操作和周期性定时器归因到当前正在执行的操作，而不再标记为 `unknown`。",
+              "zh-HK" : "主執行緒診斷會將巢狀操作與週期性計時器歸因到目前執行中的操作，而不再標記為 `unknown`。",
+              "zh-TW" : "主執行緒診斷會將巢狀操作與週期性計時器歸因到目前執行中的操作，而不再標記為 `unknown`。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Changed",
+            "zh-Hans" : "变更",
+            "zh-HK" : "變更",
+            "zh-TW" : "變更"
+          }
+        },
+        {
+          "items" : [
+            {
+              "en-US" : "Window Layout reports when an app denies Accessibility access instead of moving another window.",
+              "zh-Hans" : "当某个 App 拒绝辅助功能访问时，窗口布局会报告该情况，而不会再移动其他窗口。",
+              "zh-HK" : "當某個 App 拒絕輔助使用存取時，視窗佈局會回報該情況，而不再移動其他視窗。",
+              "zh-TW" : "當某個 App 拒絕輔助使用存取時，視窗佈局會回報該情況，而不再移動其他視窗。"
+            },
+            {
+              "en-US" : "Screen Recorder no longer stops recordings or blocks video and image imports when macOS reports zero important-use free space for a disk that still has space.",
+              "zh-Hans" : "当 macOS 把仍有空间的磁盘报告为零可用重要空间时，屏幕录制不再停止录制，也不会阻止导入视频和图片。",
+              "zh-HK" : "當 macOS 將仍有空間的磁碟回報為可用重要空間為零時，螢幕錄製不再因此停止錄製，也不會阻止匯入影片和圖片。",
+              "zh-TW" : "當 macOS 將仍有空間的磁碟回報為可用重要空間為零時，螢幕錄製不再因此停止錄製，也不會阻止匯入影片和圖片。"
+            },
+            {
+              "en-US" : "Volume Mixer keeps a pending volume change when Finder first starts playing audio.",
+              "zh-Hans" : "访达刚开始播放音频时，音量混合器会保留待生效的音量调整。",
+              "zh-HK" : "Finder 剛開始播放音訊時，音量混音器會保留待生效的音量調整。",
+              "zh-TW" : "Finder 剛開始播放音訊時，音量混音器會保留待生效的音量調整。"
+            },
+            {
+              "en-US" : "Window Pinning stops scanning windows while no windows are pinned and its picker is closed.",
+              "zh-Hans" : "没有固定任何窗口且选择器已关闭时，窗口置顶会停止扫描窗口。",
+              "zh-HK" : "沒有釘選任何視窗且選擇器已關閉時，視窗置頂會停止掃描視窗。",
+              "zh-TW" : "沒有釘選任何視窗且選擇器已關閉時，視窗置頂會停止掃描視窗。"
+            },
+            {
+              "en-US" : "Menu Bar Organizer waits for dividers to settle before restoring saved layouts, retries brief invalid divider readings, and unfolds only after the same rejected geometry persists across consecutive checks.",
+              "zh-Hans" : "菜单栏图标整理会等待分隔线稳定后再恢复已保存的布局，短暂读取到无效分隔线时会重试，只有在连续多次检查中都得到相同的无效几何后才会展开。",
+              "zh-HK" : "選單列圖示整理會等待分隔線穩定後再還原已儲存的版面，短暫讀取到無效分隔線時會重試，只有在連續多次檢查中都得到相同的無效幾何後才會展開。",
+              "zh-TW" : "選單列圖示整理會等待分隔線穩定後再還原已儲存的版面，短暫讀取到無效分隔線時會重試，只有在連續多次檢查中都得到相同的無效幾何後才會展開。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Fixed",
+            "zh-Hans" : "修复",
+            "zh-HK" : "修正",
+            "zh-TW" : "修正"
+          }
+        }
+      ],
+      "version" : "3.24.1"
+    },
+    {
+      "date" : "2026-12-21",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "Settings now includes a Management Tools workspace that groups installed editors, lists, and system managers in one place, hidden automatically when none are installed.",
+              "zh-Hans" : "设置窗口新增「管理工具」工作台，将已安装的编辑、列表与系统管理工具统一收拢，未安装任何管理工具时自动隐藏。",
+              "zh-HK" : "設定視窗新增「管理工具」工作台，將已安裝的編輯、清單與系統管理工具統一收攏，未安裝任何管理工具時自動隱藏。",
+              "zh-TW" : "設定視窗新增「管理工具」工作台，將已安裝的編輯、清單與系統管理工具統一收攏，未安裝任何管理工具時自動隱藏。"
+            },
+            {
+              "en-US" : "Pin up to 8 frequent tools, domain pages, or feature sections directly to the Settings sidebar from the toolbar or context menu. Pinned items travel in settings backups and skip uninstalled tools on restore.",
+              "zh-Hans" : "支持通过工具栏或右键菜单将最多 8 个常用工具、领域页或子功能固定到设置侧栏；固定项会随设置备份迁移，恢复时自动跳过未安装项。",
+              "zh-HK" : "支援透過工具列或右鍵選單將最多 8 個常用工具、領域頁或子功能釘選至設定側邊欄；釘選項目會隨設定備份遷移，還原時自動略過未安裝項目。",
+              "zh-TW" : "支援透過工具列或右鍵選單將最多 8 個常用工具、領域頁或子功能釘選至設定側邊欄；釘選項目會隨設定備份遷移，還原時自動略過未安裝項目。"
+            },
+            {
+              "en-US" : "Monitor settings now offers quick section jump pills below the pinned live menu bar preview, and installing a feature in the Features hub offers an inline Open Settings action.",
+              "zh-Hans" : "监视设置在顶部固定实时预览下方新增轻量分段跳转芯片；在功能中心安装新功能后，行内会直接提供「前往设置」快捷按钮。",
+              "zh-HK" : "監視設定在頂部固定即時預覽下方新增輕量分段跳轉標籤；在功能中心安裝新功能後，列內會直接提供「前往設定」快捷按鈕。",
+              "zh-TW" : "監視設定在頂部固定即時預覽下方新增輕量分段跳轉標籤；在功能中心安裝新功能後，列內會直接提供「前往設定」快捷按鈕。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Added",
+            "zh-Hans" : "新增",
+            "zh-HK" : "新增",
+            "zh-TW" : "新增"
+          }
+        },
+        {
+          "items" : [
+            {
+              "en-US" : "The Settings sidebar now organizes preferences by domain (Energy & Display, Sound, Mouse & Trackpad, Keyboard & Input, Windows & Dock, Clipboard & Files, Screen Capture, and Quick Tools) with shared live status overview legends, reducing full-install sidebar rows from 88 to 17 while keeping search, deep links, and back/forward history intact.",
+              "zh-Hans" : "设置侧栏现按领域聚合偏好设置（能耗与显示、声音、鼠标与触控板、键盘与输入、窗口与程序坞、剪贴板与文件、屏幕捕捉、快捷工具）并配备实时状态概览图例，将全量侧栏从 88 行精简至 17 行，同时完整保留搜索、深链接与前进后退历史。",
+              "zh-HK" : "設定側邊欄現改按領域彙整偏好設定（能耗與顯示、聲音、滑鼠與觸控板、鍵盤與輸入、視窗與 Dock、剪貼簿與檔案、螢幕擷取、快捷工具）並配備即時狀態概覽圖例，將全量側邊欄從 88 列精簡至 17 列，同時完整保留搜尋、深層連結與上一頁/下一頁紀錄。",
+              "zh-TW" : "設定側邊欄現改按領域彙整偏好設定（能耗與顯示、聲音、滑鼠與觸控板、鍵盤與輸入、視窗與 Dock、剪貼簿與檔案、螢幕擷取、快捷工具）並配備即時狀態概覽圖例，將全量側邊欄從 88 列精簡至 17 列，同時完整保留搜尋、深層連結與上一頁/下一頁紀錄。"
+            },
+            {
+              "en-US" : "Sidebar section collapse state now persists across launches locally without entering settings backups, and What's New and Support are reachable directly from About as well as search.",
+              "zh-Hans" : "侧栏分组的折叠状态现会在本机跨会话保留（不计入配置备份）；「新功能」与「支持」收纳至「关于」页内链，同时继续支持搜索与原有入口直达。",
+              "zh-HK" : "側邊欄分組的收合狀態現會於本機跨啟動保留（不計入設定備份）；「新功能」與「支援」收納至「關於」頁內連結，同時繼續支援搜尋與原有入口直達。",
+              "zh-TW" : "側邊欄分組的收合狀態現會於本機跨啟動保留（不計入設定備份）；「新功能」與「支援」收納至「關於」頁內連結，同時繼續支援搜尋與原有入口直達。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Changed",
+            "zh-Hans" : "变更",
+            "zh-HK" : "變更",
+            "zh-TW" : "變更"
+          }
+        }
+      ],
+      "version" : "3.24.0"
+    },
+    {
+      "date" : "2026-12-21",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "Scratchpad restores each note’s selection and scroll position when you switch between long and short notes in Dynamic Island.",
+              "zh-Hans" : "在灵动岛的便笺中切换长短不同的笔记时，每条笔记都会恢复各自的选区和滚动位置。",
+              "zh-HK" : "在動態島的便箋中切換長短不同的筆記時，每則筆記都會還原各自的選取範圍和捲動位置。",
+              "zh-TW" : "在動態島的便箋中切換長短不同的筆記時，每則筆記都會還原各自的選取範圍和捲動位置。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Fixed",
+            "zh-Hans" : "修复",
+            "zh-HK" : "修正",
+            "zh-TW" : "修正"
+          }
+        }
+      ],
+      "version" : "3.23.3"
+    },
+    {
+      "date" : "2026-12-20",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "Menu Bar Organizer keeps hiding working when another app's icon sits between its invisible spacer and toggle, restores saved layouts after startup settles, and places newly created spacers beside the toggle.",
+              "zh-Hans" : "当其他 App 的图标排在菜单栏图标整理的隐形占位条与开关之间时，隐藏功能仍可正常工作；启动布局稳定后会恢复已保存的布局，新建的占位条也会放在开关旁边。",
+              "zh-HK" : "當其他 App 的圖示排在選單列圖示整理的隱形佔位條與切換按鈕之間時，隱藏功能仍可正常運作；啟動版面穩定後會還原已儲存的版面，新建的佔位條也會放在切換按鈕旁邊。",
+              "zh-TW" : "當其他 App 的圖示排在選單列圖示整理的隱形佔位條與切換按鈕之間時，隱藏功能仍可正常運作；啟動版面穩定後會還原已儲存的版面，新建的佔位條也會放在切換按鈕旁邊。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Fixed",
+            "zh-Hans" : "修复",
+            "zh-HK" : "修正",
+            "zh-TW" : "修正"
+          }
+        }
+      ],
+      "version" : "3.23.2"
+    },
+    {
+      "date" : "2026-12-20",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "Menu Bar Organizer keeps its toggle icon visible and clickable while the hidden section is collapsed, so hidden icons can be expanded again.",
+              "zh-Hans" : "菜单栏图标整理在隐藏区折叠后仍会保留开关图标并可正常点击，方便再次展开隐藏图标。",
+              "zh-HK" : "選單列圖示整理在隱藏區收合後仍會保留切換按鈕圖示並可正常點擊，方便再次展開隱藏圖示。",
+              "zh-TW" : "選單列圖示整理在隱藏區收合後仍會保留切換按鈕圖示並可正常點擊，方便再次展開隱藏圖示。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Fixed",
+            "zh-Hans" : "修复",
+            "zh-HK" : "修正",
+            "zh-TW" : "修正"
+          }
+        }
+      ],
+      "version" : "3.23.1"
+    },
+    {
+      "date" : "2026-12-20",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "Charge Limit now supports Apple Silicon MacBooks whose charging is managed by firmware, including models where the older charging keys are unavailable. Thanks to @fang2401.",
+              "zh-Hans" : "充电上限现在支持由固件管理充电的 Apple Silicon MacBook，包括旧充电接口不可用的机型。感谢 @fang2401。",
+              "zh-HK" : "充電上限現在支援由韌體管理充電的 Apple Silicon MacBook，包括舊充電介面不可用的機型。感謝 @fang2401。",
+              "zh-TW" : "充電上限現在支援由韌體管理充電的 Apple Silicon MacBook，包括舊充電介面不可用的機型。感謝 @fang2401。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Added",
+            "zh-Hans" : "新增",
+            "zh-HK" : "新增",
+            "zh-TW" : "新增"
+          }
+        },
+        {
+          "items" : [
+            {
+              "en-US" : "Charge Limit falls back to the legacy charging keys on macOS 27 when the firmware keys are gated.",
+              "zh-Hans" : "在 macOS 27 上固件接口受系统限制时，充电上限会回退到旧的充电接口。",
+              "zh-HK" : "在 macOS 27 上韌體介面受系統限制時，充電上限會退回舊的充電介面。",
+              "zh-TW" : "在 macOS 27 上韌體介面受系統限制時，充電上限會退回舊的充電介面。"
+            },
+            {
+              "en-US" : "Charge Limit shows its firmware notice in every supported language.",
+              "zh-Hans" : "充电上限的固件提示现在支持所有界面语言。",
+              "zh-HK" : "充電上限的韌體提示現在支援所有介面語言。",
+              "zh-TW" : "充電上限的韌體提示現在支援所有介面語言。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Changed",
+            "zh-Hans" : "变更",
+            "zh-HK" : "變更",
+            "zh-TW" : "變更"
+          }
+        },
+        {
+          "items" : [
+            {
+              "en-US" : "Charge Limit releases a firmware-managed limit after a reboot or an update that changes the key layout.",
+              "zh-Hans" : "重启或更新导致充电接口变化后，充电上限会解除由固件管理的限制。",
+              "zh-HK" : "重新啟動或更新導致充電介面變化後，充電上限會解除由韌體管理的限制。",
+              "zh-TW" : "重新啟動或更新導致充電介面變化後，充電上限會解除由韌體管理的限制。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Fixed",
+            "zh-Hans" : "修复",
+            "zh-HK" : "修正",
+            "zh-TW" : "修正"
+          }
+        }
+      ],
+      "version" : "3.23.0"
+    },
+    {
+      "date" : "2026-12-20",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "Cleaner now shows disk usage by project and Git worktree. Choose which build files to move to the Trash, or copy or export the report without removing anything.",
+              "zh-Hans" : "清理器新增「开发者空间」，可按项目和 Git 工作树查看磁盘占用。你可以手动选择要移入废纸篓的构建产物，也可以只复制或导出分析报告。",
+              "zh-HK" : "清理器新增「開發者空間」，可按專案和 Git 工作樹查看磁碟用量。你可以手動選擇要移至垃圾桶的建置產物，也可以只複製或匯出分析報告。",
+              "zh-TW" : "清理器新增「開發者空間」，可按專案和 Git 工作樹查看磁碟用量。你可以手動選擇要移至垃圾桶的建置產物，也可以只複製或匯出分析報告。"
+            },
+            {
+              "en-US" : "AI Agents can open Developer Storage from a project card when Tina knows the exact working folder.",
+              "zh-Hans" : "AI 智能体识别到确切的工作目录后，你可以从项目卡片打开「开发者空间」。",
+              "zh-HK" : "AI 智慧代理辨識出確切的工作目錄後，你可以從專案卡片開啟「開發者空間」。",
+              "zh-TW" : "AI 智慧代理辨識出確切的工作目錄後，你可以從專案卡片開啟「開發者空間」。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Added",
+            "zh-Hans" : "新增",
+            "zh-HK" : "新增",
+            "zh-TW" : "新增"
+          }
+        },
+        {
+          "items" : [
+            {
+              "en-US" : "Menu Bar Organizer now uses its toggle to separate visible and hidden icons, freeing up the space taken by the divider.",
+              "zh-Hans" : "菜单栏图标整理现在用开关按钮分隔显示和隐藏的图标，省去了分隔线占用的空间。",
+              "zh-HK" : "選單列圖示整理現在用切換按鈕分隔顯示與隱藏的圖示，省去了分隔線佔用的空間。",
+              "zh-TW" : "選單列圖示整理現在用切換按鈕分隔顯示與隱藏的圖示，省去了分隔線佔用的空間。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Changed",
+            "zh-Hans" : "变更",
+            "zh-HK" : "變更",
+            "zh-TW" : "變更"
+          }
+        },
+        {
+          "items" : [
+            {
+              "en-US" : "In Monitor settings, you can now drag a metric by its name or the surrounding space to reorder it.",
+              "zh-Hans" : "在监控设置中，拖动指标名称或周围的空白区域即可调整顺序。",
+              "zh-HK" : "在監控設定中，拖移指標名稱或周圍的空白區域即可調整順序。",
+              "zh-TW" : "在監控設定中，拖移指標名稱或周圍的空白區域即可調整順序。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Fixed",
+            "zh-Hans" : "修复",
+            "zh-HK" : "修正",
+            "zh-TW" : "修正"
+          }
+        }
+      ],
+      "version" : "3.22.0"
+    },
+    {
+      "date" : "2026-12-20",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "App Switcher limits memory used by window previews and checks for changes less often while idle. Thanks to @fang2401.",
+              "zh-Hans" : "应用切换器限制了窗口预览的内存用量，并在空闲时降低检查窗口变化的频率。感谢 @fang2401。",
+              "zh-HK" : "App 切換器限制了視窗預覽的記憶體用量，並在閒置時降低檢查視窗變化的頻率。感謝 @fang2401。",
+              "zh-TW" : "App 切換器限制了視窗預覽的記憶體用量，並在閒置時降低檢查視窗變化的頻率。感謝 @fang2401。"
+            },
+            {
+              "en-US" : "Charge Limit and Fan Control check service status in the background to keep Tina responsive. Thanks to @fang2401.",
+              "zh-Hans" : "充电限制和风扇控制改为在后台检查服务状态，减少 Tina 界面卡顿。感谢 @fang2401。",
+              "zh-HK" : "充電限制和風扇控制改為在背景檢查服務狀態，減少 Tina 介面停頓。感謝 @fang2401。",
+              "zh-TW" : "充電限制和風扇控制改為在背景檢查服務狀態，減少 Tina 介面停頓。感謝 @fang2401。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Changed",
+            "zh-Hans" : "变更",
+            "zh-HK" : "變更",
+            "zh-TW" : "變更"
+          }
+        },
+        {
+          "items" : [
+            {
+              "en-US" : "Quick Toggles applies Dock auto-hide without restarting the Dock. Thanks to @fang2401.",
+              "zh-Hans" : "快捷开关更改 Dock 自动隐藏设置时无需重启 Dock。感谢 @fang2401。",
+              "zh-HK" : "快速開關更改 Dock 自動隱藏設定時無需重新啟動 Dock。感謝 @fang2401。",
+              "zh-TW" : "快速開關更改 Dock 自動隱藏設定時無需重新啟動 Dock。感謝 @fang2401。"
+            },
+            {
+              "en-US" : "Super key retries unconfirmed changes on each keyboard so it can restore the original mappings when turned off.",
+              "zh-Hans" : "超级键会在各个键盘上重试尚未确认的更改，以便关闭时恢复原来的按键映射。",
+              "zh-HK" : "超級鍵會在各個鍵盤上重試尚未確認的變更，以便關閉時還原原本的按鍵對應。",
+              "zh-TW" : "超級鍵會在各個鍵盤上重試尚未確認的變更，以便關閉時還原原本的按鍵對應。"
+            },
+            {
+              "en-US" : "Cleaning Mode keeps the keyboard locked even when Tina is busy. Press Escape five times to unlock it.",
+              "zh-Hans" : "即使 Tina 忙碌，清洁模式也会保持键盘锁定。连按五次 Escape 即可解锁。",
+              "zh-HK" : "即使 Tina 忙碌，清潔模式也會保持鍵盤鎖定。連按五次 Escape 即可解鎖。",
+              "zh-TW" : "即使 Tina 忙碌，清潔模式也會保持鍵盤鎖定。連按五次 Escape 即可解鎖。"
+            },
+            {
+              "en-US" : "If the Shelf cannot tell whether a file was saved again or replaced by another file, it asks before opening the replacement and checks it again after you confirm.",
+              "zh-Hans" : "如果暂存架无法判断原文件是重新保存了，还是被其他文件替换了，打开前会先询问你，并在确认后再次核对文件。",
+              "zh-HK" : "如果暫存架無法判斷原檔案是重新儲存了，還是被其他檔案取代了，開啟前會先詢問你，並在確認後再次核對檔案。",
+              "zh-TW" : "如果暫存架無法判斷原檔案是重新儲存了，還是被其他檔案取代了，開啟前會先詢問你，並在確認後再次核對檔案。"
+            },
+            {
+              "en-US" : "Screenshot cleanup now recognizes private copies from older versions of Tina and leaves unidentified files alone.",
+              "zh-Hans" : "清理截图时，Tina 现在能识别旧版保存的私有副本，并保留无法识别的文件。",
+              "zh-HK" : "清理截圖時，Tina 現在能辨識舊版儲存的私有副本，並保留無法辨識的檔案。",
+              "zh-TW" : "清理截圖時，Tina 現在能辨識舊版儲存的私有副本，並保留無法辨識的檔案。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Fixed",
+            "zh-Hans" : "修复",
+            "zh-HK" : "修正",
+            "zh-TW" : "修正"
+          }
+        }
+      ],
+      "version" : "3.21.5"
+    },
+    {
+      "date" : "2026-12-18",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "Window screenshot filenames now start with the app name unless the template already starts with %app. Thanks to @fang2401.",
+              "zh-Hans" : "窗口截图文件名现在会以应用名开头。如果模板已以 %app 开头，就不会重复添加。感谢 @fang2401。",
+              "zh-HK" : "視窗截圖檔名現在會以應用程式名稱開頭。如果範本已以 %app 開頭，就不會重複加入。感謝 @fang2401。",
+              "zh-TW" : "視窗截圖檔名現在會以應用程式名稱開頭。如果範本已以 %app 開頭，就不會重複加入。感謝 @fang2401。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Changed",
+            "zh-Hans" : "变更",
+            "zh-HK" : "變更",
+            "zh-TW" : "變更"
+          }
+        },
+        {
+          "items" : [
+            {
+              "en-US" : "App Switcher finds windows opened late in a long session on another desktop. Thanks to @JustinFB.",
+              "zh-Hans" : "应用切换器可以找到长时间使用后在其他桌面新开的窗口。感谢 @JustinFB。",
+              "zh-HK" : "應用程式切換器可以找到長時間使用後在其他桌面新開的視窗。感謝 @JustinFB。",
+              "zh-TW" : "應用程式切換器可以找到長時間使用後在其他桌面新開的視窗。感謝 @JustinFB。"
+            },
+            {
+              "en-US" : "After wake, dimmed displays stay dim and Tina rechecks monitor brightness even when speaker controls are off. Thanks to @maheshsaiganesh.",
+              "zh-Hans" : "唤醒后，调暗的显示器会保持原有亮度。即使关闭了扬声器控制，Tina 也会重新检查显示器亮度。感谢 @maheshsaiganesh。",
+              "zh-HK" : "喚醒後，調暗的顯示器會維持原有亮度。即使關閉了揚聲器控制，Tina 也會重新檢查顯示器亮度。感謝 @maheshsaiganesh。",
+              "zh-TW" : "喚醒後，調暗的顯示器會維持原有亮度。即使關閉了揚聲器控制，Tina 也會重新檢查顯示器亮度。感謝 @maheshsaiganesh。"
+            },
+            {
+              "en-US" : "Shelf files still open after an editor replaces them on save. Tina checks where the original went before accepting the replacement.",
+              "zh-Hans" : "编辑器在保存时替换文件后，仍可从暂存架打开它。Tina 会先核实原文件的去向。",
+              "zh-HK" : "編輯器在儲存時替換檔案後，仍可從暫存架開啟它。Tina 會先核實原檔案的去向。",
+              "zh-TW" : "編輯器在儲存時替換檔案後，仍可從暫存架開啟它。Tina 會先核實原檔案的去向。"
+            },
+            {
+              "en-US" : "Command Bar picks up recent clipboard changes. Recent Captures refreshes its copy state each time you open it, and screenshots can still copy as images when the file cache is unavailable.",
+              "zh-Hans" : "命令栏会读取剪贴板的最新变化。每次打开最近捕获都会刷新复制状态，文件缓存不可用时也能复制截图图像。",
+              "zh-HK" : "命令列會讀取剪貼簿的最新變化。每次開啟最近擷取都會更新複製狀態，檔案快取無法使用時也能複製截圖影像。",
+              "zh-TW" : "命令列會讀取剪貼簿的最新變化。每次開啟最近擷取都會更新複製狀態，檔案快取無法使用時也能複製截圖影像。"
+            },
+            {
+              "en-US" : "Cleaner runs on schedule with its page open and leaves results for review if you join a scan in progress.",
+              "zh-Hans" : "清理工具页面打开时仍会按计划扫描。如果你在扫描途中打开页面，结果会保留供你检查。",
+              "zh-HK" : "清理工具頁面開啟時仍會按排程掃描。如果你在掃描途中開啟頁面，結果會保留供你檢查。",
+              "zh-TW" : "清理工具頁面開啟時仍會按排程掃描。如果你在掃描途中開啟頁面，結果會保留供你檢查。"
+            },
+            {
+              "en-US" : "Mouse side buttons search large menus without blocking input and check the focused window again before navigating.",
+              "zh-Hans" : "鼠标侧键搜索大型菜单时不会阻塞输入，导航前会再次核对焦点窗口。",
+              "zh-HK" : "滑鼠側鍵搜尋大型選單時不會阻塞輸入，導覽前會再次核對焦點視窗。",
+              "zh-TW" : "滑鼠側鍵搜尋大型選單時不會阻塞輸入，導覽前會再次核對焦點視窗。"
+            },
+            {
+              "en-US" : "Volume Mixer preserves per-app boosts edited in an older version. Auto Quit handles apps that return no window list.",
+              "zh-Hans" : "音量混合器会保留在旧版中调整的应用音量增益。自动退出可以处理不返回窗口列表的应用。",
+              "zh-HK" : "音量混合器會保留在舊版中調整的應用程式音量增益。自動結束可以處理不傳回視窗列表的應用程式。",
+              "zh-TW" : "音量混合器會保留在舊版中調整的應用程式音量增益。自動結束可以處理不傳回視窗列表的應用程式。"
+            },
+            {
+              "en-US" : "Agent Usage recognizes the default Claude profile when its settings file is a symbolic link.",
+              "zh-Hans" : "智能体用量可以在默认 Claude 配置文件为符号链接时识别该账户。",
+              "zh-HK" : "代理程式用量可以在預設 Claude 設定檔為符號連結時辨識該帳號。",
+              "zh-TW" : "代理程式用量可以在預設 Claude 設定檔為符號連結時辨識該帳號。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Fixed",
+            "zh-Hans" : "修复",
+            "zh-HK" : "修正",
+            "zh-TW" : "修正"
+          }
+        }
+      ],
+      "version" : "3.21.4"
+    },
+    {
+      "date" : "2026-12-16",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "Scratchpad reuses the preview of a long note until its text changes.",
+              "zh-Hans" : "便笺在内容未变时会复用长笔记的预览。",
+              "zh-HK" : "便箋在內容未變時會重用長筆記的預覽。",
+              "zh-TW" : "便箋在內容未變時會重用長筆記的預覽。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Changed",
+            "zh-Hans" : "变更",
+            "zh-HK" : "變更",
+            "zh-TW" : "變更"
+          }
+        },
+        {
+          "items" : [
+            {
+              "en-US" : "Dynamic Island uses shorter capture names in tight spaces and keeps long microphone and recording labels readable.",
+              "zh-Hans" : "灵动岛在空间不足时会缩短截图工具名称，并让较长的麦克风和录制标签保持清晰。",
+              "zh-HK" : "動態島在空間不足時會縮短截圖工具名稱，並讓較長的麥克風和錄製標籤保持清晰。",
+              "zh-TW" : "動態島在空間不足時會縮短截圖工具名稱，並讓較長的麥克風和錄製標籤保持清晰。"
+            },
+            {
+              "en-US" : "Clipboard History, Command Bar and Text Snippets cancel delayed pastes if the destination changes. A late snippet no longer erases its trigger.",
+              "zh-Hans" : "粘贴目标变化时，剪贴板历史、命令栏和文本片段会取消延迟粘贴。超时的文本片段也不会再删除触发词。",
+              "zh-HK" : "貼上目標變更時，剪貼簿記錄、命令列和文字片段會取消延遲貼上。逾時的文字片段也不會再刪除觸發詞。",
+              "zh-TW" : "貼上目標變更時，剪貼簿記錄、命令列和文字片段會取消延遲貼上。逾時的文字片段也不會再刪除觸發詞。"
+            },
+            {
+              "en-US" : "Finder skips late file moves and cancels delayed image pastes when the clipboard or destination changes. The Shelf menu keeps pointing to the original file.",
+              "zh-Hans" : "访达会跳过超时的文件移动，剪贴板或目标变化时会取消延迟的图片粘贴。暂存架菜单始终指向原文件。",
+              "zh-HK" : "Finder 會略過逾時的檔案移動，剪貼簿或目標變更時會取消延遲的圖片貼上。暫存架選單始終指向原始檔案。",
+              "zh-TW" : "Finder 會略過逾時的檔案移動，剪貼簿或目標變更時會取消延遲的圖片貼上。暫存架選單始終指向原始檔案。"
+            },
+            {
+              "en-US" : "Recent Captures shows elapsed time in the app language. Copied screenshots stay in a private cache that removes only files Tina can identify.",
+              "zh-Hans" : "最近捕获会用应用语言显示已过去的时间。复制的截图保存在私有缓存中，清理时只会移除 Tina 能识别的文件。",
+              "zh-HK" : "最近擷取會以 App 語言顯示經過的時間。複製的截圖儲存在私有快取中，清理時只會移除 Tina 能識別的檔案。",
+              "zh-TW" : "最近擷取會以 App 語言顯示經過的時間。複製的截圖儲存在私有快取中，清理時只會移除 Tina 能識別的檔案。"
+            },
+            {
+              "en-US" : "Tina waits for a stopped video to finish saving before quitting or importing settings. You can quit again after 20 seconds if saving stalls.",
+              "zh-Hans" : "停止录屏后，Tina 会等视频保存完毕再允许退出或导入设置。如果保存卡住，可在 20 秒后再次退出。",
+              "zh-HK" : "停止錄影後，Tina 會等影片儲存完畢再允許結束或匯入設定。如果儲存停滯，可在 20 秒後再次結束。",
+              "zh-TW" : "停止錄影後，Tina 會等影片儲存完畢再允許結束或匯入設定。如果儲存停滯，可在 20 秒後再次結束。"
+            },
+            {
+              "en-US" : "Super key restores only its own mappings on each keyboard. A delayed App Switcher shortcut no longer closes windows in two apps.",
+              "zh-Hans" : "超级键只会恢复它在各个键盘上更改过的映射。应用切换器的快捷键即使响应延迟，也不会一次关闭两个应用的窗口。",
+              "zh-HK" : "超級鍵只會還原它在各個鍵盤上變更過的對應。App 切換器的快速鍵即使回應延遲，也不會一次關閉兩個 App 的視窗。",
+              "zh-TW" : "超級鍵只會還原它在各個鍵盤上變更過的對應。App 切換器的快速鍵即使回應延遲，也不會一次關閉兩個 App 的視窗。"
+            },
+            {
+              "en-US" : "App Updates keeps excluded apps in local package matching to avoid offering an update for the wrong app. Cleaner resumes scheduled scans after you turn it back on.",
+              "zh-Hans" : "应用更新在本地匹配软件包时会保留已排除的应用，避免给错应用推荐更新。重新打开清理工具后，定时扫描会恢复。",
+              "zh-HK" : "App 更新在本機比對套件時會保留已排除的 App，避免向錯誤的 App 推薦更新。重新開啟清理工具後，定時掃描會恢復。",
+              "zh-TW" : "App 更新在本機比對套件時會保留已排除的 App，避免向錯誤的 App 推薦更新。重新開啟清理工具後，定時掃描會恢復。"
+            },
+            {
+              "en-US" : "The Features list keeps its scroll position when notices change in quick succession.",
+              "zh-Hans" : "提示连续变化时，功能列表会保留滚动位置。",
+              "zh-HK" : "提示連續變更時，功能列表會保留捲動位置。",
+              "zh-TW" : "提示連續變更時，功能列表會保留捲動位置。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Fixed",
+            "zh-Hans" : "修复",
+            "zh-HK" : "修正",
+            "zh-TW" : "修正"
+          }
+        }
+      ],
+      "version" : "3.21.3"
+    },
+    {
+      "date" : "2026-12-15",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "Clipboard History cards shelf now stays responsive while typing to search and pastes immediately on Return or double-click, eliminating eager off-screen card rebuilds, per-keystroke spring animations, synchronous index folding, and blocking slide-out paste delays.",
+              "zh-Hans" : "剪贴板历史卡片面板在直接输入搜索与回车/双击粘贴时不再卡顿，移除了离屏卡片全量重建、逐字弹簧动画、主线程同步建索引以及阻塞粘贴的滑出等待。",
+              "zh-HK" : "剪貼簿歷史卡片面板在直接輸入搜尋與按下 Return／連按兩下貼上時不再卡頓，移除了離屏卡片全量重建、逐字彈簧動畫、主執行緒同步建索引與阻塞貼上的滑出等待。",
+              "zh-TW" : "剪貼簿歷史卡片面板在直接輸入搜尋與按下 Return／連按兩下貼上時不再卡頓，移除了離屏卡片全量重建、逐字彈簧動畫、主執行緒同步建索引與阻塞貼上的滑出等待。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Fixed",
+            "zh-Hans" : "修复",
+            "zh-HK" : "修正",
+            "zh-TW" : "修正"
+          }
+        }
+      ],
+      "version" : "3.21.2"
+    },
+    {
+      "date" : "2026-12-15",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "Auto Input Source no longer stops switching for all apps when a background app holds macOS Secure Event Input. Only system password prompts suppress switching, Settings shows the Secure Input status banner, and switch events are logged for diagnostics.",
+              "zh-Hans" : "后台应用持有 macOS 安全输入时，自动切换输入法不再拦截所有应用。现在仅在系统密码弹窗时暂停切换，设置页会显示安全输入状态提示，并记录诊断日志。",
+              "zh-HK" : "背景 App 持有 macOS 安全輸入時，自動切換輸入法不再攔截所有 App。現在僅在系統密碼提示框時暫停切換，設定頁會顯示安全輸入狀態提示，並記錄診斷日誌。",
+              "zh-TW" : "背景 App 持有 macOS 安全輸入時，自動切換輸入法不再攔截所有 App。現在僅在系統密碼提示框時暫停切換，設定頁會顯示安全輸入狀態提示，並記錄診斷日誌。"
+            },
+            {
+              "en-US" : "Verification Codes displays stored and imported accounts with their issuer prefix again when an issuer is present, without duplicating an existing prefix.",
+              "zh-Hans" : "验证码列表会为已有及导入的账号正常显示供应商前缀，且不会重复拼接已有的前缀。",
+              "zh-HK" : "驗證碼清單會為既有與匯入的帳號正常顯示供應商前綴，且不會重複拼接既有的前綴。",
+              "zh-TW" : "驗證碼清單會為既有與匯入的帳號正常顯示供應商前綴，且不會重複拼接既有的前綴。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Fixed",
+            "zh-Hans" : "修复",
+            "zh-HK" : "修正",
+            "zh-TW" : "修正"
+          }
+        }
+      ],
+      "version" : "3.21.1"
+    },
+    {
+      "date" : "2026-12-15",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "Click the countdown to cancel a screenshot or recording before it starts.",
+              "zh-Hans" : "点击倒计时即可取消即将开始的截图或录制。",
+              "zh-HK" : "按一下倒數計時即可取消即將開始的截圖或錄製。",
+              "zh-TW" : "按一下倒數計時即可取消即將開始的截圖或錄製。"
+            },
+            {
+              "en-US" : "Copy a screenshot directly from Recent Captures. Tina checks that the image and clipboard have not changed before copying.",
+              "zh-Hans" : "可以直接从最近捕获中复制截图。复制前，Tina 会检查图片和剪贴板是否发生变化。",
+              "zh-HK" : "可以直接從最近擷取項目拷貝截圖。拷貝前，Tina 會檢查圖片和剪貼簿是否有變動。",
+              "zh-TW" : "可以直接從最近擷取項目拷貝截圖。拷貝前，Tina 會檢查圖片和剪貼簿是否有變動。"
+            },
+            {
+              "en-US" : "Choose which apps show Dock window previews with an inclusion or exclusion list.",
+              "zh-Hans" : "通过包含或排除列表，选择哪些应用在程序坞显示窗口预览。",
+              "zh-HK" : "透過包含或排除清單，選擇哪些 App 在 Dock 顯示視窗預覽。",
+              "zh-TW" : "透過包含或排除清單，選擇哪些 App 在 Dock 顯示視窗預覽。"
+            },
+            {
+              "en-US" : "Turn off the confirmation after copying text from the screen while keeping feedback for QR codes and empty results.",
+              "zh-Hans" : "可关闭复制屏幕文字后的提示，二维码和未识别到文字时仍会提示。",
+              "zh-HK" : "可關閉拷貝螢幕文字後的提示，QR 碼和未辨識到文字時仍會提示。",
+              "zh-TW" : "可關閉拷貝螢幕文字後的提示，QR 碼和未辨識到文字時仍會提示。"
+            },
+            {
+              "en-US" : "Scratchpad remembers the selection and scroll position of each note in Dynamic Island until you quit Tina.",
+              "zh-Hans" : "便笺会在退出 Tina 前记住灵动岛中每条笔记的选区和滚动位置。",
+              "zh-HK" : "便箋會在結束 Tina 前記住動態島中每則筆記的選取範圍和捲動位置。",
+              "zh-TW" : "便箋會在結束 Tina 前記住動態島中每則筆記的選取範圍和捲動位置。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Added",
+            "zh-Hans" : "新增",
+            "zh-HK" : "新增",
+            "zh-TW" : "新增"
+          }
+        },
+        {
+          "items" : [
+            {
+              "en-US" : "App Switcher checks fewer background windows and menu bar metrics skip redundant updates.",
+              "zh-Hans" : "应用切换器减少了后台窗口检查，菜单栏指标也会跳过重复更新。",
+              "zh-HK" : "App 切換器減少了背景視窗檢查，選單列指標也會略過重複更新。",
+              "zh-TW" : "App 切換器減少了背景視窗檢查，選單列指標也會略過重複更新。"
+            },
+            {
+              "en-US" : "Recording prompts explain audio sources and sharing. The video editor explains how export quality affects resolution and frame rate.",
+              "zh-Hans" : "录制权限提示说明了音源和共享方式。视频编辑器会说明导出质量对分辨率和帧率的影响。",
+              "zh-HK" : "錄製權限提示說明了音訊來源和分享方式。影片編輯器會說明輸出品質對解析度和影格率的影響。",
+              "zh-TW" : "錄製權限提示說明了音訊來源和分享方式。影片編輯器會說明輸出品質對解析度和影格率的影響。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Changed",
+            "zh-Hans" : "变更",
+            "zh-HK" : "變更",
+            "zh-TW" : "變更"
+          }
+        },
+        {
+          "items" : [
+            {
+              "en-US" : "The recorder retries the last frame when the encoder is busy, so a still scene stays visible to the end.",
+              "zh-Hans" : "编码器繁忙时，录屏会重试写入最后一帧，让静止画面保持到结束。",
+              "zh-HK" : "編碼器忙碌時，螢幕錄製會重試寫入最後一格，讓靜止畫面保持到結束。",
+              "zh-TW" : "編碼器忙碌時，螢幕錄製會重試寫入最後一格，讓靜止畫面保持到結束。"
+            },
+            {
+              "en-US" : "Scheduled Cleaner scans resume after you close the results window. The Shelf tracks original files across moves and restarts.",
+              "zh-Hans" : "关闭结果窗口后，清理工具会恢复定时扫描。暂存架在文件移动或应用重启后仍能追踪原文件。",
+              "zh-HK" : "關閉結果視窗後，清理工具會恢復排程掃描。暫存架在檔案移動或 App 重新啟動後仍能追蹤原始檔案。",
+              "zh-TW" : "關閉結果視窗後，清理工具會恢復排程掃描。暫存架在檔案移動或 App 重新啟動後仍能追蹤原始檔案。"
+            },
+            {
+              "en-US" : "Command Bar restores the keyboard layout on close and waits for a fresh key press before confirming actions.",
+              "zh-Hans" : "命令栏关闭时会恢复键盘布局，确认操作前需再次按键。",
+              "zh-HK" : "命令列關閉時會回復鍵盤佈局，確認操作前需再次按鍵。",
+              "zh-TW" : "命令列關閉時會回復鍵盤佈局，確認操作前需再次按鍵。"
+            },
+            {
+              "en-US" : "The mixer keeps mute and volume changes when switching outputs. Dynamic Island returns after a menu bar drag and shows boosted volume correctly.",
+              "zh-Hans" : "切换输出设备时，混音器会保留静音和音量调整。拖动菜单栏项目后灵动岛会恢复显示，并正确显示超过 100% 的音量。",
+              "zh-HK" : "切換輸出裝置時，混音器會保留靜音和音量調整。拖移選單列項目後動態島會恢復顯示，並正確顯示超過 100% 的音量。",
+              "zh-TW" : "切換輸出裝置時，混音器會保留靜音和音量調整。拖移選單列項目後動態島會恢復顯示，並正確顯示超過 100% 的音量。"
+            },
+            {
+              "en-US" : "App Updates skips ambiguous packages and shows the last check in the selected language. Usage limits refresh when account access changes.",
+              "zh-Hans" : "应用更新会跳过归属不明的软件包，并使用所选语言显示上次检查时间。账号访问权限变化后会刷新用量限额。",
+              "zh-HK" : "App 更新會略過歸屬不明的套件，並使用所選語言顯示上次檢查時間。帳號存取權限變更後會重新整理用量上限。",
+              "zh-TW" : "App 更新會略過歸屬不明的套件，並使用所選語言顯示上次檢查時間。帳號存取權限變更後會重新整理用量上限。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Fixed",
+            "zh-Hans" : "修复",
+            "zh-HK" : "修正",
+            "zh-TW" : "修正"
+          }
+        }
+      ],
+      "version" : "3.21.0"
+    },
     {
       "date" : "2026-12-14",
       "sections" : [
@@ -1684,6 +2386,50 @@
         }
       ],
       "version" : "3.7.2"
+    },
+    {
+      "date" : "2026-11-21",
+      "sections" : [
+        {
+          "items" : [
+            {
+              "en-US" : "Night warmth: overlay a schedule-driven colour temperature on every display, warmer at sunset and warmer still before bed, with pause by the hour or until sunrise, presets and warmer/cooler nudges. The original gamma tables are restored when the feature is turned off, when Tina quits or after a crash.",
+              "zh-Hans" : "夜间暖色：在所有显示器上叠加按时间表变化的色温，日落后更暖，睡前更暖；可按小时暂停或暂停到日出，提供预设以及更暖或更冷的微调。关闭该功能、退出 Tina 或崩溃后都会恢复原始伽马表。",
+              "zh-HK" : "夜間暖色：在所有顯示器上疊加依時間表變化的色溫，日落後更暖，睡前更暖；可依小時暫停或暫停到日出，提供預設以及更暖或更冷的微調。關閉該功能、結束 Tina 或當機後都會恢復原始伽馬表。",
+              "zh-TW" : "夜間暖色：在所有顯示器上疊加依時間表變化的色溫，日落後更暖，睡前更暖；可依小時暫停或暫停到日出，提供預設以及更暖或更冷的微調。關閉該功能、結束 Tina 或當機後都會恢復原始伽馬表。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Added",
+            "zh-Hans" : "新增",
+            "zh-HK" : "新增",
+            "zh-TW" : "新增"
+          }
+        },
+        {
+          "items" : [
+            {
+              "en-US" : "Tina is an independent project: the license is MIT throughout and no fork or upstream references remain.",
+              "zh-Hans" : "Tina 是一个独立项目：全部采用 MIT 许可证，不再保留任何分支或上游引用。",
+              "zh-HK" : "Tina 是一個獨立專案：全部採用 MIT 授權條款，不再保留任何分支或上游引用。",
+              "zh-TW" : "Tina 是一個獨立專案：全部採用 MIT 授權條款，不再保留任何分支或上游引用。"
+            },
+            {
+              "en-US" : "Documentation now explains how night warmth works and its limits, and records the repository rules for coding agents.",
+              "zh-Hans" : "文档现在说明了夜间暖色的工作方式和限制，并记录了代码智能体需要遵守的仓库规则。",
+              "zh-HK" : "文件現在說明了夜間暖色的運作方式和限制，並記錄了程式碼代理需要遵守的儲存庫規則。",
+              "zh-TW" : "文件現在說明了夜間暖色的運作方式和限制，並記錄了程式碼代理需要遵守的儲存庫規則。"
+            }
+          ],
+          "title" : {
+            "en-US" : "Changed",
+            "zh-Hans" : "变更",
+            "zh-HK" : "變更",
+            "zh-TW" : "變更"
+          }
+        }
+      ],
+      "version" : "3.4.5"
     }
   ]
 }

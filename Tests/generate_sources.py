@@ -1484,8 +1484,8 @@ def main():
                     for prefix in ["    private struct SpacesGesturePress {", "    func setCapturing(",
                                    "    private func handle(proxy:", "    private func armSpacesGesture(",
                                    "    private func advanceSpacesGesture("])
-          + spaces_replay.replace("if MainHandledTap.post(down, through: proxy) { return }",
-                                  "if postThroughProxy(down) { return }")
+          + spaces_replay.replace("if let proxy {\n            if MainHandledTap.post(down, through: proxy) { return }",
+                                  "if proxy != nil {\n            if postThroughProxy(down) { return }")
                          .replace("pressedButtons: NSEvent.pressedMouseButtons", "pressedButtons: pressedButtons")
                          .replace("down.post(tap: .cgSessionEventTap)", "recordReplay(down)")
           + "}\n")
@@ -2704,6 +2704,8 @@ def main():
                                    "    private func cancelSession(", "    private func endSession(",
                                    "    private func refreshSessionPreviews(", "    private func enqueuePreviewUpdate(",
                                    "    private func cancelSessionPreviews(", "    func syncWithPreferences(",
+                                   "    private func schedulePanelPrewarmIfNeeded(",
+                                   "    private func cancelPanelPrewarm(",
                                    "    private static var allWindowsShortcut:",
                                    "    private func dismissForClickOutsidePanel(", "    private var iconRowItemCount:",
                                    "    private func iconRowIndex(", "    private func selectionIndex(forIconRowIndex",

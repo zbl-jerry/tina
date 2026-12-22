@@ -107,7 +107,7 @@ struct PanelTOTPAuthenticatorView: View {
     }
 
     private func openSettings() {
-        SettingsRouter.shared.page = .totpAuthenticator
+        SettingsRouter.shared.request(.totpAuthenticator)
         appDelegate()?.openSettingsWindow()
     }
 }

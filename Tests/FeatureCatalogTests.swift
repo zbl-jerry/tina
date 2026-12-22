@@ -2663,6 +2663,19 @@ enum FeatureCatalogTests {
                 && historyRouter.pendingFeatureTarget == nil,
                "direct page navigation synchronizes the destination and clears stale reveal requests")
 
+        let beforeSamePageRequestID = historyRouter.requestID
+        historyRouter.request(.advanced)
+        suite.expect(historyRouter.page == .advanced
+                && historyRouter.requestID != beforeSamePageRequestID
+                && historyRouter.pendingDestinationRequest?.destination == FeatureSettingsDestination(.advanced),
+               "requesting the current page still bumps requestID so external entry points clear active sidebar search and reveal the section")
+        historyRouter.request(FeatureSettingsDestination(.notchMascot))
+        suite.expect(historyRouter.notchCompanion,
+                     "requesting notchMascot sets the companion tab hint")
+        historyRouter.page = .general
+        suite.expect(!historyRouter.notchCompanion,
+                     "leaving Dynamic Island via direct page assignment clears a stale companion tab hint")
+
         let generalToolRouter = SettingsRouter()
         let mixerDestination = FeatureSettingsDestination(.general, sectionAnchor: .mixer)
         let musicBlockingDestination = FeatureSettingsDestination(.general, sectionAnchor: .musicBlocking)

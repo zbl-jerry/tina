@@ -240,6 +240,44 @@ enum SettingsPinSupport {
         current.insert(contentsOf: moving, at: target)
         return current
     }
+
+    /// Reorders the currently visible subset of pins in-place while keeping
+    /// uninstalled/hidden pinned entries intact at their slots for backup and
+    /// future reinstalls.
+    static func moveVisible(fromOffsets: IndexSet,
+                            toOffset: Int,
+                            visibleValues: [String],
+                            in raw: [String]) -> [String] {
+        let current = sanitized(raw)
+        let visibleSet = Set(visibleValues)
+        let existingVisible = current.filter { visibleSet.contains($0) }
+        guard !existingVisible.isEmpty else { return current }
+        let reorderedVisible = move(fromOffsets: fromOffsets, toOffset: toOffset, in: existingVisible)
+        var nextVisible = reorderedVisible.makeIterator()
+        return current.map { token in
+            visibleSet.contains(token) ? (nextVisible.next() ?? token) : token
+        }
+    }
+
+    /// Moves a pinned item up (`delta < 0`) or down (`delta > 0`) in visible
+    /// order while preserving uninstalled/hidden pins in `raw`.
+    static func moveVisible(_ pin: SettingsPin,
+                            by delta: Int,
+                            visibleValues: [String],
+                            in raw: [String]) -> [String] {
+        guard delta != 0 else { return sanitized(raw) }
+        let current = sanitized(raw)
+        let visibleSet = Set(visibleValues)
+        let existingVisible = current.filter { visibleSet.contains($0) }
+        guard let index = existingVisible.firstIndex(of: pin.storageValue) else { return current }
+        let target = max(0, min(existingVisible.count - 1, index + delta))
+        guard target != index else { return current }
+        let destination = target > index ? target + 1 : target
+        return moveVisible(fromOffsets: IndexSet(integer: index),
+                           toOffset: destination,
+                           visibleValues: existingVisible,
+                           in: current)
+    }
 }
 
 /// Pure navigation, reachability, and selection rules for the V3 Settings UI.

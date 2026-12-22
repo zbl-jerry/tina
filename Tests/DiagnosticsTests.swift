@@ -240,6 +240,129 @@ enum DiagnosticsTests {
                          "ending the final main-thread span clears the breadcrumb")
         }
 
+        suite.run("watchdog attribution keeps longest completed main-thread span in current run-loop turn") {
+            AppPerf.resetStats()
+            defer { AppPerf.resetStats() }
+
+            AppPerf.beginMainRunLoopTurn()
+            suite.expect(AppPerf.watchdogMainOperation == nil,
+                         "fresh run-loop turn starts with no attributed operation")
+
+            AppPerf.measure(.perf, "shortTurnOp", thresholdMs: 10_000) {
+                _ = 1 + 1
+            }
+            AppPerf.measure(.lifecycle, "dominantTurnOp", thresholdMs: 10_000) {
+                Thread.sleep(forTimeInterval: 0.008)
+            }
+            let bgDone = DispatchSemaphore(value: 0)
+            DispatchQueue.global().async {
+                AppPerf.measure(.systemMonitor, "bgSlowOp", thresholdMs: 10_000) {
+                    Thread.sleep(forTimeInterval: 0.015)
+                }
+                bgDone.signal()
+            }
+            bgDone.wait()
+
+            let attributed = AppPerf.watchdogMainOperation
+            suite.expect(attributed?.key == "lifecycle.dominantTurnOp",
+                         "completed main-thread turn must attribute to its longest main-thread span (got \(attributed?.key ?? "nil"))")
+            suite.expect(attributed?.display.hasPrefix("lifecycle.dominantTurnOp(") == true,
+                         "completed span attribution must include rounded duration")
+
+            var active = AppPerf.begin(.menubar, "stillRunning", thresholdMs: 10_000)
+            suite.expect(AppPerf.watchdogMainOperation?.key == "menubar.stillRunning",
+                         "an active main-thread span takes precedence over earlier completed spans in the turn")
+            active.end()
+
+            AppPerf.beginMainRunLoopTurn()
+            suite.expect(AppPerf.watchdogMainOperation == nil,
+                         "starting the next run-loop turn clears completed-operation attribution")
+        }
+
+        suite.run("stage breakdown evaluates lazily on slow spans and ranks top stages") {
+            let dir = makeTempDir()
+            defer { try? FileManager.default.removeItem(at: dir) }
+            let store = RollingLogStore(configuration: testConfig(directory: dir, maxActiveBytes: 64 * 1024))
+            AppLog.configure(store: store, fileLevel: .warning, enabled: true)
+            AppPerf.resetStats()
+            defer {
+                AppLog.resetConfiguration()
+                AppPerf.resetStats()
+            }
+
+            var fastEvaluated = false
+            var fastSpan = AppPerf.begin(.systemMonitor, "fastStageSample", thresholdMs: 10_000, tracksMainOperation: false)
+            fastSpan.end {
+                fastEvaluated = true
+                return "should-not-run"
+            }
+            suite.expect(!fastEvaluated,
+                         "extraIfSlow closure must not run when span finishes below threshold")
+
+            var stages = AppPerf.StageBreakdown(minStageMs: 1)
+            stages.measure("fast") { _ = 1 + 1 }
+            stages.measure("disk") { Thread.sleep(forTimeInterval: 0.006) }
+            stages.measure("gpu") { Thread.sleep(forTimeInterval: 0.002) }
+
+            var slowSpan = AppPerf.begin(.systemMonitor, "slowStageSample", thresholdMs: 0.001, tracksMainOperation: false)
+            Thread.sleep(forTimeInterval: 0.002)
+            slowSpan.end {
+                stages.summary(limit: 2).map { "stages=\($0)" }
+            }
+            store.flush(waitForCompression: true, timeout: 2.0)
+
+            let summary = stages.summary(limit: 2) ?? ""
+            suite.expect(summary.hasPrefix("disk:"),
+                         "stage breakdown must rank slowest stage first (got \(summary))")
+            suite.expect(summary.contains("gpu:") && !summary.contains("fast:"),
+                         "stage breakdown must include significant stages and omit sub-threshold noise (got \(summary))")
+
+            let logText = (try? String(contentsOf: store.activeFileURL, encoding: .utf8)) ?? ""
+            suite.expect(logText.contains("slow_op=slowStageSample") && logText.contains("stages=disk:"),
+                         "slow span log line must include lazy stage breakdown context")
+        }
+
+        suite.run("memory pressure registry deduplicates handlers and dispatches warning/critical levels") {
+            AppMemoryPressure.resetForTesting()
+            defer { AppMemoryPressure.resetForTesting() }
+
+            final class EventRecorder: @unchecked Sendable {
+                private let lock = NSLock()
+                private var items: [(String, Bool)] = []
+                func append(_ item: (String, Bool)) { lock.withLock { items.append(item) } }
+                var snapshot: [(String, Bool)] { lock.withLock { items } }
+            }
+            let recorder = EventRecorder()
+            AppMemoryPressure.register(id: "cache-a") { critical in
+                recorder.append(("a1", critical))
+            }
+            AppMemoryPressure.register(id: "cache-a") { critical in
+                recorder.append(("a2", critical))
+            }
+            AppMemoryPressure.register(id: "cache-b") { critical in
+                recorder.append(("b", critical))
+            }
+
+            let warnCount = AppMemoryPressure.dispatch(isCritical: false)
+            let critCount = AppMemoryPressure.dispatch(isCritical: true)
+            let snapshot = recorder.snapshot
+            suite.expect(warnCount == 2 && critCount == 2,
+                         "re-registering the same cache id replaces the previous handler instead of duplicating")
+            suite.expect(snapshot.count == 4
+                         && snapshot[0] == ("a2", false)
+                         && snapshot[1] == ("b", false)
+                         && snapshot[2] == ("a2", true)
+                         && snapshot[3] == ("b", true),
+                         "memory pressure dispatch delivers severity to each registered cache")
+
+            let cache = NSCache<NSString, NSString>()
+            cache.setObject("value", forKey: "key")
+            AppMemoryPressure.register(cache: cache, id: "test-nscache")
+            _ = AppMemoryPressure.dispatch(isCritical: false)
+            suite.expect(cache.object(forKey: "key") == nil,
+                         "registered NSCache must purge entries on memory pressure dispatch")
+        }
+
         suite.run("diagnosticsLogLevel excluded from portable settings backup") {
             suite.expect(!SettingsBackupSupport.exportKeys().contains(DefaultsKey.diagnosticsLogLevel),
                          "machine-local diagnosticsLogLevel must never travel in portable backups")

@@ -91,6 +91,7 @@ enum UninstallerTrashTests {
         enum Page { case uninstaller }
         static let shared = SettingsRouter()
         var page = Page.uninstaller
+        func request(_ page: Page) { self.page = page }
     }
     class WindowHost {
         var openings = 0

@@ -55,7 +55,7 @@ struct PanelKillProcessView: View {
                 .font(.system(size: 12, weight: .semibold))
             Spacer()
             Button {
-                SettingsRouter.shared.page = .killProcess
+                SettingsRouter.shared.request(.killProcess)
                 appDelegate()?.openSettingsWindow()
             } label: {
                 Image(systemName: "gearshape")

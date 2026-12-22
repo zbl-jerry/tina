@@ -34,19 +34,70 @@ enum AppPerf {
 
         @discardableResult
         mutating func end(extra: String? = nil) -> Double {
+            end(extraIfSlow: { extra })
+        }
+
+        /// Evaluates `extraIfSlow` only when the span exceeds `thresholdMs`,
+        /// keeping fast hot paths allocation-free while allowing rich breakdown
+        /// context on slow operations.
+        @discardableResult
+        mutating func end(extraIfSlow: () -> String?) -> Double {
             guard !ended else { return 0 }
             ended = true
             let elapsedNsec = clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- startedNsec
             let elapsedMs = Double(elapsedNsec) / 1_000_000.0
             signposter.endInterval(name, signpostState)
             let opName = String(describing: name)
+            let isSlow = thresholdMs > 0 && elapsedMs >= thresholdMs
+            let resolvedContext = isSlow ? (extraIfSlow() ?? context) : nil
             AppPerf.recordCompletion(category: category,
                                      operation: opName,
                                      elapsedMs: elapsedMs,
                                      thresholdMs: thresholdMs,
-                                     context: extra ?? context,
+                                     context: resolvedContext,
                                      mainOperationToken: mainOperationToken)
             return elapsedMs
+        }
+    }
+
+    /// Lightweight per-stage duration recorder for multi-step spans (e.g.
+    /// `SystemMonitor.sample`). Only records stages meeting `minStageMs`, so
+    /// fast iterations stay allocation-free while slow runs reveal the culprit.
+    struct StageBreakdown {
+        private struct Entry {
+            let name: StaticString
+            let elapsedMs: Double
+        }
+
+        private let minStageMs: Double
+        private var entries: [Entry] = []
+
+        init(minStageMs: Double = 5) {
+            self.minStageMs = minStageMs
+        }
+
+        mutating func measure<T>(_ name: StaticString, _ body: () throws -> T) rethrows -> T {
+            let start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
+            defer {
+                let elapsedMs = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- start) / 1_000_000.0
+                if elapsedMs >= minStageMs {
+                    entries.append(Entry(name: name, elapsedMs: elapsedMs))
+                }
+            }
+            return try body()
+        }
+
+        func summary(limit: Int = 4) -> String? {
+            guard !entries.isEmpty else { return nil }
+            let top = entries
+                .sorted { $0.elapsedMs > $1.elapsedMs }
+                .prefix(max(1, limit))
+            return top.map { entry in
+                String(format: "%@:%.0fms",
+                       locale: Locale(identifier: "en_US_POSIX"),
+                       String(describing: entry.name),
+                       entry.elapsedMs)
+            }.joined(separator: ",")
         }
     }
 
@@ -55,10 +106,21 @@ enum AppPerf {
         let label: String
     }
 
+    private struct CompletedMainOperation {
+        let label: String
+        let elapsedMs: Double
+    }
+
+    struct MainOperationAttribution: Equatable, Sendable {
+        let key: String
+        let display: String
+    }
+
     private struct State {
         var signposters: [AppLogCategory: OSSignposter] = [:]
         var stats: [String: OperationStats] = [:]
         var activeMainOperations: [ActiveMainOperation] = []
+        var slowestMainOperationInTurn: CompletedMainOperation?
         var nextMainOperationToken: UInt64 = 0
     }
 
@@ -130,6 +192,29 @@ enum AppPerf {
         lock.withLock { $0.activeMainOperations.last?.label }
     }
 
+    /// Resets per-turn completed-operation attribution at `.afterWaiting` so
+    /// `.beforeWaiting` only attributes a hitch to work from the current turn.
+    static func beginMainRunLoopTurn() {
+        lock.withLock { $0.slowestMainOperationInTurn = nil }
+    }
+
+    /// Best main-thread operation attribution for a watchdog hitch reported at
+    /// `.beforeWaiting`: prefers any still-active span, otherwise falls back to
+    /// the longest completed main-thread span from the current run-loop turn.
+    static var watchdogMainOperation: MainOperationAttribution? {
+        lock.withLock { state in
+            if let active = state.activeMainOperations.last?.label {
+                return MainOperationAttribution(key: active, display: active)
+            }
+            guard let completed = state.slowestMainOperationInTurn else { return nil }
+            let roundedMs = Int(completed.elapsedMs.rounded())
+            return MainOperationAttribution(
+                key: completed.label,
+                display: "\(completed.label)(\(roundedMs)ms)"
+            )
+        }
+    }
+
     static func snapshotStats() -> [String: OperationStats] {
         lock.withLock { $0.stats }
     }
@@ -156,6 +241,7 @@ enum AppPerf {
         lock.withLock {
             $0.stats.removeAll()
             $0.activeMainOperations.removeAll()
+            $0.slowestMainOperationInTurn = nil
         }
     }
 
@@ -182,6 +268,13 @@ enum AppPerf {
         lock.withLock { state in
             if let mainOperationToken {
                 state.activeMainOperations.removeAll { $0.token == mainOperationToken }
+                if let current = state.slowestMainOperationInTurn {
+                    if elapsedMs > current.elapsedMs {
+                        state.slowestMainOperationInTurn = CompletedMainOperation(label: key, elapsedMs: elapsedMs)
+                    }
+                } else {
+                    state.slowestMainOperationInTurn = CompletedMainOperation(label: key, elapsedMs: elapsedMs)
+                }
             }
             if state.stats[key] == nil, state.stats.count >= maxTrackedOperations {
                 // Keep memory bounded; drop an operation with zero slow hits.
@@ -210,5 +303,52 @@ enum AppPerf {
         } else {
             AppLog.warning(category, message, rateLimitKey: "slow:\(operation)", interval: 15)
         }
+    }
+}
+
+/// Shared, zero-coupling registry for volatile in-memory caches that should
+/// shed entries when `RuntimeWatchdog` receives kernel memory pressure.
+/// Caches register lazily inside their own initializer so unused features pay
+/// zero startup or memory cost.
+enum AppMemoryPressure {
+    private struct Entry {
+        let id: String
+        let handler: @Sendable (Bool) -> Void
+    }
+
+    private static let lock = OSAllocatedUnfairLock(initialState: [Entry]())
+
+    static func register(id: String, handler: @escaping @Sendable (_ isCritical: Bool) -> Void) {
+        lock.withLock { entries in
+            entries.removeAll { $0.id == id }
+            entries.append(Entry(id: id, handler: handler))
+        }
+    }
+
+    private final class WeakCacheBox<K: AnyObject, V: AnyObject>: @unchecked Sendable {
+        weak var cache: NSCache<K, V>?
+        init(_ cache: NSCache<K, V>) { self.cache = cache }
+    }
+
+    /// Registers an `NSCache` (thread-safe per Foundation) to purge under
+    /// kernel memory pressure without retaining instance-scoped caches.
+    static func register<K: AnyObject, V: AnyObject>(cache: NSCache<K, V>, id: String) {
+        let box = WeakCacheBox(cache)
+        register(id: id) { _ in
+            box.cache?.removeAllObjects()
+        }
+    }
+
+    @discardableResult
+    static func dispatch(isCritical: Bool) -> Int {
+        let snapshot = lock.withLock { $0 }
+        for entry in snapshot {
+            entry.handler(isCritical)
+        }
+        return snapshot.count
+    }
+
+    static func resetForTesting() {
+        lock.withLock { $0.removeAll() }
     }
 }

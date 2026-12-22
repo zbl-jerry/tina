@@ -356,6 +356,8 @@ enum SwitcherHoverSelectionTests {
         var sessionStartWindowID: CGWindowID?
         var sessionPlacementVisibleFrame: CGRect?
         var panel: Panel? = Panel()
+        var panelPrewarmWork: DispatchWorkItem?
+        var panelPrewarmed = false
         func ensurePanel() -> Panel { panel! }
         var userNavigated = false
         var hoverAnchor: NSPoint?

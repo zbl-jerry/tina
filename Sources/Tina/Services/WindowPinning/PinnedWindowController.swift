@@ -237,14 +237,14 @@ final class PinnedWindowController {
     private func raiseSourceWindow() {
         let app = NSRunningApplication(processIdentifier: pid)
         if !(service?.keepsKeyboardFocus ?? true) {
-            app?.activate(options: [.activateIgnoringOtherApps])
+            app?.activate()
         }
         guard Permissions.shared.accessibility else { return }
         let axApp = AXUIElementCreateApplication(pid)
         AXUIElementSetMessagingTimeout(axApp, 0.35)
         guard let axWindow = AXWindowResolver.element(for: windowID, in: axApp, pid: pid)
         else {
-            app?.activate(options: [.activateIgnoringOtherApps])
+            app?.activate()
             return
         }
         AXUIElementSetMessagingTimeout(axWindow, 0.35)

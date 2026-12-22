@@ -494,7 +494,7 @@ struct MenuPanelView: View {
                          horizontalPadding: 7) {
                 // The hosted utility's own page, or the general one from the
                 // panel's lists: the router is sticky, so it is set every time.
-                SettingsRouter.shared.page = PanelInteractionState.shared.hostedSettingsPage ?? .general
+                SettingsRouter.shared.request(PanelInteractionState.shared.hostedSettingsPage ?? .general)
                 appDelegate()?.openSettingsWindow()
             }
 
@@ -1873,7 +1873,7 @@ struct QuickControlsSection: View {
                            permissionAction: accessibilityPermissionAction(textSnippetsEnabled),
                            accessoryTitle: textSnippetsEnabled ? snippetStrings.manageButton : nil,
                            accessoryAction: {
-                               SettingsRouter.shared.page = .textSnippets
+                               SettingsRouter.shared.request(.textSnippets)
                                appDelegate()?.openSettingsWindow()
                            })
                 .onChange(of: textSnippetsEnabled) { _, enabled in
@@ -1891,7 +1891,7 @@ struct QuickControlsSection: View {
                            visibility: $showNotch,
                            accessoryTitle: l10n.s.menuSettings,
                            accessoryAction: {
-                               SettingsRouter.shared.page = .notch
+                               SettingsRouter.shared.request(.notch)
                                appDelegate()?.openSettingsWindow()
                            })
                 .onChange(of: notchEnabled) { _, _ in
@@ -1920,7 +1920,7 @@ struct QuickControlsSection: View {
                                : nil,
                            accessoryTitle: radialMenuEnabled ? radialStrings.manageButton : nil,
                            accessoryAction: {
-                               SettingsRouter.shared.page = .radialMenu
+                               SettingsRouter.shared.request(.radialMenu)
                                appDelegate()?.openSettingsWindow()
                            })
                 .onChange(of: radialMenuEnabled) { _, enabled in
@@ -1949,7 +1949,7 @@ struct QuickControlsSection: View {
                            permissionAction: accessibilityPermissionAction(buttonsEngaged),
                            accessoryTitle: buttonsEngaged ? buttonStrings.manageButton : nil,
                            accessoryAction: {
-                               SettingsRouter.shared.page = .mouse
+                               SettingsRouter.shared.request(.mouse)
                                appDelegate()?.openSettingsWindow()
                            })
                 .onChange(of: mouseButtonShortcutsEnabled) { _, enabled in
@@ -1988,7 +1988,7 @@ struct QuickControlsSection: View {
                                ? (permissions.accessibility ? mappingLabel : superKeyStrings.manageButton)
                                : nil,
                            accessoryAction: {
-                               SettingsRouter.shared.page = .superKey
+                               SettingsRouter.shared.request(.superKey)
                                appDelegate()?.openSettingsWindow()
                            })
                 .onChange(of: superKeyEnabled) { _, enabled in

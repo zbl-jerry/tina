@@ -74,34 +74,56 @@ test('settings window mirrors real Tina: General appearance, Monitor live gauges
   await win.getByRole('button', { name: '浅色' }).click()
   await expect(win).toHaveAttribute('data-tina-theme', 'light')
 
-  // Monitor page switches live menu bar gauges between Bars and Numeric
+  // Monitor page switches live menu bar gauges between Bars and Numeric & shows V3 jump pills
   await win.locator('.tina-sb-row', { hasText: '监视' }).click()
+  await expect(win.locator('.tina-monitor-jumps .tina-jump-pill')).toHaveCount(4)
   await win.getByRole('button', { name: /数值/ }).click()
   await expect(page.locator('.mac-mb-tina')).toContainText('CPU 42%')
   await win.getByRole('button', { name: /条形/ }).click()
   await expect(page.locator('.mac-mb-tina .tina-bar-gauge').first()).toBeVisible()
 
-  // Features page: Install All populates exact 9 groups & 87 rows matching real Tina
-  await win.getByRole('button', { name: '功能', exact: true }).click()
+  // Features page: Install All populates exact V3 4 sections & 17 rows matching real Tina 3.24+
+  await win.locator('.tina-sb-row', { hasText: '功能与权限' }).click()
   await win.getByRole('button', { name: '全部安装' }).click()
   await expect(win).toContainText('已安装 98 项')
-  await expect(win.locator('.tina-sb-group')).toHaveCount(9)
-  await expect(win.locator('.tina-sb-row')).toHaveCount(87)
-  // Verify a newly installed feature appears in the left sidebar and opens its live demo
-  await win.locator('.tina-sb-row', { hasText: '端口管理' }).click()
+  await expect(win.locator('.tina-sb-group')).toHaveCount(4)
+  await expect(win.locator('.tina-sb-row')).toHaveCount(17)
+
+  // Open Management Tools workspace, pin Port Manager to sidebar, and verify its live demo
+  await win.locator('.tina-sb-row', { hasText: '管理工具' }).click()
+  await expect(win).toContainText('开发与运维')
+  await win.locator('.tina-pin-btn[aria-label="固定 端口管理器"]').click()
+  await expect(win.locator('.tina-sb-group')).toHaveCount(5)
+  await expect(win.locator('.tina-sb-row')).toHaveCount(18)
+  await win.locator('.tina-sb-group[data-section="pinned"] .tina-sb-row', { hasText: '端口管理器' }).click()
   await expect(win).toContainText(':3000')
-  await win.getByRole('button', { name: '功能', exact: true }).click()
+
+  // Domain hub overview legend card (Sound domain)
+  await win.locator('.tina-sb-row', { hasText: '声音' }).click()
+  await expect(win).toContainText('本领域概览')
+
+  // Battery preset (monitorCPU/Memory/Power) hides empty Pinned, Workspace, and Preferences sections (2 groups, 7 rows)
+  await win.locator('.tina-sb-row', { hasText: '功能与权限' }).click()
   await win.getByRole('button', { name: /电池与安静/ }).click()
   await expect(win).toContainText('已安装 3 项')
-  // Re-install TOTP so it appears in the sidebar for the TOTP pane check
-  await win.getByRole('button', { name: '全部安装' }).click()
+  await expect(win.locator('.tina-sb-group')).toHaveCount(2)
+  await expect(win.locator('.tina-sb-row')).toHaveCount(7)
 
-  // Open TOTP pane and run Import Backup demo
-  await win.locator('.tina-sb-row', { hasText: '验证码' }).click()
+  // Re-install All restores the pinned Port Manager entry automatically; open TOTP via Management Tools workspace
+  await win.getByRole('button', { name: '全部安装' }).click()
+  await expect(win.locator('.tina-sb-group')).toHaveCount(5)
+  await expect(win.locator('.tina-sb-row')).toHaveCount(18)
+  await win.locator('.tina-sb-row', { hasText: '管理工具' }).click()
+  await win.locator('.tina-domain-main', { hasText: '验证码' }).click()
   await expect(win.locator('.mac-totp-row')).toHaveCount(3)
   await win.getByRole('button', { name: '导入备份' }).click()
   await expect(win.locator('.mac-totp-row')).toHaveCount(4)
   await expect(page.locator('.mac-hud')).toContainText('已导入示例验证码')
+
+  // About page links to What's New and Support inline
+  await win.locator('.tina-sb-row', { hasText: '关于' }).click()
+  await win.locator('.tina-about-link-btn', { hasText: '新功能' }).click()
+  await expect(win).toContainText('v3.24.1')
 
   // Close window with red traffic light
   await win.locator('.mac-traffic .t-close').click()

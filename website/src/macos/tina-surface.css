@@ -1001,6 +1001,277 @@
   color: #fff;
 }
 
+/* Settings V3: Core header, Pinned items, Workspace, Domain Hubs & Legend Card */
+.tina-sb-group-label {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+  color: var(--ts-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.tina-tb-pin-btn[aria-pressed='true'] {
+  color: var(--ts-accent);
+  background: var(--ts-accent-soft);
+}
+
+.tina-sb-pin-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 7px;
+}
+
+.tina-sb-pin-wrap[data-dragging='true'] {
+  opacity: 0.45;
+}
+
+.tina-sb-pin-wrap[data-drop-target='true'] {
+  box-shadow: inset 0 2px 0 0 var(--ts-accent);
+}
+
+.tina-sb-pin-wrap .tina-sb-row {
+  flex: 1;
+  min-width: 0;
+  padding-right: 54px;
+}
+
+.tina-sb-pin-wrap .tina-sb-row span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tina-sb-pin-actions {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  opacity: 0;
+  transition: opacity 0.14s ease;
+}
+
+.tina-sb-pin-wrap:hover .tina-sb-pin-actions,
+.tina-sb-pin-wrap:focus-within .tina-sb-pin-actions {
+  opacity: 1;
+}
+
+.tina-sb-pin-act {
+  width: 17px;
+  height: 17px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--ts-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+}
+
+.tina-sb-pin-act:hover:not(:disabled) {
+  background: var(--ts-chip-hover);
+  color: var(--ts-text);
+}
+
+.tina-sb-pin-act:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.tina-sb-pin-wrap[data-active='true'] .tina-sb-pin-act {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.tina-sb-pin-wrap[data-active='true'] .tina-sb-pin-act:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.tina-limit-banner {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--ts-accent-soft);
+  color: var(--ts-text);
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tina-legend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 4px;
+}
+
+.tina-legend-item {
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ts-text);
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.tina-legend-item:hover {
+  background: var(--ts-chip);
+}
+
+.tina-legend-item span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.tina-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ts-toggle-off);
+  flex: none;
+}
+
+.tina-status-dot[data-on='true'] {
+  background: var(--ts-accent);
+}
+
+.tina-domain-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 2px;
+}
+
+.tina-domain-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.tina-domain-main:hover {
+  background: var(--ts-chip);
+}
+
+.tina-domain-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--ts-muted);
+  white-space: nowrap;
+  flex: none;
+}
+
+.tina-pin-btn {
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ts-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: none;
+}
+
+.tina-pin-btn:hover {
+  background: var(--ts-chip);
+  color: var(--ts-text);
+}
+
+.tina-pin-btn[aria-pressed='true'] {
+  color: var(--ts-accent);
+  background: var(--ts-accent-soft);
+}
+
+.tina-monitor-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.tina-jump-pill {
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 99px;
+  border: 0.5px solid var(--ts-border);
+  background: var(--ts-card);
+  color: var(--ts-text);
+  font-size: 11px;
+  font-weight: 550;
+  cursor: pointer;
+}
+
+.tina-jump-pill:hover {
+  background: var(--ts-accent-soft);
+  border-color: var(--ts-accent);
+  color: var(--ts-accent);
+}
+
+.tina-sb-search-badge {
+  margin-left: auto;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--ts-chip);
+  color: var(--ts-muted);
+  flex: none;
+}
+
+.tina-sb-row[aria-current='page'] .tina-sb-search-badge {
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+}
+
+.tina-about-link-btn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 4px 6px;
+  margin: -4px -6px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.tina-about-link-btn:hover {
+  background: var(--ts-chip);
+}
+
 @media (max-width: 720px) {
   .tina-settings-split {
     grid-template-columns: 1fr;

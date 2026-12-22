@@ -23,6 +23,8 @@ struct SettingsNavigationStrings {
     let soundDomainDescription: String
     let pinAction: String
     let unpinAction: String
+    let movePinUp: String
+    let movePinDown: String
     let pinLimitReached: String
     let overviewTitle: String
     let openSettings: String
@@ -46,6 +48,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "Clipboard history, Finder actions, Shelf, and URL cleanup.",
                 soundDomainDescription: "Per-app volume, output switching, captions, and audio controls.",
                 pinAction: "Pin to Sidebar", unpinAction: "Unpin from Sidebar",
+                movePinUp: "Move Up", movePinDown: "Move Down",
                 pinLimitReached: "Up to 8 pinned items. Unpin one to add another.",
                 overviewTitle: "Overview", openSettings: "Open Settings",
                 statusEnabled: "On", statusOff: "Off")
@@ -64,6 +67,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "Klembordgeschiedenis, Finder-acties, Plank en URL-opschoning.",
                 soundDomainDescription: "Volume per app, uitvoer wisselen, ondertitels en geluidsregeling.",
                 pinAction: "Zet vast in navigatiekolom", unpinAction: "Maak los uit navigatiekolom",
+                movePinUp: "Omhoog verplaatsen", movePinDown: "Omlaag verplaatsen",
                 pinLimitReached: "Maximaal 8 vastgezette items. Maak er eerst een los.",
                 overviewTitle: "Overzicht", openSettings: "Open instellingen",
                 statusEnabled: "Aan", statusOff: "Uit")
@@ -82,6 +86,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "Histórico da área de transferência, ações do Finder, Prateleira e limpeza de URL.",
                 soundDomainDescription: "Volume por app, troca de saída, legendas e controles de áudio.",
                 pinAction: "Fixar na Barra Lateral", unpinAction: "Desafixar da Barra Lateral",
+                movePinUp: "Mover para Cima", movePinDown: "Mover para Baixo",
                 pinLimitReached: "Até 8 itens fixados. Desafixe um para adicionar outro.",
                 overviewTitle: "Visão Geral", openSettings: "Abrir Ajustes",
                 statusEnabled: "Ativo", statusOff: "Desativado")
@@ -100,6 +105,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "Pano geçmişi, Finder eylemleri, Raf ve URL temizleme.",
                 soundDomainDescription: "Uygulama başına ses, çıkış değiştirme, altyazılar ve ses kontrolleri.",
                 pinAction: "Kenar Çubuğuna Sabitle", unpinAction: "Kenar Çubuğundan Kaldır",
+                movePinUp: "Yukarı Taşı", movePinDown: "Aşağı Taşı",
                 pinLimitReached: "En fazla 8 sabitlenmiş öğe. Yenisini eklemek için birini kaldırın.",
                 overviewTitle: "Genel Bakış", openSettings: "Ayarları Aç",
                 statusEnabled: "Açık", statusOff: "Kapalı")
@@ -118,6 +124,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "История буфера обмена, действия Finder, Полка и очистка URL.",
                 soundDomainDescription: "Громкость приложений, переключение выхода, субтитры и звук.",
                 pinAction: "Закрепить в боковом меню", unpinAction: "Открепить из бокового меню",
+                movePinUp: "Переместить вверх", movePinDown: "Переместить вниз",
                 pinLimitReached: "Не более 8 закреплённых пунктов. Сначала открепите один.",
                 overviewTitle: "Обзор", openSettings: "Открыть настройки",
                 statusEnabled: "Вкл.", statusOff: "Выкл.")
@@ -136,6 +143,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "Historial del portapapeles, acciones de Finder, Estante y limpieza de URL.",
                 soundDomainDescription: "Volumen por app, cambio de salida, subtítulos y controles de audio.",
                 pinAction: "Fijar en la barra lateral", unpinAction: "Quitar de la barra lateral",
+                movePinUp: "Subir", movePinDown: "Bajar",
                 pinLimitReached: "Hasta 8 elementos fijados. Quita uno para añadir otro.",
                 overviewTitle: "Resumen", openSettings: "Abrir ajustes",
                 statusEnabled: "Activo", statusOff: "Desactivado")
@@ -154,6 +162,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "Historial del porta-retalls, accions del Finder, Prestatge i neteja d’URL.",
                 soundDomainDescription: "Volum per app, canvi de sortida, subtítols i controls d’àudio.",
                 pinAction: "Fixa a la barra lateral", unpinAction: "Desfixa de la barra lateral",
+                movePinUp: "Puja", movePinDown: "Baixa",
                 pinLimitReached: "Fins a 8 elements fixats. Desfixa’n un per afegir-ne un altre.",
                 overviewTitle: "Resum", openSettings: "Obre la configuració",
                 statusEnabled: "Activat", statusOff: "Desactivat")
@@ -172,6 +181,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "História schránky, akcie Findera, Polička a čistenie URL.",
                 soundDomainDescription: "Hlasitosť aplikácií, prepínanie výstupu, titulky a ovládanie zvuku.",
                 pinAction: "Pripnúť do panela", unpinAction: "Odopnúť z panela",
+                movePinUp: "Posunúť nahor", movePinDown: "Posunúť nadol",
                 pinLimitReached: "Najviac 8 pripnutých položiek. Najprv jednu odopnite.",
                 overviewTitle: "Prehľad", openSettings: "Otvoriť nastavenia",
                 statusEnabled: "Zapnuté", statusOff: "Vypnuté")
@@ -190,6 +200,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "Historie schránky, akce Finderu, Polička a čištění URL.",
                 soundDomainDescription: "Hlasitost aplikací, přepínání výstupu, titulky a ovládání zvuku.",
                 pinAction: "Připnout do panelu", unpinAction: "Odepnout z panelu",
+                movePinUp: "Posunout nahoru", movePinDown: "Posunout dolů",
                 pinLimitReached: "Nejvíce 8 připnutých položek. Nejprve jednu odepněte.",
                 overviewTitle: "Přehled", openSettings: "Otevřít nastavení",
                 statusEnabled: "Zapnuto", statusOff: "Vypnuto")
@@ -208,6 +219,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "Zwischenablage, Finder-Aktionen, Ablage und URL-Bereinigung.",
                 soundDomainDescription: "Lautstärke pro App, Ausgabegerät, Untertitel und Audiosteuerung.",
                 pinAction: "In Seitenleiste anheften", unpinAction: "Aus Seitenleiste lösen",
+                movePinUp: "Nach oben", movePinDown: "Nach unten",
                 pinLimitReached: "Maximal 8 angeheftete Einträge. Löse erst einen.",
                 overviewTitle: "Übersicht", openSettings: "Einstellungen öffnen",
                 statusEnabled: "Ein", statusOff: "Aus")
@@ -226,6 +238,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "Historique du presse-papiers, actions Finder, Étagère et nettoyage d’URL.",
                 soundDomainDescription: "Volume par app, sortie audio, sous-titres et commandes sonores.",
                 pinAction: "Épingler à la barre latérale", unpinAction: "Retirer de la barre latérale",
+                movePinUp: "Monter", movePinDown: "Descendre",
                 pinLimitReached: "8 éléments épinglés maximum. Retirez-en un d’abord.",
                 overviewTitle: "Aperçu", openSettings: "Ouvrir les réglages",
                 statusEnabled: "Activé", statusOff: "Désactivé")
@@ -244,6 +257,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "Cronologia appunti, azioni Finder, Mensola e pulizia URL.",
                 soundDomainDescription: "Volume per app, cambio uscita, sottotitoli e controlli audio.",
                 pinAction: "Fissa nella barra laterale", unpinAction: "Rimuovi dalla barra laterale",
+                movePinUp: "Sposta su", movePinDown: "Sposta giù",
                 pinLimitReached: "Massimo 8 elementi fissati. Rimuovine uno prima.",
                 overviewTitle: "Panoramica", openSettings: "Apri impostazioni",
                 statusEnabled: "Attivo", statusOff: "Disattivo")
@@ -262,6 +276,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "クリップボード履歴、Finder 操作、シェルフ、URL クリーンアップ。",
                 soundDomainDescription: "アプリ別音量、出力切替、ライブキャプション、オーディオ設定。",
                 pinAction: "サイドバーにピン留め", unpinAction: "ピン留めを解除",
+                movePinUp: "上へ移動", movePinDown: "下へ移動",
                 pinLimitReached: "ピン留めは最大 8 件までです。先に 1 件解除してください。",
                 overviewTitle: "概要", openSettings: "設定を開く",
                 statusEnabled: "オン", statusOff: "オフ")
@@ -280,6 +295,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "클립보드 기록, Finder 작업, 선반 및 URL 정리.",
                 soundDomainDescription: "앱별 볼륨, 출력 전환, 실시간 자막 및 오디오 제어.",
                 pinAction: "사이드바에 고정", unpinAction: "사이드바에서 고정 해제",
+                movePinUp: "위로 이동", movePinDown: "아래로 이동",
                 pinLimitReached: "최대 8개까지 고정할 수 있습니다. 먼저 하나를 해제하세요.",
                 overviewTitle: "개요", openSettings: "설정 열기",
                 statusEnabled: "켬", statusOff: "끔")
@@ -298,6 +314,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "Історія буфера обміну, дії Finder, Полиця й очищення URL.",
                 soundDomainDescription: "Гучність програм, перемикання виходу, субтитри та керування звуком.",
                 pinAction: "Закріпити на бічній панелі", unpinAction: "Відкріпити з бічної панелі",
+                movePinUp: "Перемістити вгору", movePinDown: "Перемістити вниз",
                 pinLimitReached: "Не більше 8 закріплених елементів. Спершу відкріпіть один.",
                 overviewTitle: "Огляд", openSettings: "Відкрити налаштування",
                 statusEnabled: "Увімк.", statusOff: "Вимк.")
@@ -316,6 +333,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "剪贴板历史、访达增强、暂存架与链接清理。",
                 soundDomainDescription: "各 App 音量混音、音频设备切换、实时字幕与音效控制。",
                 pinAction: "固定到侧栏", unpinAction: "取消固定",
+                movePinUp: "上移", movePinDown: "下移",
                 pinLimitReached: "最多可固定 8 项，请先取消一项后再添加。",
                 overviewTitle: "本领域概览", openSettings: "前往设置",
                 statusEnabled: "已开启", statusOff: "未开启")
@@ -334,6 +352,7 @@ struct SettingsNavigationStrings {
                 filesDomainDescription: "剪貼簿記錄、Finder 增強、暫存架與連結清理。",
                 soundDomainDescription: "各 App 音量混音、音訊裝置切換、即時字幕與音效控制。",
                 pinAction: "釘選至側邊欄", unpinAction: "取消釘選",
+                movePinUp: "上移", movePinDown: "下移",
                 pinLimitReached: "最多可釘選 8 個項目，請先取消一項再新增。",
                 overviewTitle: "本領域概覽", openSettings: "前往設定",
                 statusEnabled: "已開啟", statusOff: "未開啟")

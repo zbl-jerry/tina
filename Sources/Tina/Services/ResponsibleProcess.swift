@@ -12,6 +12,7 @@ enum ResponsibleProcess {
         let cache = NSCache<NSString, NSImage>()
         cache.countLimit = 80
         cache.totalCostLimit = ImageThumbnailer.estimatedBitmapCost(pointSize: 32) * 80
+        AppMemoryPressure.register(cache: cache, id: "responsible-process-icons")
         return cache
     }()
 

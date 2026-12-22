@@ -344,7 +344,7 @@ extension AppFeature {
              .cleaner, .uninstaller, .homebrew, .appUpdates, .screenshot, .cameraPreview, .scratchpad,
              .commandBar, .screenRecorder, .wallpaper, .killProcess, .portManager, .hostsProfiles,
              .totpAuthenticator, .launchpad, .macSettings,
-             .totpAuthenticator, .launchpad, .launchItems, .inputRemapping, .usageStats, .appRepair, .automation,
+             .launchItems, .inputRemapping, .usageStats, .appRepair, .automation,
              .monitorCPU, .monitorGPU, .monitorMemory, .monitorNetwork, .monitorDisk, .monitorPower,
              .connectedDevices, .fanControl:
             return []
@@ -456,7 +456,7 @@ extension AppFeature {
              .scratchpad, .wallpaper, .monitorGPU, .monitorNetwork, .connectedDevices, .fanControl,
              .chargeLimit, .killProcess,
              .portManager, .hostsProfiles, .totpAuthenticator, .launchpad, .autoInputSource, .macSettings,
-             .portManager, .hostsProfiles, .totpAuthenticator, .launchpad, .autoInputSource, .launchItems, .inputRemapping, .usageStats, .appRepair, .automation,
+             .launchItems, .inputRemapping, .usageStats, .appRepair, .automation,
              // Each app gets the ordinary quit request it would from its own menu.
              .quitApps, .menuBarOrganizer:
             return []
