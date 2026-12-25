@@ -1355,6 +1355,21 @@ enum UpdateFeatureTests {
         // a rename cannot leave the checker asking a repository that is gone.
         suite.expect(AppInfo.repositoryPath == "zbl-jerry/tina",
                      "update checks ask the repository the app is built from")
+        let stableCheck = UpdateServiceSupport.checkRequest(repository: AppInfo.repositoryPath,
+                                                             includeBetaUpdates: false, version: "3.25.0")
+        suite.expect(stableCheck.url?.absoluteString == "https://api.github.com/repos/zbl-jerry/tina/releases/latest",
+                     "a stable update check asks the repository's latest release endpoint")
+        suite.expect(stableCheck.value(forHTTPHeaderField: "User-Agent") == "Tina/3.25.0"
+                        && stableCheck.value(forHTTPHeaderField: "Accept") == "application/vnd.github+json",
+                     "the update check keeps its GitHub API headers")
+        let betaCheck = UpdateServiceSupport.checkRequest(repository: AppInfo.repositoryPath,
+                                                          includeBetaUpdates: true, version: "3.25.0-beta.1")
+        suite.expect(betaCheck.url?.absoluteString == "https://api.github.com/repos/zbl-jerry/tina/releases?per_page=10",
+                     "a beta update check lists releases from the repository")
+        suite.expect(stableCheck.timeoutInterval == UpdateServiceSupport.checkRequestTimeout
+                        && UpdateServiceSupport.checkRequestTimeout > 0
+                        && UpdateServiceSupport.checkRequestTimeout <= 15,
+                     "the update check bounds its request timeout below URLSession's 60 s default")
         suite.expect(UpdateServiceSupport.checkFailureReason(error: nil, statusCode: 404) == "HTTP 404",
                      "a rejected response reports its HTTP status")
         suite.expect(UpdateServiceSupport.checkFailureReason(error: nil, statusCode: 403) == "HTTP 403",

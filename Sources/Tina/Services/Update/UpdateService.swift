@@ -118,14 +118,9 @@ final class UpdateService: ObservableObject {
         if case .installing = state { return }
         state = .checking
 
-        let endpoint = includeBetaUpdates
-            ? "https://api.github.com/repos/\(repository)/releases?per_page=10"
-            : "https://api.github.com/repos/\(repository)/releases/latest"
-
-        var request = URLRequest(url: URL(string: endpoint)!)
-        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
-        request.setValue("Tina/\(AppInfo.version)", forHTTPHeaderField: "User-Agent")
-        request.cachePolicy = .reloadIgnoringLocalCacheData
+        let request = UpdateServiceSupport.checkRequest(repository: repository,
+                                                         includeBetaUpdates: includeBetaUpdates,
+                                                         version: AppInfo.version)
 
         var checkSpan = AppPerf.begin(.update, "checkUpdate", thresholdMs: 5_000, context: "manual=\(manual)", tracksMainOperation: false)
         URLSession.shared.dataTask(with: request) { [weak self] data, response, error in
