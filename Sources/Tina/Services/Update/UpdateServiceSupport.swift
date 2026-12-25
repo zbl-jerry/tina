@@ -134,6 +134,26 @@ enum UpdateServiceSupport {
         return candidateVersion > currentVersion
     }
 
+    // MARK: - Check Request
+
+    /// Bound for the release check request. URLSession's default 60 s kept a
+    /// slow network in `.checking` for over 20 s (issue #170), blocking a
+    /// manual retry; a shorter timeout surfaces `.failed` while retry works.
+    static let checkRequestTimeout: TimeInterval = 15
+
+    static func checkRequest(repository: String, includeBetaUpdates: Bool,
+                             version: String) -> URLRequest {
+        let endpoint = includeBetaUpdates
+            ? "https://api.github.com/repos/\(repository)/releases?per_page=10"
+            : "https://api.github.com/repos/\(repository)/releases/latest"
+        var request = URLRequest(url: URL(string: endpoint)!)
+        request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        request.setValue("Tina/\(version)", forHTTPHeaderField: "User-Agent")
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = checkRequestTimeout
+        return request
+    }
+
     // MARK: - Check Failure
 
     /// The readable reason shown after "Couldn't check". GitHub answers a
