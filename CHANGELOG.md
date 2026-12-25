@@ -11,6 +11,16 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.25.1] - 2026-12-26
+
+### Changed
+- Main-thread diagnostics only attribute a hitch to a completed operation that lasted at least 40 ms and a quarter of the stall, reporting `unknown` instead of a misleading short operation name.
+- Update checks time out after 15 seconds instead of waiting up to a minute, so a slow network shows a failure you can retry.
+
+### Fixed
+- Usage Stats saves its aggregates on a background queue, so a slow disk or memory-pressure episode no longer blocks the main thread for several seconds.
+- System Monitor retries a failed disk metadata lookup after 30 seconds instead of reusing a blank disk identity for up to an hour, and keeps the mount-table BSD name and whole-disk I/O counters while metadata is missing.
+
 ## [3.25.0] - 2026-12-22
 
 ### Added
