@@ -29,14 +29,19 @@ final class UsageStatsStore: ObservableObject {
 
     @Published private(set) var days: [UsageStatsDay] = []
 
+    private static let persistQueue = DispatchQueue(label: "com.tina.utils.usage-stats-persist",
+                                                    qos: .utility)
+
     private let fileURL: URL?
+    private let persistQueue: DispatchQueue
     private let calendar = Calendar.current
     private let lock = NSLock()
     private var dirty = false
     private var lastWrite = Date.distantPast
 
-    init(fileURL: URL? = UsageStatsStore.defaultFileURL()) {
+    init(fileURL: URL? = UsageStatsStore.defaultFileURL(), persistQueue: DispatchQueue? = nil) {
         self.fileURL = fileURL
+        self.persistQueue = persistQueue ?? Self.persistQueue
         load()
     }
 
@@ -79,14 +84,17 @@ final class UsageStatsStore: ObservableObject {
         if changed { trimAndPersist(now: observedAt ?? now) }
     }
 
-    /// Forces the pending aggregates to disk (quit, feature off, tests).
+    /// Forces the pending aggregates to disk (quit, feature off, tests) and
+    /// waits for the queued write, so the snapshot is durable before returning.
     func flush() {
         persist(force: true)
+        persistQueue.sync {}
     }
 
     func clear() {
         lock.lock(); days = []; dirty = true; lock.unlock()
         persist(force: true)
+        persistQueue.sync {}
     }
 
     /// Newest first, for the UI.
@@ -117,6 +125,9 @@ final class UsageStatsStore: ObservableObject {
         if shouldWrite { persist(force: false) }
     }
 
+    /// Snapshots the aggregates under the lock and encodes/writes them on a
+    /// serial background queue. A stalled disk or memory-pressure episode then
+    /// never blocks the caller (issue #167); `flush()` waits for the queue.
     private func persist(force: Bool) {
         lock.lock()
         let snapshot = days
@@ -124,10 +135,12 @@ final class UsageStatsStore: ObservableObject {
         dirty = false
         lastWrite = Date()
         lock.unlock()
-        guard wrote, let fileURL,
-              let data = try? JSONEncoder().encode(snapshot) else { return }
-        _ = PrivateFileStore.createDirectory(at: fileURL.deletingLastPathComponent())
-        _ = PrivateFileStore.write(data, to: fileURL)
+        guard wrote, let fileURL else { return }
+        persistQueue.async {
+            guard let data = try? JSONEncoder().encode(snapshot) else { return }
+            _ = PrivateFileStore.createDirectory(at: fileURL.deletingLastPathComponent())
+            _ = PrivateFileStore.write(data, to: fileURL)
+        }
     }
 
     private func load() {
