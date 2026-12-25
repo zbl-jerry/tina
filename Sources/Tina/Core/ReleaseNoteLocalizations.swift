@@ -52,6 +52,11 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.25.1
+        "Main-thread diagnostics only attribute a hitch to a completed operation that lasted at least 40 ms and a quarter of the stall, reporting unknown instead of a misleading short operation name.": "主线程诊断仅在已完成操作的耗时至少达到 40 毫秒且不少于卡顿总时长的四分之一时才将其归因，否则标记为 `unknown`，不再显示误导性的短操作名称。",
+        "Update checks time out after 15 seconds instead of waiting up to a minute, so a slow network shows a failure you can retry.": "检查更新的超时时间缩短为 15 秒（原先最长等待一分钟），网络缓慢时会直接提示失败并允许重试。",
+        "Usage Stats saves its aggregates on a background queue, so a slow disk or memory-pressure episode no longer blocks the main thread for several seconds.": "使用统计改为在后台队列保存聚合数据，磁盘缓慢或内存压力升高时不再阻塞主线程数秒。",
+        "System Monitor retries a failed disk metadata lookup after 30 seconds instead of reusing a blank disk identity for up to an hour, and keeps the mount-table BSD name and whole-disk I/O counters while metadata is missing.": "系统监视器在磁盘元数据查询失败后 30 秒重试，而不再复用空白磁盘标识长达一小时；元数据缺失期间仍保留挂载表中的 BSD 名称和整盘 I/O 计数。",
         // 3.25.0
         "Pinned items in the Settings sidebar can be reordered with drag and drop or with Move Up and Move Down in the context menu.": "设置侧栏中的固定项现可通过拖放或右键菜单中的「上移」「下移」调整顺序。",
         "Tina no longer spends launch time prewarming the app switcher panel, so startup stays responsive while the first ⌘Tab remains instant.": "启动时不再为预热应用切换器面板而阻塞，启动更流畅，首次 ⌘Tab 仍可即时响应。",
@@ -401,6 +406,11 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.25.1
+        "Main-thread diagnostics only attribute a hitch to a completed operation that lasted at least 40 ms and a quarter of the stall, reporting unknown instead of a misleading short operation name.": "主執行緒診斷僅在已完成操作的耗時至少達到 40 毫秒且不少於卡頓總時長的四分之一時才將其歸因，否則標記為 `unknown`，不再顯示具誤導性的短操作名稱。",
+        "Update checks time out after 15 seconds instead of waiting up to a minute, so a slow network shows a failure you can retry.": "檢查更新的逾時時間縮短為 15 秒（原先最長等待一分鐘），網路緩慢時會直接提示失敗並允許重試。",
+        "Usage Stats saves its aggregates on a background queue, so a slow disk or memory-pressure episode no longer blocks the main thread for several seconds.": "使用統計改為在背景佇列儲存彙總資料，磁碟緩慢或記憶體壓力升高時不再阻塞主執行緒數秒。",
+        "System Monitor retries a failed disk metadata lookup after 30 seconds instead of reusing a blank disk identity for up to an hour, and keeps the mount-table BSD name and whole-disk I/O counters while metadata is missing.": "系統監視器在磁碟中繼資料查詢失敗後 30 秒重試，而不再重複使用空白磁碟識別長達一小時；中繼資料缺失期間仍保留掛載表中的 BSD 名稱與整盤 I/O 計數。",
         // 3.25.0
         "Pinned items in the Settings sidebar can be reordered with drag and drop or with Move Up and Move Down in the context menu.": "設定側邊欄中的釘選項目現可透過拖放或右鍵選單中的「上移」「下移」調整順序。",
         "Tina no longer spends launch time prewarming the app switcher panel, so startup stays responsive while the first ⌘Tab remains instant.": "啟動時不再為預熱應用程式切換器面板而阻塞，啟動更流暢，首次 ⌘Tab 仍可即時回應。",
