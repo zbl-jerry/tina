@@ -160,7 +160,7 @@ final class RuntimeWatchdog {
 
         hitchCount += 1
         if elapsedMs > maxHitchMs { maxHitchMs = elapsedMs }
-        let attribution = AppPerf.watchdogMainOperation
+        let attribution = AppPerf.watchdogMainOperation(hitchMs: elapsedMs)
         let op = attribution?.display ?? "unknown"
         let rateKey = attribution?.key ?? "unknown"
         let formatted = String(format: "%.1fms", locale: Locale(identifier: "en_US_POSIX"), elapsedMs)

@@ -245,14 +245,14 @@ enum DiagnosticsTests {
             defer { AppPerf.resetStats() }
 
             AppPerf.beginMainRunLoopTurn()
-            suite.expect(AppPerf.watchdogMainOperation == nil,
+            suite.expect(AppPerf.watchdogMainOperation(hitchMs: 150) == nil,
                          "fresh run-loop turn starts with no attributed operation")
 
             AppPerf.measure(.perf, "shortTurnOp", thresholdMs: 10_000) {
                 _ = 1 + 1
             }
             AppPerf.measure(.lifecycle, "dominantTurnOp", thresholdMs: 10_000) {
-                Thread.sleep(forTimeInterval: 0.008)
+                Thread.sleep(forTimeInterval: 0.045)
             }
             let bgDone = DispatchSemaphore(value: 0)
             DispatchQueue.global().async {
@@ -263,20 +263,42 @@ enum DiagnosticsTests {
             }
             bgDone.wait()
 
-            let attributed = AppPerf.watchdogMainOperation
+            let attributed = AppPerf.watchdogMainOperation(hitchMs: 150)
             suite.expect(attributed?.key == "lifecycle.dominantTurnOp",
                          "completed main-thread turn must attribute to its longest main-thread span (got \(attributed?.key ?? "nil"))")
             suite.expect(attributed?.display.hasPrefix("lifecycle.dominantTurnOp(") == true,
                          "completed span attribution must include rounded duration")
 
             var active = AppPerf.begin(.menubar, "stillRunning", thresholdMs: 10_000)
-            suite.expect(AppPerf.watchdogMainOperation?.key == "menubar.stillRunning",
+            suite.expect(AppPerf.watchdogMainOperation(hitchMs: 150)?.key == "menubar.stillRunning",
                          "an active main-thread span takes precedence over earlier completed spans in the turn")
             active.end()
 
             AppPerf.beginMainRunLoopTurn()
-            suite.expect(AppPerf.watchdogMainOperation == nil,
+            suite.expect(AppPerf.watchdogMainOperation(hitchMs: 150) == nil,
                          "starting the next run-loop turn clears completed-operation attribution")
+        }
+
+        suite.run("watchdog attribution withholds completed spans too short to explain the hitch") {
+            AppPerf.resetStats()
+            defer { AppPerf.resetStats() }
+
+            AppPerf.beginMainRunLoopTurn()
+            AppPerf.measure(.switcher, "instantRefresh", thresholdMs: 10_000) {
+                _ = 1 + 1
+            }
+            suite.expect(AppPerf.watchdogMainOperation(hitchMs: 426) == nil,
+                         "a 0 ms completed span must not explain a 426 ms hitch (reports unknown instead)")
+
+            AppPerf.beginMainRunLoopTurn()
+            AppPerf.measure(.switcher, "mediumRefresh", thresholdMs: 10_000) {
+                Thread.sleep(forTimeInterval: 0.045)
+            }
+            let proportional = AppPerf.watchdogMainOperation(hitchMs: 150)
+            suite.expect(proportional?.key == "switcher.mediumRefresh",
+                         "a completed span at or above a quarter of the hitch still explains it (got \(proportional?.key ?? "nil"))")
+            suite.expect(AppPerf.watchdogMainOperation(hitchMs: 1_300) == nil,
+                         "the same span does not explain a hang more than four times longer than itself")
         }
 
         suite.run("stage breakdown evaluates lazily on slow spans and ranks top stages") {
