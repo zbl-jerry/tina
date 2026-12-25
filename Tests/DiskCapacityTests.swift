@@ -45,13 +45,14 @@ enum DiskCapacityTests {
         static var volumes: [URL] = []
         static var importantReads: [String] = []
         static var metadataReads = 0
+        static var metadataFailure = false
         static let metadataRefreshInterval: TimeInterval = 30
         static let backgroundMetadataRefreshInterval: TimeInterval = 3600
         var metadataCache: [String: (metadata: Sampler.DiskMetadata, updatedAt: TimeInterval, isFull: Bool)] = [:]
 
-        static func diskutilInfo(for path: String) -> Sampler.DiskMetadata {
+        static func diskutilInfo(for path: String) -> Sampler.DiskMetadata? {
             metadataReads += 1
-            return Sampler.DiskMetadata()
+            return metadataFailure ? nil : Sampler.DiskMetadata()
         }
         static func statfsIdentity(for path: String) -> (bsdName: String?, fileSystemType: String?) {
             ("disk4s1", path == "/" ? "apfs" : "exfat")
@@ -79,6 +80,7 @@ enum DiskCapacityTests {
             Fixture.volumes = []
             Fixture.importantReads = []
             Fixture.metadataReads = 0
+            Fixture.metadataFailure = false
         }
         let sampler = Sampler()
         var external = URL()
@@ -179,6 +181,29 @@ enum DiskCapacityTests {
         suite.expect(lowDisk(sample([external])) == nil, "the existing 10 GB minimum volume size is preserved")
         external.values.volumeTotalCapacity = 0
         suite.expect(sample([external]).isEmpty, "a zero total is not a measurable volume")
+
+        // A failed diskutil lookup must not be reused as a full identity for an
+        // hour: it retries on the normal refresh interval and keeps the
+        // mount-table BSD name meanwhile (issue #168).
+        external.values.volumeTotalCapacity = 1_000_000_000_000
+        external.values.volumeAvailableCapacity = 900_000_000_000
+        external.values.volumeAvailableCapacityForImportantUsage = nil
+        sampler.metadataCache.removeAll()
+        Fixture.metadataFailure = true
+        Fixture.metadataReads = 0
+        let failed = sample([external])
+        suite.expect(Fixture.metadataReads == 1 && failed.devices.first?.bsdName == "disk4s1",
+                     "a failed diskutil lookup falls back to the mount-table BSD name")
+        _ = sample([external])
+        suite.expect(Fixture.metadataReads == 1,
+                     "a failed lookup is reused during the short retry cooldown")
+        for _ in 0..<30 { _ = sample([external]) }
+        suite.expect(Fixture.metadataReads == 2,
+                     "a failed lookup is retried after the refresh interval instead of being kept for the hour-long background cache")
+        Fixture.metadataFailure = false
+        for _ in 0..<31 { _ = sample([external]) }
+        suite.expect(Fixture.metadataReads == 3,
+                     "metadata refreshes again once diskutil recovers")
 
         alertTiming(suite, sample: sample)
         alertVolumes(suite, sample: sample)

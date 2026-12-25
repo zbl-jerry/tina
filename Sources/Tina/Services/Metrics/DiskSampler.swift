@@ -36,8 +36,14 @@ final class DiskSampler {
         let counters = Self.readCounters()
         let devices = Self.mountedVolumes().map { volume -> DiskDeviceReading in
             let metadata = metadata(for: volume, now: now, refresh: refreshMetadata)
-            let wholeDisk = metadata.wholeDisk
-            let counter = Self.bestCounter(from: metadata.ioCounterIDs, counters: counters)
+            // Without diskutil metadata the mount table still names the
+            // device, and an external volume's whole disk carries the IOKit
+            // counters, so a failed lookup degrades instead of blanking IO.
+            let wholeDisk = metadata.wholeDisk ?? Self.physicalWholeDisk(from: volume.bsdName)
+            let counterIDs = metadata.ioCounterIDs.isEmpty
+                ? [wholeDisk, volume.bsdName].compactMap { $0 }
+                : metadata.ioCounterIDs
+            let counter = Self.bestCounter(from: counterIDs, counters: counters)
             let ioCounters = counter?.counters ?? DiskIOCounters()
             let diskID = counter?.id ?? wholeDisk ?? metadata.bsdName ?? volume.mountPath
             let rates = ratesAndTotals(for: diskID, counters: ioCounters, now: now)
@@ -48,7 +54,7 @@ final class DiskSampler {
                                      name: volume.name,
                                      mountPath: volume.mountPath,
                                      volumeUUID: volume.volumeUUID,
-                                     bsdName: metadata.bsdName,
+                                     bsdName: metadata.bsdName ?? volume.bsdName,
                                      wholeDisk: wholeDisk,
                                      ioCounterID: counter?.id,
                                      fileSystem: metadata.fileSystem
@@ -100,26 +106,30 @@ final class DiskSampler {
     }
 
     private func metadata(for volume: MountedVolume, now: TimeInterval, refresh: Bool) -> DiskMetadata {
-        if let cached = metadataCache[volume.mountPath],
-           now - cached.updatedAt < Self.metadataRefreshInterval,
-           cached.isFull || !refresh {
-            return cached.metadata
+        if let cached = metadataCache[volume.mountPath] {
+            if now - cached.updatedAt < Self.metadataRefreshInterval {
+                return cached.metadata
+            }
+            // Panel closed: keep reusing the last full lookup instead of building a
+            // lightweight identity. Synthesized APFS BSD names carry no
+            // IOBlockStorageDriver statistics (they live on the physical store, e.g.
+            // disk0), so a lightweight identity would zero the IO metric and fork
+            // session totals under a new disk ID. Capacity is read separately on
+            // every sample and never falls back to this identity cache, even when
+            // the current free or used count is zero. A background cold start pays
+            // a single diskutil run per volume.
+            if !refresh, cached.isFull,
+               now - cached.updatedAt < Self.backgroundMetadataRefreshInterval {
+                return cached.metadata
+            }
         }
-        // Panel closed: keep reusing the last full lookup instead of building a
-        // lightweight identity. Synthesized APFS BSD names carry no
-        // IOBlockStorageDriver statistics (they live on the physical store, e.g.
-        // disk0), so a lightweight identity would zero the IO metric and fork
-        // session totals under a new disk ID. Capacity is read separately on
-        // every sample and never falls back to this identity cache, even when
-        // the current free or used count is zero. A background cold start pays
-        // a single diskutil run per volume.
-        if !refresh,
-           let cached = metadataCache[volume.mountPath],
-           cached.isFull,
-           now - cached.updatedAt < Self.backgroundMetadataRefreshInterval {
-            return cached.metadata
+        // A failed lookup is cached as a non-full entry, so it is retried after
+        // the normal refresh interval instead of being reused for the hour-long
+        // background interval with a blank BSD name, filesystem and SMART state.
+        guard let metadata = Self.diskutilInfo(for: volume.mountPath) else {
+            metadataCache[volume.mountPath] = (DiskMetadata(), now, false)
+            return DiskMetadata()
         }
-        let metadata = Self.diskutilInfo(for: volume.mountPath)
         metadataCache[volume.mountPath] = (metadata, now, true)
         return metadata
     }
@@ -235,8 +245,8 @@ final class DiskSampler {
         return UInt64(value)
     }
 
-    private static func diskutilInfo(for mountPath: String) -> DiskMetadata {
-        guard let info = runDiskutilInfo(mountPath) else { return DiskMetadata() }
+    private static func diskutilInfo(for mountPath: String) -> DiskMetadata? {
+        guard let info = runDiskutilInfo(mountPath) else { return nil }
         let bsdName = info["DeviceIdentifier"] as? String
         let parentWholeDisk = info["ParentWholeDisk"] as? String
         let physicalStore = (info["APFSPhysicalStores"] as? [[String: Any]])?.first?["APFSPhysicalStore"] as? String

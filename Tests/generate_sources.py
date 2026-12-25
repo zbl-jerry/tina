@@ -1057,7 +1057,8 @@ def main():
                                    "    private func metadata(", "    private func sortVolumes(",
                                    "    private static func mountedVolumes(", "    private static func importantFree(",
                                    "    private static func positiveUInt(_ value: Int?)",
-                                   "    private static func positiveUInt(_ value: Int64?)"])
+                                   "    private static func positiveUInt(_ value: Int64?)",
+                                   "    private static func physicalWholeDisk("])
           + "}\n}\n"
           + declaration(disk_alerts, "struct DiskAlertGate")
           + "extension DiskCapacityTests.Delivery {\n"
