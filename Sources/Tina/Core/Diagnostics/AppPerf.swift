@@ -198,15 +198,26 @@ enum AppPerf {
         lock.withLock { $0.slowestMainOperationInTurn = nil }
     }
 
+    /// A completed span must last a meaningful share of the hitch to explain
+    /// it; otherwise an unrelated short span (often 0 ms, e.g. an instant
+    /// switcher inventory refresh) hides the real blocker behind a misleading
+    /// `op=` in the watchdog line.
+    private static let minimumAttributedSpanMs: Double = 40
+    private static let attributedHitchFraction: Double = 0.25
+
     /// Best main-thread operation attribution for a watchdog hitch reported at
     /// `.beforeWaiting`: prefers any still-active span, otherwise falls back to
-    /// the longest completed main-thread span from the current run-loop turn.
-    static var watchdogMainOperation: MainOperationAttribution? {
+    /// the longest completed main-thread span from the current run-loop turn
+    /// when it lasted at least a quarter of the hitch (and at least 40 ms).
+    static func watchdogMainOperation(hitchMs: Double) -> MainOperationAttribution? {
         lock.withLock { state in
             if let active = state.activeMainOperations.last?.label {
                 return MainOperationAttribution(key: active, display: active)
             }
             guard let completed = state.slowestMainOperationInTurn else { return nil }
+            let minimumMs = max(Self.minimumAttributedSpanMs,
+                                hitchMs * Self.attributedHitchFraction)
+            guard completed.elapsedMs >= minimumMs else { return nil }
             let roundedMs = Int(completed.elapsedMs.rounded())
             return MainOperationAttribution(
                 key: completed.label,
