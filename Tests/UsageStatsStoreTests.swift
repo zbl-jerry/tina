@@ -84,5 +84,24 @@ enum UsageStatsStoreTests {
         store.clear()
         suite.expect(store.days.isEmpty, "clear empties the store")
         suite.expect(UsageStatsStore(fileURL: file).days.isEmpty, "clear persists")
+
+        // Persistence is queued off the calling thread (issue #167): a stalled
+        // queue (here, suspended) never blocks add(), and flush() makes the
+        // snapshot durable once the queue drains.
+        let queuedFile = root.appendingPathComponent("queued-usage.json")
+        let queue = DispatchQueue(label: "com.tina.tests.usage-persist")
+        queue.suspend()
+        var resumed = false
+        defer { if !resumed { queue.resume() } }
+        let queued = UsageStatsStore(fileURL: queuedFile, persistQueue: queue)
+        queued.add(appBundleID: "com.a", seconds: 12, screenOn: true, now: now)
+        suite.expect(!fm.fileExists(atPath: queuedFile.path),
+                     "add returns without writing to disk on the calling thread")
+        queue.resume()
+        resumed = true
+        queued.flush()
+        let flushed = UsageStatsStore(fileURL: queuedFile)
+        suite.expect(flushed.days.first?.appSeconds["com.a"] == 12,
+                     "flush waits for the queued write so the aggregates are durable")
     }
 }
