@@ -11,6 +11,14 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.25.2] - 2026-12-27
+
+### Changed
+- Verification code shortcut failures now appear on the Shortcuts settings page with the account name and a retry button, and the local log records registration, suspension, wake and paste outcomes so a shortcut that stops responding can be diagnosed.
+
+### Fixed
+- Verification code paste shortcuts rebuild their global registrations after sleep, screen unlock and session changes, and whenever the verification code settings page opens, so a shortcut that stopped responding can recover without restarting Tina.
+
 ## [3.25.1] - 2026-12-26
 
 ### Changed

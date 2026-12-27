@@ -52,6 +52,9 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.25.2
+        "Verification code shortcut failures now appear on the Shortcuts settings page with the account name and a retry button, and the local log records registration, suspension, wake and paste outcomes so a shortcut that stops responding can be diagnosed.": "验证码快捷键注册失败现在会显示在「快捷键」设置页面，并列出账户名称和重试按钮；本地日志会记录注册、挂起、唤醒和粘贴结果，便于诊断快捷键无响应的问题。",
+        "Verification code paste shortcuts rebuild their global registrations after sleep, screen unlock and session changes, and whenever the verification code settings page opens, so a shortcut that stopped responding can recover without restarting Tina.": "验证码粘贴快捷键会在睡眠、解锁屏幕和会话切换后，以及打开验证码设置页时重新注册全局快捷键，无响应的快捷键无需重启 Tina 即可恢复。",
         // 3.25.1
         "Main-thread diagnostics only attribute a hitch to a completed operation that lasted at least 40 ms and a quarter of the stall, reporting unknown instead of a misleading short operation name.": "主线程诊断仅在已完成操作的耗时至少达到 40 毫秒且不少于卡顿总时长的四分之一时才将其归因，否则标记为 `unknown`，不再显示误导性的短操作名称。",
         "Update checks time out after 15 seconds instead of waiting up to a minute, so a slow network shows a failure you can retry.": "检查更新的超时时间缩短为 15 秒（原先最长等待一分钟），网络缓慢时会直接提示失败并允许重试。",
@@ -406,6 +409,9 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.25.2
+        "Verification code shortcut failures now appear on the Shortcuts settings page with the account name and a retry button, and the local log records registration, suspension, wake and paste outcomes so a shortcut that stops responding can be diagnosed.": "驗證碼快速鍵註冊失敗現在會顯示在「快速鍵」設定頁面，並列出帳戶名稱與重試按鈕；本機日誌會記錄註冊、暫停、喚醒與貼上結果，便於診斷快速鍵無回應的問題。",
+        "Verification code paste shortcuts rebuild their global registrations after sleep, screen unlock and session changes, and whenever the verification code settings page opens, so a shortcut that stopped responding can recover without restarting Tina.": "驗證碼貼上快速鍵會在睡眠、解鎖螢幕與工作階段切換後，以及開啟驗證碼設定頁時重新註冊全域快速鍵，無回應的快速鍵無需重新啟動 Tina 即可恢復。",
         // 3.25.1
         "Main-thread diagnostics only attribute a hitch to a completed operation that lasted at least 40 ms and a quarter of the stall, reporting unknown instead of a misleading short operation name.": "主執行緒診斷僅在已完成操作的耗時至少達到 40 毫秒且不少於卡頓總時長的四分之一時才將其歸因，否則標記為 `unknown`，不再顯示具誤導性的短操作名稱。",
         "Update checks time out after 15 seconds instead of waiting up to a minute, so a slow network shows a failure you can retry.": "檢查更新的逾時時間縮短為 15 秒（原先最長等待一分鐘），網路緩慢時會直接提示失敗並允許重試。",
