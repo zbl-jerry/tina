@@ -49,9 +49,17 @@ struct ShortcutsSettings: View {
         return WindowLayoutAction.shortcutActions.filter { audit.isFailed($0.shortcutKey) }
     }
 
+    private var failedTOTPAccounts: [TOTPAccount] {
+        guard AppFeature.totpAuthenticator.isAvailable else { return [] }
+        return TOTPSupport.failedShortcutAccounts(in: TOTPAuthenticatorService.shared.accounts) {
+            audit.isFailed($0)
+        }
+    }
+
     private func retryFailedRegistrations() {
         let owners = Set(failedRoles.map(\.feature))
         if !failedWindowActions.isEmpty { WindowLayoutService.shared.retryFailedShortcuts() }
+        if !failedTOTPAccounts.isEmpty { TOTPAuthenticatorHotkeyService.shared.syncWithPreferences() }
         features.sync(AppFeature.allCases.filter { owners.contains($0) })
     }
 
@@ -70,7 +78,7 @@ struct ShortcutsSettings: View {
                     .foregroundStyle(.secondary)
             }
 
-            let failureCount = failedRoles.count + failedWindowActions.count
+            let failureCount = failedRoles.count + failedWindowActions.count + failedTOTPAccounts.count
             if failureCount > 0 {
                 Section {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -79,6 +87,18 @@ struct ShortcutsSettings: View {
                             .foregroundStyle(.orange)
                         Spacer()
                         Button(text.retry) { retryFailedRegistrations() }
+                    }
+                    ForEach(failedTOTPAccounts) { account in
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Image(systemName: AppFeature.totpAuthenticator.symbolName)
+                                .foregroundStyle(.secondary)
+                                .frame(width: 18)
+                            Text(account.displayName)
+                            Spacer()
+                            Text(l10n.s.shortcutUnavailable)
+                                .font(.caption)
+                                .foregroundStyle(.orange)
+                        }
                     }
                 }
             }

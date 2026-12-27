@@ -84,7 +84,7 @@ moving parts.
 | `Services/TOTPAuthenticator/TOTPSupport.swift` | Pure logic: Base32, the `otpauth` grammar, imported name formatting (`Issuer - emailPrefix`), recommended shortcuts, RFC 6238 code generation, counters, grouping and masking. |
 | `Services/TOTPAuthenticator/TOTPKeychainStore.swift` | Local owner-only secret file store (`TOTPFileSecretStore`), legacy Keychain fallback (`TOTPKeychainStore`), and one-time migration wrapper (`TOTPMigratingSecretStore`). |
 | `Services/TOTPAuthenticator/TOTPAuthenticatorService.swift` | Account metadata, ordering, Keychain reads, code generation and the concealed pasteboard copy. |
-| `Services/TOTPAuthenticator/TOTPAuthenticatorHotkeyService.swift` | Carbon global hotkeys per account, conflict/takeover coordination and concealed `TransientPaste` dispatch. |
+| `Services/TOTPAuthenticator/TOTPAuthenticatorHotkeyService.swift` | Carbon global hotkeys per account, conflict/takeover coordination, concealment, registration audit reporting, wake/unlock self-healing and concealed `TransientPaste` dispatch. |
 | `Services/TOTPAuthenticator/TOTPQRImageReader.swift` | Offline QR/barcode decoding from local image files via Vision with CoreImage fallback. |
 | `UI/Settings/TOTPAuthenticatorSettings.swift` | Settings page, add sheet, shortcut assignment and rename sheet. |
 | `UI/MenuPanel/PanelTOTPAuthenticatorView.swift` | Panel list, hover reveal, truncated-name tooltip, shortcut badge, copy and capture exclusion. |
@@ -139,6 +139,32 @@ the Settings page stops the redraw.
 - **Deletion.** Deleting an account removes its secret from `totp-secrets.json`
   (plus best-effort cleanup of any legacy Keychain item) and then removes the
   metadata. Uninstalling Tina removes its Application Support container.
+
+### Hotkey registration, diagnostics and self-healing
+
+- **Every sync rebuilds from preferences.** `syncWithPreferences()` unregisters
+  and re-registers the saved per-account shortcuts at launch, when availability
+  changes, after shortcut recording ends and when the verification-code
+  settings page appears. A held Carbon `EventHotKeyRef` is not treated as proof
+  that macOS still delivers the key.
+- **Self-healing after sleep and lock.** The service observes workspace wake,
+  screens wake, session activation and `com.apple.screenIsUnlocked`. The
+  notifications are coalesced with a short delay and then rebuild every saved
+  hotkey once the system has settled. While a shortcut recorder is capturing,
+  the rebuild is deferred until recording ends.
+- **Audit on the central Shortcuts page.** Each account's registration result
+  is reported under `totpAccountShortcut.<uuid>`. A refused registration is
+  counted in the page's failure banner, listed by account name with the usual
+  “shortcut unavailable” text, and retried by both the banner's Try Again
+  button and `ShortcutRegistrationAudit.retryAll()`.
+- **Diagnostics in the rolling log.** The `totp-hotkeys` category records the
+  guard reason (`feature_unavailable`, `not_running`, `shortcut_capture`),
+  `shortcut_registered` / `shortcut_refused` with the OSStatus,
+  `hotkeys_suspended`, `hotkeys_resync_*`, `hotkeys_refresh_*`, and each press as
+  `hotkey_pressed` followed by `paste_posted` or `paste_failed` with a reason
+  token (for example `no_secret`, `accessibility_not_granted`, `paste_busy`).
+  No code, secret or setup link is written. The logs distinguish “the shortcut
+  handler never fired” from “it fired but paste was blocked”.
 
 ### Security boundaries
 
@@ -223,8 +249,9 @@ The pure half lives in
   domain: add, reload, rename, reorder, delete, failed Keychain writes, missing
   Keychain items, damaged metadata and duplicate ids;
 - grouping, masking, imported-name formatting (`Issuer - emailPrefix`),
-  recommended shortcuts, local QR image decoding, the stable algorithm list and
-  JSON round trips that contain no secret.
+  recommended shortcuts, local QR image decoding, the stable algorithm list,
+  the hotkey gate precedence and audit-failure account filtering, and JSON
+  round trips that contain no secret.
 
 Run the test suite and build the staged Developer app:
 

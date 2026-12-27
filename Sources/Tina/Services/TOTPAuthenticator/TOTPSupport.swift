@@ -186,6 +186,25 @@ protocol TOTPSecretStore {
     func delete(_ id: UUID) -> Bool
 }
 
+/// Why the per-account paste hotkeys can or cannot register or fire right now.
+/// The Carbon service evaluates this before every attempt so the guard order
+/// and the diagnostic token written to the log stay in one place.
+enum TOTPHotkeyGate: String, Equatable {
+    case ready
+    case featureUnavailable = "feature_unavailable"
+    case stopped = "not_running"
+    case recordingShortcut = "shortcut_capture"
+
+    static func evaluate(running: Bool,
+                         featureAvailable: Bool,
+                         recordingShortcut: Bool) -> TOTPHotkeyGate {
+        if !featureAvailable { return .featureUnavailable }
+        if !running { return .stopped }
+        if recordingShortcut { return .recordingShortcut }
+        return .ready
+    }
+}
+
 /// Everything about the authenticator that can be decided without a window or
 /// a keychain: Base32, the `otpauth` grammar and the RFC 6238 calculation.
 /// The service adds persistence around it.
@@ -533,6 +552,20 @@ enum TOTPSupport {
         })
         return recommendedShortcuts.first { candidate in
             !taken.contains(candidate) && isAvailable(candidate)
+        }
+    }
+
+    // MARK: - Registration audit
+
+    /// Accounts whose saved paste shortcut failed to register with macOS, in
+    /// account order. Accounts without a shortcut are never listed, and the
+    /// lookup is injected so the rule stays testable without the audit
+    /// singleton or Carbon.
+    static func failedShortcutAccounts(in accounts: [TOTPAccount],
+                                       isFailed: (String) -> Bool) -> [TOTPAccount] {
+        accounts.filter { account in
+            account.globalShortcut != nil
+                && isFailed(TOTPAuthenticatorService.shortcutStorageKey(account.id))
         }
     }
 
