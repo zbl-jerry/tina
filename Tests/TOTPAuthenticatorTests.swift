@@ -681,6 +681,31 @@ enum TOTPAuthenticatorTests {
         suite.expect(!service.setShortcut(bareLetter, for: second.id),
                      "an invalid shortcut without modifiers is refused")
 
+        // Registration audit helpers and the shared hotkey gate precedence.
+        let failingKey = TOTPAuthenticatorService.shortcutStorageKey(first.id)
+        suite.expect(TOTPSupport.failedShortcutAccounts(in: service.accounts,
+                                                        isFailed: { $0 == failingKey }).map(\.id) == [first.id],
+                     "the audit lists only accounts whose saved shortcut failed to register")
+        suite.expect(TOTPSupport.failedShortcutAccounts(in: service.accounts,
+                                                        isFailed: { _ in true }).map(\.id) == [first.id],
+                     "accounts without a shortcut are never listed as registration failures")
+        suite.expect(TOTPSupport.failedShortcutAccounts(in: service.accounts,
+                                                        isFailed: { _ in false }).isEmpty,
+                     "a passing audit lists no failed verification-code shortcuts")
+        suite.expect(TOTPHotkeyGate.evaluate(running: true, featureAvailable: true,
+                                             recordingShortcut: false) == .ready,
+                     "hotkeys are ready when the feature is running and no recorder is capturing")
+        suite.expect(TOTPHotkeyGate.evaluate(running: false, featureAvailable: false,
+                                             recordingShortcut: true) == .featureUnavailable,
+                     "feature availability is reported before stopped or recording")
+        suite.expect(TOTPHotkeyGate.evaluate(running: false, featureAvailable: true,
+                                             recordingShortcut: true) == .stopped,
+                     "a stopped service is reported before an active recorder")
+        suite.expect(TOTPHotkeyGate.evaluate(running: true, featureAvailable: true,
+                                             recordingShortcut: true) == .recordingShortcut
+                        && TOTPHotkeyGate.recordingShortcut.rawValue == "shortcut_capture",
+                     "an active shortcut recorder is reported with its stable log token")
+
         // Persistence across reload.
         let reloaded = TOTPAuthenticatorService(defaults: defaults, store: store)
         reloaded.load()

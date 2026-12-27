@@ -23,10 +23,17 @@ final class TOTPAuthenticatorHotkeyService: ObservableObject {
     private var hotkeys: [UUID: TOTPAccountHotkey] = [:]
     private var nextHotkeyID: UInt32 = 1
     private var captureObserver: NSObjectProtocol?
+    private var workspaceObservers: [NSObjectProtocol] = []
+    private var distributedObservers: [NSObjectProtocol] = []
+    private var pendingSystemRefresh: DispatchWorkItem?
     private var accountsCancellable: AnyCancellable?
     /// The Accessibility prompt fires at most once per launch; later attempts
     /// without Accessibility beep instead of nagging (PastePlain's pattern).
     private var promptedForAccessibility = false
+
+    private var registeredCount: Int {
+        hotkeys.keys.filter { !refusedAccountIDs.contains($0) }.count
+    }
 
     private init() {
         captureObserver = NotificationCenter.default.addObserver(
@@ -34,8 +41,34 @@ final class TOTPAuthenticatorHotkeyService: ObservableObject {
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.suspendShortcuts()
+            self?.suspendShortcuts(reason: "shortcut_capture")
         }
+        // Carbon registrations can stop delivering after sleep, screen lock or
+        // a session change without returning an error. Rebuild them once the
+        // system settles instead of trusting the held reference forever.
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspaceObservers = [
+            workspace.addObserver(forName: NSWorkspace.didWakeNotification,
+                                  object: nil, queue: .main) { [weak self] _ in
+                self?.scheduleSystemRefresh(reason: "workspace_wake")
+            },
+            workspace.addObserver(forName: NSWorkspace.screensDidWakeNotification,
+                                  object: nil, queue: .main) { [weak self] _ in
+                self?.scheduleSystemRefresh(reason: "screens_wake")
+            },
+            workspace.addObserver(forName: NSWorkspace.sessionDidBecomeActiveNotification,
+                                  object: nil, queue: .main) { [weak self] _ in
+                self?.scheduleSystemRefresh(reason: "session_active")
+            },
+        ]
+        distributedObservers = [
+            DistributedNotificationCenter.default().addObserver(
+                forName: Notification.Name("com.apple.screenIsUnlocked"),
+                object: nil, queue: .main
+            ) { [weak self] _ in
+                self?.scheduleSystemRefresh(reason: "screen_unlocked")
+            },
+        ]
         accountsCancellable = TOTPAuthenticatorService.shared.$accounts
             .dropFirst()
             .receive(on: DispatchQueue.main)
@@ -48,28 +81,108 @@ final class TOTPAuthenticatorHotkeyService: ObservableObject {
     // MARK: - Lifecycle
 
     /// Called by `FeatureRuntime` at launch, when feature availability changes,
-    /// and after shortcut recording ends.
+    /// after shortcut recording ends, and when the TOTP settings page appears.
+    /// Always rebuilds the registrations: preferences are the source of truth,
+    /// and a held `EventHotKeyRef` does not prove macOS still delivers it.
     func syncWithPreferences() {
         guard AppFeature.totpAuthenticator.isAvailable else {
-            stop()
+            stop(reason: "feature_unavailable")
             return
         }
         running = true
         TOTPAuthenticatorService.shared.load()
-        syncHotkeys()
-        refreshSuggestedShortcut()
+        let gate = TOTPHotkeyGate.evaluate(
+            running: running,
+            featureAvailable: AppFeature.totpAuthenticator.isAvailable,
+            recordingShortcut: ShortcutCapture.isCapturing
+        )
+        switch gate {
+        case .ready:
+            let previous = hotkeys.count
+            suspendShortcuts(reason: "resync")
+            syncHotkeys()
+            refreshSuggestedShortcut()
+            if previous > 0 || !hotkeys.isEmpty || !refusedAccountIDs.isEmpty {
+                AppLog.notice(.totpHotkeys,
+                              "hotkeys_resynced registered=\(registeredCount) refused=\(refusedAccountIDs.count) previous=\(previous)")
+            }
+        case .recordingShortcut:
+            AppLog.notice(.totpHotkeys, "hotkeys_resync_deferred reason=\(gate.rawValue)")
+            suspendShortcuts(reason: gate.rawValue)
+            refreshSuggestedShortcut()
+        case .featureUnavailable, .stopped:
+            break
+        }
     }
 
-    func stop() {
+    func stop(reason: String = "requested") {
+        let wasActive = running || !hotkeys.isEmpty || !refusedAccountIDs.isEmpty
+        let registeredBeforeStop = registeredCount
+        let refusedBeforeStop = refusedAccountIDs.count
+        pendingSystemRefresh?.cancel()
+        pendingSystemRefresh = nil
         running = false
-        suspendShortcuts()
+        suspendShortcuts(reason: "stop:\(reason)")
+        if wasActive {
+            AppLog.notice(.totpHotkeys,
+                          "service_stopped reason=\(reason) registered=\(registeredBeforeStop) refused=\(refusedBeforeStop)")
+        }
         refusedAccountIDs.removeAll()
         suggestedShortcut = nil
     }
 
-    func suspendShortcuts() {
-        for hotkey in hotkeys.values { hotkey.unregister() }
+    func suspendShortcuts(reason: String = "requested") {
+        guard !hotkeys.isEmpty else { return }
+        let count = hotkeys.count
+        for (id, hotkey) in hotkeys {
+            hotkey.unregister()
+            ShortcutRegistrationAudit.shared.clear(key: TOTPAuthenticatorService.shortcutStorageKey(id))
+        }
         hotkeys.removeAll()
+        AppLog.notice(.totpHotkeys, "hotkeys_suspended reason=\(reason) accounts=\(count)")
+    }
+
+    /// Coalesces the wake notifications that arrive together (for example
+    /// screens waking and the session unlocking) into one rebuild after the
+    /// system has settled.
+    private func scheduleSystemRefresh(reason: String) {
+        let gate = TOTPHotkeyGate.evaluate(
+            running: running,
+            featureAvailable: AppFeature.totpAuthenticator.isAvailable,
+            recordingShortcut: ShortcutCapture.isCapturing
+        )
+        guard gate == .ready else { return }
+        let accountCount = TOTPAuthenticatorService.shared.accounts
+            .filter { $0.globalShortcut != nil }.count
+        guard accountCount > 0 else { return }
+        pendingSystemRefresh?.cancel()
+        AppLog.notice(.totpHotkeys,
+                      "hotkeys_refresh_scheduled reason=\(reason) accounts=\(accountCount)")
+        let work = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.pendingSystemRefresh = nil
+            self.rebuildHotkeys(reason: reason)
+        }
+        pendingSystemRefresh = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: work)
+    }
+
+    private func rebuildHotkeys(reason: String) {
+        let gate = TOTPHotkeyGate.evaluate(
+            running: running,
+            featureAvailable: AppFeature.totpAuthenticator.isAvailable,
+            recordingShortcut: ShortcutCapture.isCapturing
+        )
+        guard gate == .ready else {
+            AppLog.notice(.totpHotkeys,
+                          "hotkeys_refresh_skipped reason=\(reason) cause=\(gate.rawValue)")
+            return
+        }
+        let previous = hotkeys.count
+        suspendShortcuts(reason: reason)
+        syncHotkeys()
+        AppLog.notice(.totpHotkeys,
+                      "hotkeys_refreshed reason=\(reason) registered=\(registeredCount) refused=\(refusedAccountIDs.count) previous=\(previous)")
     }
 
     // MARK: - Shortcut editing & conflict checks
@@ -175,15 +288,24 @@ final class TOTPAuthenticatorHotkeyService: ObservableObject {
     // MARK: - Registration
 
     private func syncHotkeys() {
-        guard running, AppFeature.totpAuthenticator.isAvailable, !ShortcutCapture.isCapturing else {
-            suspendShortcuts()
+        let gate = TOTPHotkeyGate.evaluate(
+            running: running,
+            featureAvailable: AppFeature.totpAuthenticator.isAvailable,
+            recordingShortcut: ShortcutCapture.isCapturing
+        )
+        guard gate == .ready else {
+            suspendShortcuts(reason: gate.rawValue)
             return
         }
         let accounts = TOTPAuthenticatorService.shared.accounts
         var wanted = Set<UUID>()
         var refused = Set<UUID>()
         for account in accounts {
-            guard let shortcut = account.globalShortcut else { continue }
+            let storageKey = TOTPAuthenticatorService.shortcutStorageKey(account.id)
+            guard let shortcut = account.globalShortcut else {
+                ShortcutRegistrationAudit.shared.clear(key: storageKey)
+                continue
+            }
             wanted.insert(account.id)
             let hotkey: TOTPAccountHotkey
             if let existing = hotkeys[account.id] {
@@ -196,18 +318,31 @@ final class TOTPAuthenticatorHotkeyService: ObservableObject {
                 hotkey.onPress = { [weak self] in self?.pasteCode(for: accountID) }
                 hotkeys[account.id] = hotkey
             }
-            let storageKey = TOTPAuthenticatorService.shortcutStorageKey(account.id)
-            if !hotkey.sync(enabled: true, shortcut: shortcut, storageKey: storageKey) {
+            let accountTag = account.id.uuidString.prefix(8)
+            switch hotkey.sync(enabled: true, shortcut: shortcut, storageKey: storageKey) {
+            case .registered:
+                ShortcutRegistrationAudit.shared.report(key: storageKey, failed: false)
+                AppLog.notice(.totpHotkeys,
+                              "shortcut_registered account=\(accountTag) shortcut=\(shortcut.storageValue)")
+            case .unchanged:
+                ShortcutRegistrationAudit.shared.report(key: storageKey, failed: false)
+            case .refused(let status):
                 refused.insert(account.id)
-                AppLog.notice(.totpHotkeys, "shortcut for verification code account=\(account.id.uuidString.prefix(8)) was refused")
+                ShortcutRegistrationAudit.shared.report(key: storageKey, failed: true) { [weak self] in
+                    self?.syncWithPreferences()
+                }
+                AppLog.notice(.totpHotkeys,
+                              "shortcut_refused account=\(accountTag) shortcut=\(shortcut.storageValue) status=\(status)")
             }
         }
         let existingIDs = Set(accounts.map(\.id))
         for (id, hotkey) in hotkeys where !wanted.contains(id) {
             hotkey.unregister()
             hotkeys.removeValue(forKey: id)
+            let storageKey = TOTPAuthenticatorService.shortcutStorageKey(id)
+            ShortcutRegistrationAudit.shared.clear(key: storageKey)
             if !existingIDs.contains(id) {
-                SystemShortcutTakeover.setTakeOver(TOTPAuthenticatorService.shortcutStorageKey(id), false)
+                SystemShortcutTakeover.setTakeOver(storageKey, false)
             }
         }
         if refusedAccountIDs != refused {
@@ -218,15 +353,27 @@ final class TOTPAuthenticatorHotkeyService: ObservableObject {
     // MARK: - Pasting
 
     func pasteCode(for id: UUID) {
-        guard running, AppFeature.totpAuthenticator.isAvailable, !ShortcutCapture.isCapturing else {
+        let accountTag = id.uuidString.prefix(8)
+        AppLog.notice(.totpHotkeys, "hotkey_pressed account=\(accountTag)")
+        let gate = TOTPHotkeyGate.evaluate(
+            running: running,
+            featureAvailable: AppFeature.totpAuthenticator.isAvailable,
+            recordingShortcut: ShortcutCapture.isCapturing
+        )
+        guard gate == .ready else {
+            AppLog.notice(.totpHotkeys, "paste_ignored account=\(accountTag) reason=\(gate.rawValue)")
             return
         }
         guard let account = TOTPAuthenticatorService.shared.accounts.first(where: { $0.id == id }),
               let shortcut = account.globalShortcut
-        else { return }
+        else {
+            AppLog.notice(.totpHotkeys, "paste_ignored account=\(accountTag) reason=account_or_shortcut_missing")
+            return
+        }
 
         let strings = FeatureStrings.totpAuthenticator(L10n.shared.language)
         guard let code = TOTPAuthenticatorService.shared.code(for: account) else {
+            AppLog.notice(.totpHotkeys, "paste_failed account=\(accountTag) reason=no_secret")
             NSSound.beep()
             QuickToolHUD.show(icon: AppFeature.totpAuthenticator.symbolName,
                               message: strings.noSecret)
@@ -237,9 +384,13 @@ final class TOTPAuthenticatorHotkeyService: ObservableObject {
         // once per launch and beep afterwards, matching PastePlainService.
         guard AXIsProcessTrusted() else {
             if promptedForAccessibility {
+                AppLog.notice(.totpHotkeys,
+                              "paste_failed account=\(accountTag) reason=accessibility_not_granted prompt=already_shown")
                 NSSound.beep()
             } else {
                 promptedForAccessibility = true
+                AppLog.notice(.totpHotkeys,
+                              "paste_failed account=\(accountTag) reason=accessibility_not_granted prompt=requested")
                 Permissions.shared.requestAccessibility()
             }
             return
@@ -260,15 +411,18 @@ final class TOTPAuthenticatorHotkeyService: ObservableObject {
             willPostShortcut: willPostShortcut,
             didPostShortcut: {
                 restoreHotkey()
+                AppLog.notice(.totpHotkeys, "paste_posted account=\(accountTag)")
                 QuickToolHUD.show(icon: AppFeature.totpAuthenticator.symbolName,
                                   message: strings.pasted)
             },
             didFail: {
                 restoreHotkey()
+                AppLog.notice(.totpHotkeys, "paste_failed account=\(accountTag) reason=shortcut_not_posted")
                 NSSound.beep()
             }
         )
         if !started {
+            AppLog.notice(.totpHotkeys, "paste_failed account=\(accountTag) reason=paste_busy")
             NSSound.beep()
         }
     }
@@ -277,6 +431,12 @@ final class TOTPAuthenticatorHotkeyService: ObservableObject {
 /// One Carbon global hotkey per verification-code account, sharing one event
 /// handler. Mirrors `DisplayPresetHotkey` with its own signature `'VUTP'`.
 private final class TOTPAccountHotkey {
+    enum SyncResult: Equatable {
+        case registered
+        case unchanged
+        case refused(OSStatus)
+    }
+
     private static var instances: [UInt32: TOTPAccountHotkey] = [:]
     private static var sharedHandler: EventHandlerRef?
     private static let signature: OSType = 0x5655_5450 // 'VUTP'
@@ -292,12 +452,12 @@ private final class TOTPAccountHotkey {
     }
 
     @discardableResult
-    func sync(enabled: Bool, shortcut: GlobalShortcut, storageKey: String) -> Bool {
+    func sync(enabled: Bool, shortcut: GlobalShortcut, storageKey: String) -> SyncResult {
         guard enabled else {
             unregister()
-            return true
+            return .unchanged
         }
-        if hotKeyRef != nil, registeredShortcut == shortcut { return true }
+        if hotKeyRef != nil, registeredShortcut == shortcut { return .unchanged }
         unregister()
         Self.installSharedHandlerIfNeeded()
         Self.instances[hotKeyID] = self
@@ -309,13 +469,13 @@ private final class TOTPAccountHotkey {
         guard status == noErr, let ref else {
             registeredShortcut = nil
             Self.instances.removeValue(forKey: hotKeyID)
-            return false
+            return .refused(status == noErr ? OSStatus(paramErr) : status)
         }
         hotKeyRef = ref
         registeredShortcut = shortcut
         claimedKey = storageKey
         SystemShortcutTakeover.claim(storageKey, shortcut: shortcut)
-        return true
+        return .registered
     }
 
     func unregister() {
