@@ -115,8 +115,20 @@ struct LocalSendIdentity {
         let attrs = [kSecAttrKeyType: kSecAttrKeyTypeRSA, kSecAttrKeyClass: kSecAttrKeyClassPrivate]
         guard let key = SecKeyCreateWithData(try der("key.pem"), attrs as CFDictionary, nil),
               let cert = SecCertificateCreateWithData(nil, try der("cert.pem")),
-              let identity = SecIdentityCreate(nil, cert, key) else { throw LocalSendFailure.invalid }
+              let identity = makeIdentity(cert, key) else { throw LocalSendFailure.invalid }
         return (Self(secIdentity: identity, fingerprint: digest(cert)), cert)
+    }
+
+    private static func makeIdentity(_ cert: SecCertificate, _ key: SecKey) -> SecIdentity? {
+        #if compiler(>=6.2)
+        return SecIdentityCreate(nil, cert, key)
+        #else
+        // Xcode 16's SDK omits the declaration for this macOS 10.12+ function.
+        typealias Create = @convention(c) (CFAllocator?, SecCertificate, SecKey) -> Unmanaged<SecIdentity>?
+        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2) /* RTLD_DEFAULT */,
+                                 "SecIdentityCreate") else { return nil }
+        return unsafeBitCast(symbol, to: Create.self)(nil, cert, key)?.takeRetainedValue()
+        #endif
     }
 
     private static func openssl(_ arguments: [String], in directory: URL, to name: String) throws {
