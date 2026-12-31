@@ -22,6 +22,13 @@ func testLocalSendHTTP() throws {
         let head = try parser.readHead(request("", route: route, method: method))
         try check(head?.route == route && head?.length == 0)
     }
+    // LocalSend 1.17 probes v1 even when both peers speak v2. Only GET info is compatible.
+    var legacy = Parser()
+    try check(try legacy.readHead(Data("GET /api/localsend/v1/info?fingerprint=mobile HTTP/1.1\r\n\r\n".utf8))?.route == "info")
+    for route in ["info", "prepare-upload", "upload", "register", "cancel"] {
+        var parser = Parser()
+        try reject { _ = try parser.readHead(Data("POST /api/localsend/v1/\(route) HTTP/1.1\r\nContent-Length: 0\r\n\r\n".utf8)) }
+    }
     for (route, method) in [("upload", "GET"), ("info", "POST"), ("other", "POST"),
                             ("cancel?a=1&%61=2", "POST"), ("cancel?token=%ZZ", "POST")] {
         var parser = Parser()

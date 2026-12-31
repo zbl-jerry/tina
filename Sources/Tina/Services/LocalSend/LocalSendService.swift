@@ -22,6 +22,7 @@ final class LocalSendService: ObservableObject {
     @Published private(set) var search = LocalSendSearchState.idle
     @Published private(set) var devices: [LocalSendDevice] = []
     @Published private(set) var trusted: [LocalSendTrusted] = []
+    @Published private(set) var trustWriteFailed = false
     @Published private(set) var manual: [LocalSendManual] = []
     @Published private(set) var candidate: LocalSendManual?
     @Published private(set) var probeFailure: LocalSendFailure?
@@ -48,17 +49,11 @@ final class LocalSendService: ObservableObject {
     private var generation = UUID()
     private var probeID: UUID?
     private var observers: [NSObjectProtocol] = []
-    fileprivate struct Submission {
+    private struct Submission {
         let id: String
         let payload: LocalSendPayload
         let draftID: UUID?
     }
-    struct HTTPConfirmation: Identifiable {
-        let id = UUID()
-        let device: LocalSendDevice
-        fileprivate let submission: Submission
-    }
-    private var confirmationID: UUID?
     private var lastSend: Submission?
     var ready: Bool {
         guard enabled, !sleeping else { return false }
@@ -150,7 +145,6 @@ final class LocalSendService: ObservableObject {
             sleeping = false
         }
         draft = nil
-        confirmationID = nil
         search = .idle
         MainActor.assumeIsolated { LocalSendStandalonePanel.current?.close() }
         guard status != .disabled else { return }
@@ -165,6 +159,7 @@ final class LocalSendService: ObservableObject {
         networkStatus = .unknown
         devices = []
         trusted = []
+        trustWriteFailed = false
         manual = []
         candidate = nil
         probeFailure = nil
@@ -213,7 +208,10 @@ final class LocalSendService: ObservableObject {
             case .success(let value): candidate = value
             case .failure(let error): probeFailure = error
             }
-        case .trusted(let list): trusted = list
+        case .trusted(let list):
+            trusted = list
+            trustWriteFailed = false
+        case .trustWriteFailed: trustWriteFailed = true
         case .pin(let saved):
             pinSaved = saved
             pinVersion += 1
@@ -336,8 +334,21 @@ final class LocalSendService: ObservableObject {
         syncWithPreferences()
     }
 
-    func trust(_ fingerprint: String) { perform { $0.setTrusted(fingerprint, enabled: true) } }
-    func untrust(_ fingerprint: String) { perform { $0.setTrusted(fingerprint, enabled: false) } }
+    func autoSaves(_ device: LocalSendDevice) -> Bool {
+        // The incoming transport is selected by this Mac, independently of the peer’s listener.
+        let mode: LocalSendTransport = useHTTP ? .http : .https
+        return trusted.contains { $0.accepts(device.fingerprint, transport: mode, ip: device.addresses.first?.ip) }
+    }
+
+    func setAutoSave(_ active: Bool, for device: LocalSendDevice) {
+        guard ready else { return }
+        if active {
+            guard device.online else { return }
+            perform { $0.trust(deviceID: device.id) }
+        } else { untrust(LocalSendTrusted.identifier(device.fingerprint)) }
+    }
+
+    func untrust(_ id: String) { perform { $0.untrust(id) } }
     func setPIN(_ pin: String?) {
         failure = nil
         perform { $0.setPIN(pin) }
@@ -352,14 +363,13 @@ final class LocalSendService: ObservableObject {
         start(.init(defaults: .standard), reset: true)
     }
 
-    func accept(_ id: String) { perform { $0.accept(id) } }
+    func accept(_ id: String, trust: Bool = false) { perform { $0.accept(id, trust: trust) } }
     func reject(_ id: String) { perform { $0.reject(id) } }
     func cancelSend() { perform { $0.cancelSend() } }
     func cancelReceive() { perform { $0.cancelReceive() } }
 
     func stage(_ payload: LocalSendPayload?, external: Bool = false) {
         guard enabled, !sleeping else { return }
-        confirmationID = nil
         if failure == .sourceChanged { failure = nil }
         // A new selection must not leave a retry button that sends a different draft.
         if lastSend != nil, external || lastSend?.draftID != nil {
@@ -402,51 +412,27 @@ final class LocalSendService: ObservableObject {
         }
     }
 
-    // Every path, including a retry, stages the exact payload before asking for
-    // consent. Only a single use of the current confirmation can start HTTP I/O.
-    func send(to deviceID: String, message: String? = nil) -> HTTPConfirmation? {
-        let request: Submission
+    func send(to deviceID: String, message: String? = nil) {
         if let message {
-            guard !message.isEmpty else { return nil }
-            request = Submission(id: deviceID, payload: .text(message), draftID: nil)
+            guard !message.isEmpty else { return }
+            submit(.init(id: deviceID, payload: .text(message), draftID: nil), pin: nil)
         } else if let draft, let payload = draft.payload {
-            request = Submission(id: deviceID, payload: payload, draftID: draft.id)
-        } else { return nil }
-        return prepare(request, pin: nil)
+            submit(.init(id: deviceID, payload: payload, draftID: draft.id), pin: nil)
+        }
     }
 
-    func retry(pin: String? = nil) -> HTTPConfirmation? {
-        guard canRetry, let lastSend else { return nil }
-        return prepare(lastSend, pin: pin)
+    func retry(pin: String? = nil) {
+        guard canRetry, let lastSend else { return }
+        submit(lastSend, pin: pin)
     }
 
-    private func prepare(_ request: Submission, pin: String?) -> HTTPConfirmation? {
-        guard ready, !submitting, sending?.state.active != true else { return nil }
-        confirmationID = nil
+    private func submit(_ request: Submission, pin: String?) {
+        guard ready, !submitting, sending?.state.active != true else { return }
         guard let device = devices.first(where: { $0.id == request.id && $0.online }) else {
             failure = .network
-            return nil
+            return
         }
-        if device.transport == .http {
-            guard pin == nil else { failure = .httpPINUnavailable; return nil }
-            let prompt = HTTPConfirmation(device: device, submission: request)
-            confirmationID = prompt.id
-            return prompt
-        }
-        submit(request, pin: pin, confirmedHTTP: false)
-        return nil
-    }
-
-    func resolveHTTP(_ prompt: HTTPConfirmation, approved: Bool) {
-        guard prompt.id == confirmationID else { return }
-        confirmationID = nil
-        guard approved, ready, !submitting, sending?.state.active != true else { return }
-        guard devices.contains(where: { $0.online && $0.transport == .http && $0.id == prompt.device.id
-            && $0.alias == prompt.device.alias }) else { failure = .network; return }
-        submit(prompt.submission, pin: nil, confirmedHTTP: true)
-    }
-
-    private func submit(_ request: Submission, pin: String?, confirmedHTTP: Bool) {
+        guard device.transport == .https || pin == nil else { failure = .httpPINUnavailable; return }
         lastSend = request
         failure = nil
         // Block a second click until the runtime publishes its first state or rejects the request.
@@ -454,7 +440,7 @@ final class LocalSendService: ObservableObject {
         let token = generation
         sending = nil
         queue.async { [self] in
-            runtime?.send(to: request.id, payload: request.payload, pin: pin, confirmedHTTP: confirmedHTTP)
+            runtime?.send(to: request.id, payload: request.payload, pin: pin)
             DispatchQueue.main.async {
                 guard self.generation == token else { return }
                 self.submitting = false

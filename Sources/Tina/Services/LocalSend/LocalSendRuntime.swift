@@ -19,7 +19,7 @@ struct LocalSendPreferences {
     let folder: URL
     let transport: LocalSendTransport
     let invalidManualRecords: Bool
-    let autoAccept: Bool
+    let legacyAutoAccept: Bool
     let manual: [LocalSendManual]
 
     init(defaults: UserDefaults) {
@@ -28,7 +28,7 @@ struct LocalSendPreferences {
         folder = path.hasPrefix("/") ? URL(fileURLWithPath: path, isDirectory: true) : .downloadsDirectory
         let mode: LocalSendTransport = defaults.bool(forKey: DefaultsKey.localSendUseHTTP) ? .http : .https
         transport = mode
-        autoAccept = mode == .https && defaults.string(forKey: DefaultsKey.localSendReceivePolicy) == "trustedAutoAccept"
+        legacyAutoAccept = defaults.string(forKey: DefaultsKey.localSendReceivePolicy) == "trustedAutoAccept"
         let raw = defaults.object(forKey: mode.manualKey)
         if raw == nil || (raw as? Data)?.isEmpty == true {
             manual = []
@@ -60,6 +60,7 @@ final class LocalSendRuntime {
         case candidate(UUID, Result<LocalSendManual, LocalSendFailure>)
         case storageError
         case trusted([LocalSendTrusted])
+        case trustWriteFailed
         case pin(Bool)
         case failure(LocalSendFailure)
     }
@@ -71,8 +72,8 @@ final class LocalSendRuntime {
     private let client: LocalSendHTTPClient
     private let receiver: LocalSendReceiver
     private var server: LocalSendHTTPServer?
-    // Only the preferred listener can receive offers. The other one is restricted to
-    // discovery callbacks and cancellation of transfers initiated from this Mac.
+    // Cross-mode sends need their own credentials and cancellation endpoint.
+    // Only the primary listener participates in discovery as a destination.
     private var alternate: (client: LocalSendHTTPClient, receiver: LocalSendReceiver, server: LocalSendHTTPServer)?
     var callbackPort: Int { alternate?.receiver.info.port ?? 0 }
     private var discovery: LocalSendDiscovery?
@@ -85,13 +86,14 @@ final class LocalSendRuntime {
     private var timer: DispatchSourceTimer?
     private var devices: [String: LocalSendDevice] = [:]
     private var probing: Set<String> = []
-    private var trusted: [LocalSendTrusted] = []
+    private var trusted: [LocalSendTrusted] { receiver.trusted }
     private var preferences: LocalSendPreferences
     private var networkStatus = LocalSendNetworkStatus.unknown
     private var listening = false
     private var stopped = false
     private var publishScheduled = false
     private var lastFallback = Date.distantPast
+    private var pendingReply: DispatchWorkItem?
     private var emit: (Event) -> Void
     private var pinURL: URL { root.appendingPathComponent("pin.json") }
     private var trustURL: URL { root.appendingPathComponent("trusted-devices.json") }
@@ -120,14 +122,23 @@ final class LocalSendRuntime {
         // unreadable records with first-use state. An explicit reset can recover.
         do {
             guard preferences.transport == credentials.transport, !preferences.invalidManualRecords else { throw LocalSendFailure.storage }
-            if preferences.transport == .https {
-                let data = try Data(contentsOf: trustURL)
-                trusted = try JSONDecoder().decode([LocalSendTrusted].self, from: data)
-                guard Set(trusted.map(\.id)).count == trusted.count,
-                      trusted.allSatisfy({ LocalSendRegisterResponse.valid(version: "2.2", fingerprint: $0.id) })
+            let data = try Data(contentsOf: trustURL)
+            var records = try JSONDecoder().decode([LocalSendTrusted].self, from: data)
+            guard Set(records.map(\.id)).count == records.count else { throw LocalSendFailure.storage }
+            let migrating = records.contains { $0.autoSave == nil }
+            for index in records.indices {
+                let item = records[index]
+                let transport: LocalSendTransport = item.httpIP == nil ? .https : .http
+                guard LocalSendRegisterResponse.valid(version: "2.2", fingerprint: item.fingerprint, transport: transport),
+                      item.httpIP.map({ LocalSendSupport.isLocalIP($0) && item.autoSave != nil }) ?? true
                 else { throw LocalSendFailure.storage }
+                // Never infer permission for plaintext from the former global TLS switch.
+                if item.autoSave == nil { records[index].autoSave = preferences.legacyAutoAccept }
             }
-        } catch CocoaError.fileReadNoSuchFile { trusted = [] }
+            // Importing old preferences later must not silently change a device's permission.
+            if migrating { try writeTrusted(records) }
+            receiver.trusted = records
+        } catch CocoaError.fileReadNoSuchFile { receiver.trusted = [] }
         catch {
             emit(.storageError)
             stop()
@@ -149,17 +160,21 @@ final class LocalSendRuntime {
             self?.registrations += 1
             self?.record(address, info)
         }
+        receiver.advertised = { [weak self] address, info in
+            guard let self, self.permits(address, info.protocol.identifier(info.fingerprint), info.protocol) else { return }
+            self.probe(address, expected: info.protocol.identifier(info.fingerprint), transport: info.protocol)
+        }
         receiver.remoteCancel = { [weak self] in self?.sender?.remoteCancel(ip: $0, fingerprint: $1, id: $2) ?? false }
-        receiver.cancelPeer = { [weak self] address, peer, id in
-            self?.client.request(ip: address.ip, port: address.port, expected: peer, route: "cancel",
-                                 query: ["sessionId": id]) { _ in }
+        receiver.cancelPeer = { [weak self] address, mode, peer, id in
+            guard let client = self?.endpoint(for: mode)?.client else { return }
+            client.request(ip: address.ip, port: address.port, expected: mode.identifier(peer), route: "cancel",
+                           query: ["sessionId": id]) { _ in }
         }
         let other: LocalSendTransport = credentials.transport == .https ? .http : .https
         if let identity = try? LocalSendCredentials.load(for: other, root: root, defaults: defaults) {
             let info = LocalSendDeviceInfo(alias: receiver.info.alias, fingerprint: identity.deviceID,
                                            port: 0, protocol: other, discoveryOnly: true)
             let callback = LocalSendReceiver(queue: queue, info: info, folder: receiver.folder)
-            callback.registered = receiver.registered
             callback.remoteCancel = receiver.remoteCancel
             alternate = (LocalSendHTTPClient(queue: queue, credentials: identity), callback,
                          LocalSendHTTPServer(queue: queue, credentials: identity, handler: callback.handle))
@@ -187,7 +202,6 @@ final class LocalSendRuntime {
                 alternate.server.start(ports: lower...ports.upperBound, loopbackOnly: loopbackOnly) { [weak self] port in
                     guard let self, !self.stopped, let alternate = self.alternate else { return }
                     alternate.receiver.info.port = port ?? 0
-                    if self.searchDeadline != nil { self.discovery?.announce(alternate.receiver.info) }
                     AppLog.notice(.localSend, "discovery callback transport=\(other.rawValue) port=\(port ?? 0)")
                 }
             }
@@ -221,13 +235,11 @@ final class LocalSendRuntime {
                 probe(item.address, expected: item.fingerprint)
             }
         }
-        receiver.automatic = value.autoAccept ? Set(trusted.map(\.id)) : []
         receiver.folder = value.folder
         let fallback = value.alias.isEmpty ? LocalSendSupport.deviceName(Host.current().localizedName ?? "Mac") : ""
         receiver.info.alias = value.alias.isEmpty ? (fallback.isEmpty ? "Mac" : fallback) : value.alias
         alternate?.receiver.info.alias = receiver.info.alias
         discovery?.announce(announcement)
-        if searchDeadline != nil, let alternate { discovery?.announce(alternate.receiver.info) }
     }
 
     func setPIN(_ value: String?) {
@@ -248,18 +260,30 @@ final class LocalSendRuntime {
         } catch { emit(.failure(error as? LocalSendFailure ?? .storage)) }
     }
 
-    func setTrusted(_ fingerprint: String, enabled: Bool) {
-        guard !stopped, preferences.transport == .https else { return }
-        var list = trusted.filter { $0.id != fingerprint }
-        if enabled {
-            guard let peer = devices[fingerprint], peer.transport == .https, peer.online else { return }
-            list.append(.init(fingerprint: fingerprint, alias: peer.alias))
-        }
-        guard let data = try? JSONEncoder().encode(list), PrivateFileStore.write(data, to: trustURL) else {
-            emit(.failure(.storage)); return
-        }
-        trusted = list
-        receiver.automatic = preferences.autoAccept ? Set(list.map(\.id)) : []
+    func trust(deviceID: String) {
+        guard !stopped, let peer = devices[deviceID], peer.online, let ip = peer.addresses.first?.ip else { return }
+        remember(peer.fingerprint, alias: peer.alias, ip: ip)
+    }
+
+    func untrust(_ id: String) {
+        guard !stopped else { return }
+        let remaining = trusted.filter { $0.id != id }
+        if remaining.count != trusted.count { saveTrusted(remaining) }
+    }
+
+    private func remember(_ fingerprint: String, alias: String, ip: String) {
+        let peer = LocalSendTrusted(fingerprint: fingerprint, alias: alias, autoSave: true, httpIP: ip)
+        saveTrusted(trusted.filter { $0.id != peer.id } + [peer])
+    }
+
+    private func writeTrusted(_ list: [LocalSendTrusted]) throws {
+        guard PrivateFileStore.write(try JSONEncoder().encode(list), to: trustURL) else { throw LocalSendFailure.storage }
+    }
+
+    private func saveTrusted(_ list: [LocalSendTrusted]) {
+        do { try writeTrusted(list) }
+        catch { emit(.trustWriteFailed); return }
+        receiver.trusted = list
         emit(.trusted(list))
     }
 
@@ -278,7 +302,8 @@ final class LocalSendRuntime {
         })
         self.discovery = discovery
         discovery.start(announcement)
-        for item in trusted { devices[item.id] = .init(fingerprint: item.id, alias: item.alias) }
+        // Only legacy certificate records identify an offline HTTPS endpoint.
+        for item in trusted where item.httpIP == nil { devices[item.id] = .init(fingerprint: item.id, alias: item.alias) }
         for item in preferences.manual {
             let peer = LocalSendDevice(fingerprint: item.fingerprint, alias: item.alias,
                                        addresses: [item.address], transport: preferences.transport)
@@ -319,7 +344,6 @@ final class LocalSendRuntime {
         // info/register time out after five seconds. Allow the last probe to report its reason.
         queue.asyncAfter(deadline: .now() + 5.5, execute: deadline)
         discovery?.refresh(announcement)
-        if let alternate { discovery?.announce(alternate.receiver.info) }
         AppLog.notice(.localSend, "discovery start receive=\(client.transport.rawValue) interfaces=\(discovery?.interfaceCount ?? 0) " +
                       "listening=\(listening) callback=\(callbackPort)")
         for item in preferences.manual { probe(item.address, expected: item.fingerprint) }
@@ -375,10 +399,27 @@ final class LocalSendRuntime {
             }
             probe(endpoint, expected: id, transport: info.protocol)
         } else {
-            // Only register a usable receive endpoint. A peer on the other transport
-            // is verified via info without adding our callback to its device list.
-            probe(endpoint, expected: id, register: listening && info.protocol == client.transport, transport: info.protocol)
+            // LocalSend 1.19.1 can silently ignore a registration whose HTTP ID
+            // differs from our TLS certificate. Let it dial our HTTP listener too.
+            if client.transport == .http && info.protocol == .https { replyWithListener() }
+            probe(endpoint, expected: id, register: listening, transport: info.protocol)
         }
+    }
+
+    private func replyWithListener() {
+        guard listening, pendingReply == nil else { return }
+        // Coalesce bursts without dropping the answer to a newly joined peer.
+        let reply = DispatchWorkItem { [weak self] in
+            guard let self, !self.stopped else { return }
+            self.pendingReply = nil
+            guard self.listening else { return }
+            self.lastFallback = Date()
+            var info = self.announcement
+            info.announce = false
+            self.discovery?.announce(info)
+        }
+        pendingReply = reply
+        queue.asyncAfter(deadline: .now() + max(0, 2 + lastFallback.timeIntervalSinceNow), execute: reply)
     }
 
     private func permits(_ address: LocalSendAddress, _ id: String, _ mode: LocalSendTransport) -> Bool {
@@ -398,8 +439,9 @@ final class LocalSendRuntime {
         }
         let manualID = mode == preferences.transport ? preferences.manual.first(where: { $0.address == address })?.fingerprint : nil
         let pin = expected ?? manualID
-        let register = register && endpoint.info.port != 0
-        let body = register ? try? JSONEncoder().encode(endpoint.info) : nil
+        // Use the peer's protocol to connect, but only publish our real receive address.
+        let register = register && listening
+        let body = register ? try? JSONEncoder().encode(announcement) : nil
         let started = Date()
         probeCount += 1
         endpoint.client.request(ip: address.ip, port: address.port, expected: pin, route: register ? "register" : "info", body: body) {
@@ -431,12 +473,7 @@ final class LocalSendRuntime {
                     self.publish()
                 }
             }
-            if register, reason != .identityMismatch, self.lastFallback.timeIntervalSinceNow < -2 {
-                self.lastFallback = Date()
-                var fallback = self.announcement
-                fallback.announce = false
-                self.discovery?.announce(fallback)
-            }
+            if register, reason != .identityMismatch { self.replyWithListener() }
             if let manual {
                 self.emit(.candidate(manual, .failure(reason)))
             } else if reason == .identityMismatch, mode == self.preferences.transport {
@@ -477,11 +514,10 @@ final class LocalSendRuntime {
         }
     }
 
-    func send(to id: String, payload: LocalSendPayload, pin: String?, confirmedHTTP: Bool = false) {
+    func send(to id: String, payload: LocalSendPayload, pin: String?) {
         guard !stopped else { return }
         guard let target = devices[id], target.online, !target.addresses.isEmpty,
               let endpoint = endpoint(for: target.transport) else { emit(.failure(.network)); return }
-        guard target.transport == .https || confirmedHTTP else { emit(.failure(.invalid)); return }
         guard sender == nil else { emit(.failure(.busy)); return }
         var info = endpoint.info
         if info.port == 0 { info.port = receiver.info.port }
@@ -495,7 +531,12 @@ final class LocalSendRuntime {
         sender.send(payload, pin: pin)
     }
 
-    func accept(_ id: String) { receiver.accept(id) }
+    func accept(_ id: String, trust: Bool = false) {
+        guard !stopped else { return }
+        receiver.accept(id) { [weak self] offer in
+            if trust { self?.remember(offer.fingerprint, alias: offer.alias, ip: offer.sourceIP) }
+        }
+    }
     func reject(_ id: String) { receiver.reject(id) }
     func cancelSend() { sender?.cancel() }
     func cancelReceive() { receiver.stop() }
@@ -506,6 +547,8 @@ final class LocalSendRuntime {
         timer?.cancel()
         searchDeadline?.cancel()
         searchDeadline = nil
+        pendingReply?.cancel()
+        pendingReply = nil
         discovery?.stop()
         alternate?.client.stop()
         alternate?.server.stop()

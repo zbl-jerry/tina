@@ -16,13 +16,14 @@ func testLocalSendRuntime(_ suite: TestSuite) throws {
     defer { defaults.removePersistentDomain(forName: id) }
     defaults.set(folder.path, forKey: DefaultsKey.localSendSaveFolderPath)
     let initial = LocalSendPreferences(defaults: defaults)
-    suite.expect(initial.transport == .https && !initial.autoAccept, "encrypted receive asks for confirmation by default")
+    suite.expect(initial.transport == .https && !initial.legacyAutoAccept, "encrypted receive asks for confirmation by default")
     defaults.set("trustedAutoAccept", forKey: DefaultsKey.localSendReceivePolicy)
     defaults.set(true, forKey: DefaultsKey.localSendUseHTTP)
     let plain = LocalSendPreferences(defaults: defaults)
-    suite.expect(plain.transport == .http && !plain.autoAccept, "unencrypted receive suspends trusted auto-accept")
+    suite.expect(plain.transport == .http && plain.legacyAutoAccept, "the old TLS setting remains available for migration while using HTTP")
     defaults.set(false, forKey: DefaultsKey.localSendUseHTTP)
-    suite.expect(LocalSendPreferences(defaults: defaults).autoAccept, "returning to HTTPS restores trusted auto-accept")
+    suite.expect(LocalSendPreferences(defaults: defaults).legacyAutoAccept, "returning to HTTPS restores trusted auto-accept")
+    defaults.removeObject(forKey: DefaultsKey.localSendReceivePolicy)
     defaults.set("Receiver", forKey: DefaultsKey.localSendDeviceName)
     let preferences = LocalSendPreferences(defaults: defaults)
     let host = try LocalSendIdentity.load(root: root)
@@ -74,14 +75,14 @@ func testLocalSendRuntime(_ suite: TestSuite) throws {
         runtime.setPIN("0123")
         runtime.configure(preferences) // Queued before the PIN save completed.
         onOffer = { [weak runtime] offer in
-            runtime?.setTrusted(offer.fingerprint, enabled: true)
-            runtime?.accept(offer.id)
+            runtime?.accept(offer.id, trust: true)
         }
     }
     suite.expect(try send(.text("hello")) == .failed(.pinRequired), "sender prompts for receiver PIN")
     suite.expect(try send(.text("你好"), pin: "0123") == .finished, "correct PIN completes after confirmation")
     suite.expect(queue.sync { prompts == 1 && pending == nil && message == "你好" }, "untrusted peer required approval")
     queue.sync { onOffer = nil }
+    suite.expect(try send(.text("PIN")) == .failed(.pinRequired), "trust does not bypass the receiver PIN")
     let source = root.appendingPathComponent("multi", isDirectory: true)
     try manager.createDirectory(at: source, withIntermediateDirectories: true)
     let bytes = Data(repeating: 7, count: 128 * 1024)
@@ -99,7 +100,7 @@ func testLocalSendRuntime(_ suite: TestSuite) throws {
     suite.expect(try Data(contentsOf: folder.appendingPathComponent(name)) == png, "received PNG is byte-identical")
     suite.expect(queue.sync { result?.urls.isEmpty == true && prompts == 1 }, "screenshot needs no local file or extra prompt")
     queue.sync {
-        runtime.setTrusted(peer.fingerprint, enabled: false)
+        runtime.untrust(peer.fingerprint)
         runtime.setPIN(nil)
         runtime.configure(preferences)
         onOffer = { [weak runtime] offer in runtime?.reject(offer.id) }
@@ -135,7 +136,7 @@ func testLocalSendRuntime(_ suite: TestSuite) throws {
             if case .storageError = $0 { refused = true }
         }
         broken.start(ports: port...port, loopbackOnly: true)
-        broken.setTrusted(peer.fingerprint, enabled: false)
+        broken.untrust(peer.fingerprint)
         broken.stop()
     }
     suite.expect(try Data(contentsOf: trust) == corrupt && refused, "invalid trust store survives without starting a listener")
@@ -170,10 +171,11 @@ private func testLocalSendHTTPRuntime(_ suite: TestSuite, root: URL, png: Data) 
         var endpoint: (Int, String)?
         let runtime = LocalSendRuntime(queue: queue, root: directory, credentials: credentials,
                                        preferences: preferences, defaults: defaults) { event in
+            emit(event)
             if case .ready(let port, let id, _, _) = event {
                 if let port { endpoint = (port, id) }
                 ready.signal()
-            } else { emit(event) }
+            }
         }
         let first = Int.random(in: 55000...64000)
         queue.sync { runtime.start(ports: first...(first + 5), loopbackOnly: true) }
@@ -207,7 +209,7 @@ private func testLocalSendHTTPRuntime(_ suite: TestSuite, root: URL, png: Data) 
         }
     }
     let senderTLS = try LocalSendIdentity.load(root: root.appendingPathComponent("sender"))
-    let (sender, _, senderID) = try start("sender", outgoing, observe)
+    let (sender, senderPort, senderID) = try start("sender", outgoing, observe)
     defer { queue.sync { sender.stop() } }
     // A pre-existing trust record must never authorize an unauthenticated HTTP offer.
     let receiverRoot = root.appendingPathComponent("receiver")
@@ -222,7 +224,9 @@ private func testLocalSendHTTPRuntime(_ suite: TestSuite, root: URL, png: Data) 
     var decide: ((LocalSendOffer) -> Void)?
     var prompts = 0
     var message: String?
+    var migrated: LocalSendTrusted?
     let (receiver, port, receiverID) = try start("receiver", incoming) { event in
+        if case .ready(_, _, let list, _) = event { migrated = list.first }
         if case .receiving(let offer, let transfer) = event {
             if let offer { prompts += 1; decide?(offer) }
             if transfer.state == .finished { message = transfer.message }
@@ -230,10 +234,26 @@ private func testLocalSendHTTPRuntime(_ suite: TestSuite, root: URL, png: Data) 
     }
     defer { queue.sync { receiver.stop() } }
     let address = LocalSendAddress(ip: "127.0.0.1", port: port)
+    suite.expect(migrated?.accepts(senderID, transport: .https, ip: address.ip) == true
+                 && migrated?.accepts(senderID, transport: .http, ip: address.ip) == false,
+                 "migration keeps existing TLS auto-accept without granting HTTP permission")
     func probe(_ runtime: LocalSendRuntime) throws -> Result<LocalSendManual, LocalSendFailure> {
         queue.sync { candidate = nil; runtime.probe(address, manual: UUID()) }
         guard probed.wait(timeout: .now() + 8) == .success, let candidate else { throw LocalSendFailure.timedOut }
         return candidate
+    }
+    // A later settings import cannot promote a legacy record migrated with approval disabled.
+    let disabledRoot = root.appendingPathComponent("legacy-off")
+    try FileManager.default.createDirectory(at: disabledRoot, withIntermediateDirectories: true)
+    try trustData.write(to: disabledRoot.appendingPathComponent("trusted-devices.json"))
+    for policy in ["confirm", "trustedAutoAccept"] {
+        incoming.set(policy, forKey: DefaultsKey.localSendReceivePolicy)
+        var legacy: LocalSendTrusted?
+        let (old, _, _) = try start("legacy-off", incoming) { event in
+            if case .ready(_, _, let list, _) = event { legacy = list.first }
+        }
+        queue.sync { old.stop() }
+        suite.expect(legacy?.autoSave == false && legacy?.httpIP == nil, "a disabled legacy record stays disabled after import")
     }
     let manual = try probe(sender).get()
     suite.expect(manual.fingerprint == receiverID && manual.address == address, "manual HTTP probe returns advertised ID and endpoint")
@@ -278,16 +298,20 @@ private func testLocalSendHTTPRuntime(_ suite: TestSuite, root: URL, png: Data) 
     queue.sync { duplicateOnline = true; sender.refresh() }
     suite.expect(waitForDevices { devices.count == 2 && devices.contains { $0.addresses == [other] } },
                  "refresh restores the offline HTTP endpoint using its raw ID")
-    queue.sync { receiver.setTrusted(senderID, enabled: true) }
-    suite.expect(try Data(contentsOf: receiverRoot.appendingPathComponent("trusted-devices.json")) == trustData,
-                 "HTTP cannot change the TLS trust store")
+    let trustURL = receiverRoot.appendingPathComponent("trusted-devices.json")
+    let migratedData = try Data(contentsOf: trustURL)
+    let records = try JSONDecoder().decode([LocalSendTrusted].self, from: migratedData)
+    suite.expect(records.first?.autoSave == true && records.first?.httpIP == nil,
+                 "freeze the old HTTPS permission on disk independently of future settings imports")
+    queue.sync { receiver.trust(deviceID: senderID) }
+    suite.expect(try Data(contentsOf: trustURL) == migratedData,
+                 "a bare HTTP identifier without a selected endpoint cannot grant trust")
     func send(_ payload: LocalSendPayload, pin: String? = nil, from runtime: LocalSendRuntime = sender,
-              to id: String = target.id, confirmedHTTP: Bool = false) throws -> LocalSendTransferState {
+              to id: String = target.id) throws -> LocalSendTransferState {
         queue.sync {
             result = nil
             failure = nil
-            if confirmedHTTP { runtime.send(to: id, payload: payload, pin: pin, confirmedHTTP: true) }
-            else { runtime.send(to: id, payload: payload, pin: pin) }
+            runtime.send(to: id, payload: payload, pin: pin)
         }
         guard terminal.wait(timeout: .now() + 8) == .success else { throw LocalSendFailure.timedOut }
         return try queue.sync {
@@ -297,28 +321,25 @@ private func testLocalSendHTTPRuntime(_ suite: TestSuite, root: URL, png: Data) 
         }
     }
     queue.sync { decide = { [weak receiver] in receiver?.accept($0.id) } }
-    suite.expect(try send(.text("private")) == .failed(.invalid), "HTTP requires sender confirmation")
-    suite.expect(queue.sync { failure == .invalid && prompts == 0 && message == nil },
-                 "unconfirmed HTTP fails before an offer or message reaches the receiver")
-    suite.expect(try send(.text("你好 HTTP"), confirmedHTTP: true) == .finished, "HTTP text completes")
-    suite.expect(queue.sync { prompts == 1 && message == "你好 HTTP" }, "trusted HTTP text still requires approval and arrives intact")
+    suite.expect(try send(.text("你好 HTTP")) == .finished, "HTTP text sends directly to the selected target")
+    suite.expect(queue.sync { prompts == 1 && message == "你好 HTTP" }, "legacy TLS permission does not approve HTTP text")
     guard let capture = LocalSendPayload.capture(png), case .screenshot(_, let name) = capture else { throw LocalSendFailure.invalid }
-    suite.expect(try send(capture, confirmedHTTP: true) == .finished, "HTTP screenshot completes")
+    suite.expect(try send(capture) == .finished, "HTTP screenshot completes")
     suite.expect(try Data(contentsOf: folder.appendingPathComponent(name)) == png, "HTTP preserves PNG bytes")
     let file = root.appendingPathComponent("sample.bin")
     let bytes = Data(repeating: 0xAB, count: 128 * 1024)
     try bytes.write(to: file)
-    suite.expect(try send(.bind([file]), confirmedHTTP: true) == .finished, "HTTP file completes")
+    suite.expect(try send(.bind([file])) == .finished, "HTTP file completes")
     suite.expect(try Data(contentsOf: folder.appendingPathComponent(file.lastPathComponent)) == bytes, "HTTP preserves file bytes")
-    suite.expect(queue.sync { prompts == 3 }, "HTTP requires fresh confirmation for both files")
+    suite.expect(queue.sync { prompts == 3 }, "an untrusted receiver still prompts for each file")
     queue.sync { decide = { [weak receiver] in receiver?.reject($0.id) } }
-    suite.expect(try send(.text("decline"), confirmedHTTP: true) == .failed(.rejected), "HTTP rejection reaches the sender")
-    suite.expect(try send(.text("decline")) == .failed(.invalid) && queue.sync { failure == .invalid && prompts == 4 },
-                 "retry cannot reuse HTTP consent or reach the receiver")
-    suite.expect(try send(.text("outbound PIN"), pin: "0123", confirmedHTTP: true) == .failed(.httpPINUnavailable),
+    suite.expect(try send(.text("decline")) == .failed(.rejected), "HTTP rejection reaches the sender")
+    suite.expect(try send(.text("decline")) == .failed(.rejected) && queue.sync { prompts == 5 },
+                 "HTTP retry goes directly to the receiver, which can still decline")
+    suite.expect(try send(.text("outbound PIN"), pin: "0123") == .failed(.httpPINUnavailable),
                  "HTTP refuses an outgoing PIN")
     queue.sync { receiver.setPIN("0123") }
-    suite.expect(!incoming.bool(forKey: DefaultsKey.localSendPINEnabled) && queue.sync { prompts == 4 },
+    suite.expect(!incoming.bool(forKey: DefaultsKey.localSendPINEnabled) && queue.sync { prompts == 5 },
                  "HTTP does not enable a PIN or send a PIN-protected transfer")
 
     let secureSuite = "com.tina.tests.localsend.secure.\(UUID().uuidString)"
@@ -370,26 +391,83 @@ private func testLocalSendHTTPRuntime(_ suite: TestSuite, root: URL, png: Data) 
         failure == nil && !secureDevices.contains { $0.addresses.contains(other) || $0.fingerprint == unknownID }
     }, "failed background register does not create a ghost device or spam identityMismatch")
     queue.sync {
-        secure.setTrusted(target.id, enabled: true)
+        secure.trust(deviceID: target.id)
         decide = { [weak receiver] offer in
             suite.expect(offer.fingerprint == senderID, "HTTP uses the advertised HTTP ID even in HTTPS receive mode")
             receiver?.accept(offer.id)
         }
     }
-    suite.expect(queue.sync { secureTrust.isEmpty }, "an HTTP target cannot be added to TLS trust")
-    suite.expect(try send(.text("cross-mode"), from: secure) == .failed(.invalid),
-                 "HTTPS receive mode still requires confirmation for HTTP")
-    suite.expect(queue.sync { failure == .invalid && prompts == 4 }, "unconfirmed cross-mode send stops before delivery")
-    suite.expect(try send(.text("cross-mode"), from: secure, confirmedHTTP: true) == .finished,
-                 "HTTPS listener sends confirmed HTTP")
-    suite.expect(queue.sync { prompts == 5 && message == "cross-mode" }, "a matching trusted ID cannot bypass HTTP approval")
+    suite.expect(queue.sync {
+        secureTrust.count == 1 && secureTrust.first?.httpIP == address.ip
+            && secureTrust.first?.fingerprint == receiverID && secureTrust.first?.autoSave == true
+    }, "the selected HTTP peer can be trusted even while receiving over HTTPS")
+    suite.expect(try send(.text("cross-mode"), from: secure) == .finished,
+                 "HTTPS listener sends directly to an HTTP target")
+    suite.expect(queue.sync { prompts == 6 && message == "cross-mode" }, "legacy TLS trust cannot bypass HTTP approval")
     queue.sync { secure.stop(); sender.expire(now: Date().addingTimeInterval(61)) }
     suite.expect(waitForDevices {
         !devices.contains { $0.id == secureID } && devices.contains { $0.id == target.id }
     }, "after HTTPS shutdown the HTTP target remains online")
 
+    let senderAddress = LocalSendAddress(ip: "127.0.0.1", port: senderPort)
+    let senderKey = LocalSendTransport.http.deviceKey(senderID, at: senderAddress)
+    queue.sync {
+        receiver.trust(deviceID: senderKey)
+        decide = { [weak receiver] offer in receiver?.reject(offer.id) }
+    }
+    suite.expect(try send(.text("auto")) == .finished && queue.sync { prompts == 6 && message == "auto" },
+                 "an explicitly trusted HTTP device skips the prompt for text")
+    let autoFile = root.appendingPathComponent("auto.bin")
+    try bytes.write(to: autoFile)
+    suite.expect(try send(.bind([autoFile])) == .finished && queue.sync { prompts == 6 }
+                 && (try? Data(contentsOf: folder.appendingPathComponent("auto.bin"))) == bytes,
+                 "a trusted HTTP device saves the complete file in the selected directory without a prompt")
+    queue.sync { receiver.untrust(senderID) }
+    suite.expect(try send(.text("manual")) == .failed(.rejected) && queue.sync { prompts == 7 },
+                 "revoking an HTTP device restores approval immediately")
+
+    queue.sync { decide = { [weak receiver] in receiver?.accept($0.id, trust: true) } }
+    suite.expect(try send(.text("allow")) == .finished && queue.sync { prompts == 8 },
+                 "accepting an HTTP offer can authorize that device")
+    queue.sync { receiver.stop() }
+    incoming.set("confirm", forKey: DefaultsKey.localSendReceivePolicy)
+    weak var restored: LocalSendRuntime?
+    var saved: LocalSendTrusted?
+    var lastTransport: LocalSendTransport?
+    let (restarted, restoredPort, _) = try start("receiver", incoming) { event in
+        if case .ready(_, _, let list, _) = event { saved = list.first }
+        if case .receiving(let offer, let transfer) = event {
+            lastTransport = transfer.transport
+            if let offer { prompts += 1; restored?.reject(offer.id) }
+        }
+    }
+    defer { queue.sync { restarted.stop(); restored = nil } }
+    queue.sync { restored = restarted }
+    suite.expect(saved?.accepts(senderID, transport: .http, ip: "127.0.0.2") == false
+                 && saved?.accepts(senderID, transport: .http, ip: nil) == false
+                 && saved?.accepts(senderID, transport: .https, ip: "127.0.0.2") == true,
+                 "a new IP requires confirmation on HTTP but a verified matching certificate remains trusted")
     let client = LocalSendHTTPClient(queue: queue, credentials: .http(senderID))
     defer { queue.sync { client.stop() } }
+    func offerFrom(_ id: String) throws -> Int? {
+        let origin = LocalSendDeviceInfo(alias: "Sender", fingerprint: id, port: senderPort, protocol: .https)
+        let note = LocalSendFileDto(id: "note", fileName: "note.txt", size: 2, fileType: "text/plain", preview: "ok")
+        let data = try JSONEncoder().encode(LocalSendPrepareUploadRequest(info: origin, files: [note.id: note]))
+        let done = DispatchSemaphore(value: 0)
+        var code: Int?
+        queue.sync {
+            _ = client.request(ip: address.ip, port: restoredPort, expected: receiverID, route: "prepare-upload", body: data) {
+                code = try? $0.get().status
+                done.signal()
+            }
+        }
+        guard done.wait(timeout: .now() + 5) == .success else { throw LocalSendFailure.timedOut }
+        return code
+    }
+    suite.expect(try offerFrom(senderID.lowercased()) == 204 && queue.sync { prompts == 8 && lastTransport == .http },
+                 "after restart a trusted HTTPS listener can send over HTTP without a prompt")
+    suite.expect(try offerFrom(senderTLS.fingerprint) == 403 && queue.sync { prompts == 9 && lastTransport == .http },
+                 "a different device ID with the same alias and address still requires approval")
     let reply = DispatchSemaphore(value: 0)
     var status: Int?
     incoming.set(true, forKey: DefaultsKey.localSendPINEnabled)
@@ -473,6 +551,15 @@ private func testLocalSendMixedDiscovery(_ suite: TestSuite, root: URL) throws {
     // Only the last starter searches. Older peers must answer even if they do not
     // independently broadcast again after the Mac joins the group.
     let mac = runtimes[2]
+    // Official clients cache the last announcement by IP and ignore discoveryOnly.
+    var observed: [LocalSendDeviceInfo] = []
+    var httpReply: LocalSendDeviceInfo?
+    let observer = LocalSendDiscovery(queue: queue, loopbackPort: udpPort, received: { _, info in
+        if info.alias == "Mac" { observed.append(info) }
+        if info.alias == "Phone", info.announce == false { httpReply = info }
+    }, failure: {})
+    defer { queue.sync { observer.stop() } }
+    queue.sync { observer.start(.init(alias: "Observer", fingerprint: String(repeating: "F", count: 64), port: 0)) }
     queue.sync { mac.refresh(); mac.refresh() }
     suite.expect(finished.wait(timeout: .now() + 8) == .success && queue.sync {
         states == [.searching, .finished(nil)]
@@ -481,6 +568,12 @@ private func testLocalSendMixedDiscovery(_ suite: TestSuite, root: URL) throws {
         devices.count == 2 && devices.contains { $0.online && $0.alias == "Phone" && $0.transport == .http }
             && devices.contains { $0.online && $0.alias == "Laptop" && $0.transport == .https }
     }, "automatic search finds both transports without publishing self or callback endpoints")
+    suite.expect(queue.sync {
+        !observed.isEmpty && observed.allSatisfy { $0.protocol == .https && $0.discoveryOnly != true && $0.port != mac.callbackPort }
+    }, "only the real receive endpoint may appear in a legacy client's UDP cache")
+    suite.expect(queue.sync {
+        httpReply?.protocol == .http && httpReply?.port == devices.first { $0.alias == "Phone" }?.addresses.first?.port
+    }, "an HTTPS peer that ignores an unproven HTTP identifier can still discover the real HTTP listener")
     let client = LocalSendHTTPClient(queue: queue, credentials: .http("callback-test"))
     defer { queue.sync { client.stop() } }
     let port = queue.sync { mac.callbackPort }
@@ -496,10 +589,9 @@ private func testLocalSendMixedDiscovery(_ suite: TestSuite, root: URL) throws {
         guard done.wait(timeout: .now() + 6) == .success, let reply else { throw LocalSendFailure.timedOut }
         return try reply.get()
     }
-    let info = try request("info")
-    suite.expect(info.status == 200 && (try? info.device(port: port, transport: .http, expected: nil)) == nil,
-                 "callback identifies itself but cannot be saved as a file destination")
-    suite.expect(try request("prepare-upload").status == 403 && request("upload").status == 403 && queue.sync { offers == 0 },
+    suite.expect(try request("info").status == 404 && request("register").status == 404,
+                 "callback is invisible to legacy discovery clients")
+    suite.expect(try request("prepare-upload").status == 404 && request("upload").status == 404 && queue.sync { offers == 0 },
                  "HTTP callback never accepts transfers into a Mac receiving over HTTPS")
     queue.sync { mac.refresh(); mac.stop(); mac.refresh() }
     suite.expect(queue.sync { states == [.searching, .finished(nil), .searching] }, "stop invalidates further searches")

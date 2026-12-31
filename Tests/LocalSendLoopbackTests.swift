@@ -109,6 +109,27 @@ func testLocalSendLoopback(_ suite: TestSuite) throws {
     suite.expect(try request("prepare-upload", body: payload([small], info: queue.sync { receiver.info })).status == 403,
                  "offer fingerprint must match client TLS certificate")
 
+    var plaintextListener = sender
+    plaintextListener.protocol = .http
+    let crossMode = LocalSendFileDto(id: "note", fileName: "note.txt", size: 2, fileType: "text/plain", preview: "ok")
+    queue.sync { decide = { [weak receiver] in receiver?.accept($0.id) } }
+    suite.expect(try request("prepare-upload", body: payload([crossMode], info: plaintextListener)).status == 204
+                 && queue.sync { last?.transport == .https && last?.message == "ok" },
+                 "HTTP listener can send over authenticated HTTPS and transfer reflects the real transport")
+    var cancelledPort: Int?
+    var cancelledTransport: LocalSendTransport?
+    queue.sync {
+        receiver.cancelPeer = { address, mode, _, _ in cancelledPort = address.port; cancelledTransport = mode }
+    }
+    plaintextListener.port = 53535
+    let crossFile = try request("prepare-upload", body: payload([small], info: plaintextListener))
+    queue.sync { receiver.stop(); receiver.cancelPeer = nil }
+    suite.expect(crossFile.status == 200 && cancelledPort == plaintextListener.port && cancelledTransport == .http,
+                 "receiver cancellation targets the sender's advertised listener")
+    var wrongIdentity = queue.sync { receiver.info }
+    wrongIdentity.protocol = .http
+    suite.expect(try request("prepare-upload", body: payload([crossMode], info: wrongIdentity)).status == 403,
+                 "advertising HTTP cannot bypass the TLS certificate check")
     let pin = try LocalSendPIN("0123")
     queue.sync {
         receiver.pin = pin

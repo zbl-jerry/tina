@@ -157,11 +157,13 @@ On macOS 15 and later, the first attempt to discover or contact a nearby LocalSe
 
 Opening LocalSend settings starts a search for both HTTP and HTTPS devices. If the list stays empty, check that both devices are on the same Wi-Fi and select **Search for devices**. To connect directly, choose **Add manually…**, enter the IP address or hostname and port, then select **Test connection**. If the test succeeds, select **Add**. The test uses your Mac’s receiving protocol. A system block can prevent direct connections too.
 
-The macOS application firewall may separately ask whether Tina can accept incoming connections. Allow incoming connections to receive transfers on TCP port 53317 (or the fallback port shown in LocalSend) and discover devices over UDP 53317. A second TCP port in the 53317–53327 range accepts discovery responses and cancellations for the other protocol. Only the primary port accepts incoming transfers.
+With **Encrypt incoming transfers** on, some HTTP clients may fail to find your Mac or send to it. Try enabling encryption on both devices and searching again. You can still send to HTTP devices. Check for **HTTP** in the panel or **Unencrypted** in Settings before sending. Tina shows no HTTP warning or confirmation when you send or retry. [Incoming transfers](PRIVACY.md#localsend) still require approval by default.
+
+The macOS application firewall may separately ask whether Tina can accept incoming connections. Allow incoming connections for discovery over UDP 53317 and transfers on TCP 53317 or the fallback port shown in LocalSend. Tina advertises only this primary receiving port through multicast and device registration. A second TCP port in the 53317–53327 range accepts only cancellations for transfers your Mac started over the other protocol.
 
 ## Files and Folders
 
-- **LocalSend** may ask to save received files in Downloads or another protected destination. If access is denied, choose a writable folder in LocalSend settings.
+- **LocalSend** may ask to save received files in Downloads or another protected destination. This also applies when you enable [Trust and auto-save](PRIVACY.md#localsend) for a device over HTTP or HTTPS. Tina keeps existing files and renames incoming duplicates. If access is denied, choose a writable folder in LocalSend settings.
 - **Dynamic Island download monitoring** watches only the folder you choose in the system picker. Folder access is stored as a local bookmark and does not travel in a settings backup. If the folder becomes unavailable or access is revoked, the island asks you to choose it again.
 - **Messaging downloads** and **Cleaner** (when scanning Desktop, Documents, Downloads or removable volumes for forgotten screenshots or attachments) request macOS folder access only when scanning those locations.
 - **New File in Finder** may trigger a standard macOS folder prompt when creating a document inside a protected folder.

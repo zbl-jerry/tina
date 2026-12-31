@@ -107,18 +107,25 @@ struct LocalSendTrustedDevices: View {
         let title = LocalSendStrings.text(.trustedDevices, language: l10n.language)
         VStack(alignment: .leading, spacing: 12) {
             Text(title).font(.headline)
+            if service.trustWriteFailed { LocalSendTrustWriteError() }
             if service.trusted.isEmpty {
                 Text(LocalSendStrings.text(.noTrustedDevices)).foregroundStyle(.secondary)
-                Text(LocalSendStrings.text(.nearby) + " → ⋯ → " + LocalSendStrings.text(.trust))
+                Text(LocalSendStrings.text(.nearby) + " → ⋯ → " + LocalSendStrings.text(.trustedAutoAccept))
                     .font(.caption).foregroundStyle(.secondary)
             } else {
                 ScrollView {
                     ForEach(service.trusted) { device in
                         HStack {
-                            LocalSendPeerInfo(name: device.alias, fingerprint: device.fingerprint)
+                            VStack(alignment: .leading, spacing: 2) {
+                                LocalSendPeerInfo(name: device.alias, fingerprint: device.fingerprint)
+                                if let ip = device.httpIP {
+                                    Text(verbatim: "HTTP · \(ip)").font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                            if device.autoSave == true { LocalSendAutoSaveBadge() }
                             Spacer()
                             Text(device.addedAt, style: .date).foregroundStyle(.secondary)
-                            Button(LocalSendStrings.text(.remove), role: .destructive) { service.untrust(device.id) }
+                            Button(LocalSendStrings.text(.untrust), role: .destructive) { service.untrust(device.id) }
                         }.padding(.vertical, 4)
                     }
                 }.frame(maxHeight: 260)

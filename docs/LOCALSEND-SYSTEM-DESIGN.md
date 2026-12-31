@@ -2,9 +2,9 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | v1.4，2026-12-31，简化设置页，补充加密接收与设备发现的兼容性说明 |
+| 状态 | 2026-12-31，修复 3.26.2 的发现与收发兼容性问题，按设备管理自动保存 |
 | 需求 | [zbl-jerry/tina#179](https://github.com/zbl-jerry/tina/issues/179)（调研结论：MVP） |
-| 输入 | 2026-12-30 分析草案 `tina-localsend-设计文档.md`。本次设置页优化基于 3.26.1（`36a8c1665`） |
+| 输入 | 2026-12-30 分析草案 `tina-localsend-设计文档.md`。此前的设置页优化基于 3.26.1（`36a8c1665`） |
 | 协议基准 | [LocalSend Protocol v2.2](https://github.com/localsend/protocol)；行为对照上游 [localsend/localsend v1.19.1](https://github.com/localsend/localsend/releases/tag/v1.19.1)（2026-12-12） |
 | 范围 | 一期 MVP：LocalSend v2.2 Upload API 双向收发、UDP 组播发现、设备面板、接收确认与 PIN、可信设备、设置页、权限与完整生命周期 |
 
@@ -15,12 +15,12 @@
 - 只装 Tina 的 Mac，能与同一局域网内安装官方 LocalSend 的 Android、iOS、Windows、Linux、macOS 设备互相发送文件和文本。
 - 沿用 LocalSend v2 的发现与传输接口。设备之间通过局域网点对点传输，无需账号或云端中转。
 - 遵守 Tina 的功能契约：未安装不运行、可关闭、可卸载；优先复用现有功能目录、生命周期、面板、设置、权限、备份、通知、日志与本地化体系。
-- 默认通过 HTTPS 接收，可信设备以证书指纹锁定。两种接收设置都能发现 HTTP 和 HTTPS 设备。HTTP 明文发送须逐次确认。两种模式均校验文件名与路径边界，保留已有同名文件。
+- 默认通过 HTTPS 接收。两种接收模式都能发现 HTTP 和 HTTPS 设备并按设备开启自动保存。设备行标明加密状态，HTTP 发送和重试均不弹出明文确认或风险提示。两种模式均校验文件名与路径边界，保留已有同名文件。
 
 ### 1.2 非目标（首版明确不做）
 
 - 剪贴板自动同步（协议不支持，也不自研扩展）。
-- Download API（`prepare-download` / `download`）、协议 v3（上游仍为实验性，见 `localsend/protocol` 的 `v3/`）、v1 旧端点。
+- Download API（`prepare-download` / `download`）、协议 v3、v1 传输。v1 仅兼容 `GET /api/localsend/v1/info` 发现请求。
 - 跨互联网传输、中继、账号体系、云存储。
 - 系统级 AirDrop 替代，或向 Finder 系统分享菜单注入入口。
 - 子网扫描兜底、传输历史持久化、离线待发队列、二维码配对、Shelf / Command Bar / 截图页发送入口、Dynamic Island 展示（均留到二期及以后）。
@@ -32,15 +32,15 @@
 | 功能接入 | 新增 `AppFeature.localSend`，`.clipboardFiles` 分组，`installedByDefault = false`，`enabledKeys = [DefaultsKey.localSendEnabled]` | 与现有功能中心一致；默认不安装符合 `FeatureCatalog` 对新功能的要求。安装后首个开关自动打开，用户也可在已安装状态下单独关闭监听。 |
 | 服务实现 | 纯 Swift：`Network`、`Security`、`CryptoKit` 与 `Darwin` 套接字，不引入第三方库 | Tina 以 `build.sh` 直接 `swiftc` 编译 `Sources/Tina/**/*.swift`，没有第三方 Swift 包机制；协议规格足够小，可按现有服务模式实现。 |
 | 服务端 | `NWListener` 和有界 HTTP/1.1 解析器 | HTTPS 启用双向 TLS。HTTP 使用普通 TCP。两种模式共用流式请求解析、限额、超时、断连清理和落盘逻辑。 |
-| 客户端 | `NWConnection`，每次请求独立连接 | HTTPS 在发出任何请求字节前完成证书指纹校验与客户端证书挑战。HTTP 可以交换发现信息，发送内容前需用户逐次确认。两种模式均不跟随重定向。 |
+| 客户端 | `NWConnection`，每次请求独立连接 | HTTPS 在发出任何请求字节前完成证书指纹校验与客户端证书挑战。HTTP 发送和重试前核对所选地址与设备 ID。两种模式均不跟随重定向。 |
 | HTTPS 设备身份 | 首次启用 HTTPS 时用系统 `/usr/bin/openssl`（macOS 为 LibreSSL 3.3.6）生成 RSA-2048、带 v3 扩展的自签证书与私钥，有效期 10 年（`-days 3650`）；运行时加载为 `SecIdentity` | 与上游 `packages/core/src/crypto/cert.rs` 的身份模型一致（RSA-2048，`CN=LocalSend User`，无 SAN，证书 DER 的 SHA-256 大写十六进制为指纹）。**macOS 平台约束**：`SecPKCS12Import` 在 macOS 上默认会写入登录钥匙串；Spike B 必须验证能否零钥匙串构造 `SecIdentity`，否则改为将设备身份显式存入本机数据保护钥匙串（`kSecAttrAccessibleWhenUnlockedThisDeviceOnly`，不可同步）并同步更新 `docs/PRIVACY.md`（与 TOTP 并列说明），不再在每次启动时调用 `openssl pkcs12`。 |
 | 接收 PIN | 只保存 `PBKDF2-HMAC-SHA256`（随机盐、≥ 100,000 次迭代）摘要到应用私有文件；不存明文、不进备份 | 4–6 位数字 PIN 熵值低，单次加盐 SHA-256 易被离线穷举；使用系统 `CommonCrypto` 的 PBKDF2 显著提升离线破解门槛。 |
-| 可信设备 | 应用私有文件保存 `{fingerprint, alias, addedAt}`，不进设置备份 | 指纹是机器本地的安全凭据；换 Mac 后重新确认，避免恢复备份时静默信任未知设备。 |
+| 可信设备 | 设备记录与自动保存授权仅存本机 `trusted-devices.json`，不进设置备份 | HTTPS 校验证书指纹。HTTP 匹配设备 ID 和来源 IP，存在冒用风险。 |
 | 默认保存位置 | `~/Downloads`，可在设置中用 `NSOpenPanel` 选择其他目录 | 符合用户预期；写入下载目录或用户所选受保护目录会触发 macOS「文件与文件夹」授权，复用并更新 `Info.plist` 中对应目录的用途说明。 |
-| 接收策略 | 默认每次确认。仅在加密接收时可开启「自动接收来自可信设备的内容」 | 陌生设备和所有 HTTP 接收请求均需确认。 |
-| 文本消息 | 按官方约定：单个 `fileType = "text/plain"` 的文件项，`preview` 放 UTF-8 文本，仅当总大小与预览均 ≤ 16 KiB 且长度一致时视为消息；接收端确认后直接返回 `204 No Content`，超过则按普通 `.txt` 文件走 `upload` | 对齐上游 `app/lib/util/message_preview.dart`（`maxMessagePreviewBytes = 16 * 1024`）与协议 v2 的 `204` 语义（完整文本已在 `preview` 中，无需再发 `/upload`）。接收文本不写磁盘、不自动进入剪贴板，只保留在会话内存供复制。 |
+| 接收策略 | 默认逐次确认。HTTP 和 HTTPS 均可为单台设备开启「信任并自动保存」 | 文件自动存入已选目录，重名时追加序号。文字自动接收，复制由独立设置控制。 |
+| 文本消息 | 单个 `text/plain` 项的 `preview` 与声明大小一致且不超过 16 KiB 时，接受后返回 `204 No Content`。超限按 `.txt` 上传 | 沿用官方 `message_preview.dart` 的大小限制。内联文字仅保留在会话内存中，默认不自动复制。 |
 | 文件夹传输 | 遵循 LocalSend 原生协议：发送端递归枚举文件并在 `fileName` 携带相对路径（如 `Folder/sub/a.jpg`）；接收端逐段校验相对路径并重建目录树 | 与官方客户端完全互通，且避免临时打 zip 带来的双倍磁盘占用与卡顿（Foundation 本身也无 `FileManager.zipItem` API）。 |
-| v2.2 身份判定 | HTTPS 模式下设备身份一律以 TLS 握手时的证书指纹为准；对方 JSON 中声明的 `fingerprint` 若与客户端证书不一致则拒绝（register 忽略、prepare-upload 返回 403）；首版目标兼容官方 LocalSend v1.19+（协议 v2.2 mTLS） | 对齐上游 `http/server/v2.rs`：`register` 只接受与客户端证书指纹一致的声明，`prepare-upload` 指纹不一致返回 403。对未发送客户端证书的更旧客户端（如 v1.15–v1.17）的行为在 Spike A 确认后于文档明确版本基线。 |
+| v2.2 身份判定 | 按实际连接校验证书和 PIN。HTTPS `prepare-upload` 声明的指纹与客户端证书不符时返回 `403` | 对方自报的 `protocol` 描述其接收端口，可能与本次连接使用的协议不同。 |
 | 监听端口 | 默认 53317，被占用时依次尝试 53318–53327，并在组播公告中广播实际端口；全部失败降级为「仅可发送」 | 与草案一致；官方 LocalSend 同时运行时仍可通过不同端口共存（发现依赖公告端口，注册与发送使用对方公告端口）。 |
 | 一期范围 | 只实现 v2.2 Upload API 的双向角色：组播发现、`register`、`info`、`prepare-upload`、`upload`、`cancel` | 与 issue #179 的 MVP 边界一致；Download API、v3 与二期入口不进首版。 |
 
@@ -149,7 +149,7 @@ flowchart LR
 | `localSendHTTPDeviceID` | String / 空 | **否** | 双协议发现首次使用 HTTP 时生成的独立本机 ID。 |
 | `localSendHTTPManualDevices` | Data(JSON) / 空 | **否** | 仅供 HTTP 模式使用的手动地址和设备 ID。 |
 | `localSendDeviceName` | String / 空串（空时使用 `Host.current().localizedName` 或「Mac」） | 是 | 组播与 register 中展示的别名。 |
-| `localSendReceivePolicy` | String / `"confirm"` | 是 | 仅 `confirm` 与 `trustedAutoAccept`；未知值回退 `confirm`。 |
+| `localSendReceivePolicy` | String / `"confirm"` | 是 | 仅对首次迁移的旧版 HTTPS 信任记录生效。`trustedAutoAccept` 对应开启，其他值对应关闭。 |
 | `localSendTextAutoCopy` | Bool / `false` | 是 | 接收文本后是否自动写入剪贴板；默认关闭。 |
 | `localSendSaveFolderPath` | String / 空（默认下载目录） | **否** | 机器本地路径；加入 `SettingsBackupSupport.machineStateKeys`。 |
 | `localSendPINEnabled` | Bool / `false` | **否** | PIN 与摘要均机器本地；恢复备份后需重新设置。 |
@@ -160,11 +160,13 @@ flowchart LR
 不进入 `UserDefaults` 的机器本地状态（因此天然不进设置备份）：
 
 - `~/Library/Application Support/<bundle id>/LocalSend/identity/cert.pem`、`key.pem`（若按 Spike B 改为钥匙串存储，则为本机不可同步钥匙串项；文件存储走 `PrivateFileStore`，`0700`/`0600`）。
-- `LocalSend/trusted-devices.json`：可信设备指纹与别名。
+- `LocalSend/trusted-devices.json` 保存设备别名、添加时间、证书指纹或设备 ID、自动保存授权和用于匹配 HTTP 请求的来源 IP。
 - `LocalSend/pin.json`：PIN 的 PBKDF2-HMAC-SHA256 摘要（`algorithm`、`iterations`、`salt`、`hash`）与创建时间。
 - `LocalSend/recent-sessions.json`（如实现最近会话持久化；首版可仅保留内存）。
 
-在 `Sources/Tina/Core/SettingsBackupSupport.swift` 的 `machineStateKeys` 补入上述机器本地键，并在 `sanitizedSettings(from:)` 中增加对 `localSendDeviceName`（trim、去换行、截断至 64 字符）和 `localSendReceivePolicy`（非法值回退 `"confirm"`）的导入清洗；在 `preferences` 套件新增包含/排除及清洗断言（设备名、接收策略、文本自动复制、面板磁贴显隐、功能可用性随备份；保存目录、PIN 开关、手动设备、运行端口不随备份）。按 `DEVELOPMENT.md` 的约定，可信设备、PIN 摘要与身份证书不由设置备份携带。
+`SettingsBackupSupport` 通过 `machineStateKeys` 排除本机状态。导入时去掉设备名中的换行和首尾空白，最多保留 64 个字符。旧接收策略的未知值回退到 `"confirm"`。
+
+首次加载缺少 `autoSave` 的旧记录时，Tina 按旧开关为每台设备写入 `true` 或 `false`，保存到本机 `trusted-devices.json`。迁移只延续 HTTPS 接收策略，不授予 HTTP 自动保存权限。此后恢复设置备份，即使备份中的旧开关取值不同，也不会改变单台设备的授权。
 
 ### 4.3 权限
 
@@ -220,8 +222,9 @@ flowchart LR
 | 端点 | 方向 | 说明 |
 | --- | --- | --- |
 | UDP `224.0.0.167:53317` | 双向 | 组播公告包含 `alias`、`version`、`deviceModel`、`deviceType`、`fingerprint`、实际监听 `port`、`protocol`、`download` 和 `announce`。`protocol` 为 `https` 或 `http`，对应的 `fingerprint` 为证书指纹或独立的随机设备 ID。 |
-| `POST /api/localsend/v2/register` | 双向 | 设备通过与公告匹配的协议用本机 `DeviceInfo` 注册。返回别名、版本、设备类型、型号、ID 和下载能力。HTTPS 仅记录声明与客户端证书一致的设备。HTTP 记录的 ID 不可用于信任。 |
+| `POST /api/localsend/v2/register` | 双向 | Tina 只注册本机主接收地址。对方声明的接收协议与当前连接不同时，另行探测其接收地址。 |
 | `GET /api/localsend/v2/info` | 双向 | 设备信息探活/调试，返回与 register 响应同形的 JSON。手动添加设备与发送前探活使用。 |
+| `GET /api/localsend/v1/info` | 入站 | 兼容官方客户端的发现探测，返回与 v2 `info` 相同的设备信息。传输仅接受 v2 请求。 |
 | `POST /api/localsend/v2/prepare-upload[?pin=]` | 发送 → 接收 | 请求 `{ info: DeviceInfo, files: { fileId: { id, fileName, size, fileType, sha256?, preview?, metadata? } } }`；响应 `{ sessionId, files: { fileId: token } }`，仅包含被接受的文件。仅 HTTPS 使用 `pin` 查询参数（v2.1+）。 |
 | `POST /api/localsend/v2/upload?sessionId=&fileId=&token=` | 发送 → 接收 | 请求体为文件原始二进制流（优先 `Content-Length`，同时支持有界 `Transfer-Encoding: chunked` 与 `Expect: 100-continue`，上限由 `prepare-upload` 声明的 `size` 约束）；无响应体。sha256 不匹配返回 `422`（v2.2 新增）。 |
 | `POST /api/localsend/v2/cancel?sessionId=` | 双向 | 取消会话，无响应体（允许省略 `Content-Length`）；接收端清理临时文件并释放会话槽位。 |
@@ -232,17 +235,19 @@ flowchart LR
 
 「设置 → LocalSend → 加密接收」决定本机接收和手动探测使用的协议。开启时使用 HTTPS，关闭时使用 HTTP。两种模式下，Tina 都会同时搜索 HTTP 和 HTTPS 设备，按目标设备声明并经核对的协议发送。HTTPS 握手失败后不会自动改用 HTTP。
 
-有待确认请求或正在传输时不能切换接收协议。切换时停止旧监听、搜索与连接，清空旧设备快照、待发送内容、确认和重试状态。重新开启加密接收后，原有的 HTTPS 身份、信任记录和接收策略继续生效。
+有待确认请求或正在传输时不能切换接收协议。切换时停止旧监听、搜索与连接，清空旧设备快照、待发送内容和重试状态。重新开启加密接收后，原有的 HTTPS 身份和单台设备授权继续生效。
 
 | 行为 | HTTPS（默认） | HTTP（仅可信局域网） |
 | --- | --- | --- |
 | 连接 | 双向 TLS，验证对端证书 | 明文 TCP，局域网内的其他人可能读取或修改传输内容 |
 | 设备 ID | 证书 DER 的 SHA-256 指纹 | 独立随机 ID，按原值比较公告、手动记录与 `info`，无法证明对方身份 |
-| 接收 | 默认确认，可对已信任设备自动接收 | 每次确认，忽略已有信任记录，不写入信任列表 |
+| 自动保存 | 校验客户端证书并匹配已授权的指纹 | 仅当设备 ID 和连接来源 IP 均与明确授权的记录一致时生效。IP 变化须重新确认 |
 | PIN | 可设置接收 PIN，发送时按需重试 | 启用前需关闭接收 PIN。遇到已有 PIN 保护时拒收，发送时不提交 PIN |
 | 会话限制 | 校验来源 IP、证书、会话 ID、文件 ID 与令牌 | 保留来源 IP、会话 ID、文件 ID 与令牌检查。令牌本身以明文传输 |
 
-HTTP 和 HTTPS 使用独立的手动设备列表。若当前列表损坏，用户可单独清空该列表并重试。选择 HTTP 接收时仍加载独立的 HTTPS 身份以发现加密设备。证书不可用时提示原因，保留 HTTP 能力。两种模式共用端口回退、文件大小及摘要校验、路径检查、临时文件和取消流程。设置、面板和接收提示均显示明文风险。下列证书校验流程仅适用于 HTTPS。
+HTTP 设备 ID 和来源 IP 可能被冒用，只建议在可信局域网开启明文自动保存。旧版可信记录的迁移规则见 §4.2。
+
+HTTP 和 HTTPS 使用独立的手动设备列表。若当前列表损坏，用户可单独清空该列表并重试。选择 HTTP 接收时仍加载独立的 HTTPS 身份以发现加密设备。证书不可用时提示原因，保留 HTTP 能力。两种模式共用端口回退、文件大小及摘要校验、路径检查、临时文件和取消流程。HTTP 设备在设置页标为「未加密」，在面板标为 `HTTP`。明文接收卡片保留风险说明。下列证书校验流程仅适用于 HTTPS。
 
 - 身份生成（`LocalSendIdentity`）：
   - 使用系统 `/usr/bin/openssl`（macOS 自带 LibreSSL 3.3.6），生成 RSA-2048 密钥与自签名 X.509 **v3** 证书（必须带 `basicConstraints`、`keyUsage`、`extendedKeyUsage`；LibreSSL 下用临时配置文件的 `x509_extensions` 而不是依赖 `-addext`），`CN=LocalSend User`，有效期设为 10 年（`-days 3650`，避免极大天数在 LibreSSL 下触发日期边界问题，临期前自动提示或轮换），无 SAN。
@@ -267,11 +272,10 @@ HTTP 和 HTTPS 使用独立的手动设备列表。若当前列表损坏，用�
 
 - 发现套接字优先绑定 `0.0.0.0:53317`。若其他客户端已占用该端口，改为绑定组播地址接收，并从临时 UDP 端口发送公告。公告仍携带实际 TCP 端口。
 - 多网卡组播管理：通过 `getifaddrs` 枚举所有活动、支持组播、非回环、非点对点（排除 VPN `utun` 等）的 IPv4 接口，**逐接口**调用 `IP_ADD_MEMBERSHIP` 加入 `224.0.0.167` 并以 `IP_MULTICAST_IF` 逐接口发送公告；当 `NWPathMonitor` 报告网络路径变化或系统从睡眠唤醒（`NSWorkspace.didWakeNotification`）时重建组播成员关系。接收线程限制单包 ≤ 16 KiB，非法 JSON 丢弃。
-- 功能启用、系统唤醒和网络路径变化时公告主接收端口。打开设置页、打开面板或点击「搜索设备」会同时公告两种协议，重新探测已知设备。
-- 主端口从 53317 到 53327 依次尝试。另一协议在剩余端口中建立受限回调，只接受 `register`、`info` 和 `cancel`。`prepare-upload` 与 `upload` 一律返回 403。只有主接收端口可以接收文件或文字。
-- 回调公告和响应附带可选字段 `discoveryOnly`。Tina 收到与本机接收协议匹配的回调公告后会向对方注册，且不会将回调端口列作设备。其他客户端可能忽略这个字段。
+- 功能启用、系统唤醒、网络路径变化和搜索时，组播公告与设备注册都只发布主接收协议和实际端口。打开设置页、打开面板或点击「搜索设备」会同时搜索 HTTP 和 HTTPS 设备，重新探测已知设备。
+- 主端口从 53317 到 53327 依次尝试。另一协议在剩余端口中建立受限回调，只接受 `cancel`，供对方取消由 Tina 发起的跨协议传输。该端口拒绝 `info`、`register`、`prepare-upload` 和 `upload`。
 - 收到任一协议的普通 v2 组播包时，排除本机的两个身份。
-  - 若 `announce == true`，按来源 IP 和公告端口探测。同协议使用 `register`，不同协议使用 `info`。HTTPS 校验证书指纹，HTTP 比对设备 ID。注册失败时可发送 `announce: false` 作为回应。
+  - 若 `announce == true`，用对方公告的协议连接其来源 IP 和端口。以 `register` 注册本机主接收地址，注册失败时可用 `announce: false` 回告。Tina 使用 HTTP 接收且对方使用 HTTPS 时，另发合并限频的 `announce: false`，供只认可客户端证书指纹的对方主动探测 HTTP 主端口。HTTPS 校验证书指纹，HTTP 比对设备 ID。
   - 若 `announce == false`，先记录离线候选，再通过 `info` 探测。不再次回应组播。
 - HTTPS 以证书指纹为键，允许合并同一身份的多个地址。HTTP 用来源 IP、公告端口和设备 ID 共同标识目标。同 ID 的不同地址分行显示，用户必须重新选择才能改发其他地址。
 - 离线判定：超过 60 秒无公告且 `info` 探测失败则 `isOnline = false`；非可信设备保留一小段时间后移出列表，可信设备保留并显示离线。
@@ -281,8 +285,8 @@ HTTP 和 HTTPS 使用独立的手动设备列表。若当前列表损坏，用�
 
 - 接收端同时只允许一个活动会话：有待确认请求或进行中的接收会话时，新 `prepare-upload` 返回 `409`。PIN 错误按来源 IP 计数与限流（例如 10 分钟内 5 次后返回 `429`）；`prepare-upload` 对每个来源 IP 限流。
 - 成功 prepare 返回的 `sessionId` 为 UUID 字符串；每个文件的 `token` 为随机高熵字符串（如 32 字节随机数的十六进制）。`upload` 校验 `sessionId`、`fileId`、`token`、来源 IP 与文件声明大小；任一不符按协议返回 `400/403/409/422`。
-- 取消时清理会话及临时文件。若有会话 ID，向上一次连接的对端发送 `cancel`。等待用户确认时可直接断开连接，接收端将撤下确认卡。
-- 发送端对 `prepare-upload` 的状态处理：`401` → 提示输入/重新输入 PIN；`403` → 对方拒绝；`409` → 对方忙；`429` → 稍后重试；`204` → 无需传输直接结束；`5xx`/网络错误 → 可重试失败。
+- 取消时清理会话及临时文件。已有会话 ID 时，按对方在本次会话中提供的监听协议和端口发送 `cancel`。等待对方接受时可直接断开连接，接收端将撤下确认卡。
+- `prepare-upload` 返回 `401` 时，仅 HTTPS 可输入 PIN 重试，HTTP 不发送 PIN。`403` 表示对方拒绝，`409` 表示对方忙，`429` 表示需稍后重试，`204` 表示传输完成。遇到 `5xx` 或网络错误可重试。
 
 ### 5.5 文本消息
 
@@ -317,19 +321,17 @@ enum LocalSendTransferState: Equatable {
 ### 6.2 发送流程
 
 1. 入口收集 `[URL]` 或文本；若含文件夹则按协议递归枚举普通文件（跳过符号链接，受单会话 1000 文件上限约束），生成相对路径 `fileName`（如 `Folder/sub/a.jpg`），解析为 `LocalSendOutgoingFile`（URL、相对路径名、大小、MIME/UTI、可选 `sha256`）。因 `prepare-upload` 中 `sha256` 为可选字段，对小文件（如 ≤ 64 MiB）或文本可后台流式计算 `sha256`，超大文件省略预哈希以避免在对方弹出确认卡前长时间阻塞；用户随时可取消。
-2. 选择 HTTP 目标后，每次发送或重试均先展示设备名、地址和明文风险，用户选择「明文发送」才可继续。取消、替换草稿和停止服务都会使旧确认失效。发送前请求 `info` 并核对对方身份或 HTTP 设备 ID。
-3. 发送 `prepare-upload`，等待确认最长 70 秒。收到 `401` 时仅 HTTPS 可输入 PIN 重试。HTTP 提示切换到 HTTPS。
+2. 用户点击发送或重试后，Tina 按目标协议请求 `info`。HTTP 只探测所选 IP 和端口，核对设备 ID。地址不可达或 ID 不符时停止发送，不自动改投同 ID 的其他地址。HTTPS 校验证书指纹，失败后不降级到 HTTP。
+3. 预检成功后直接发送 `prepare-upload`，不弹出明文确认或提示。等待对方接受最长 70 秒。收到 `401` 时仅 HTTPS 可输入 PIN 重试。HTTP 提示切换到 HTTPS。
 4. 接收响应 `sessionId` 与获准文件 token（若为 `204` 则直接完成）；若只有部分文件被接受，按响应上传被接受的文件，其余标记「对方未接受」。
 5. 用 `NWConnection` 顺序上传已获准的文件。每次写入完成后再读取下一块，显示文件与总进度及速度。任意上传失败时停止后续文件。
 6. 清理会话和连接，通知传输结果。失败时可从头重试整批内容。
 
 ### 6.3 接收流程与落盘
 
-1. `prepare-upload` 到达：解析并校验 JSON（body ≤ 256 KiB，文件数 ≤ 1000，单文件大小 ≥ 0，总大小不超过合理上限与可用磁盘空间）；按 `LocalSendSupport.sanitizedRelativePath` 做逐段清洗与 NFC 归一化（允许 `/` 作为相对子目录分隔符，拒绝前导 `/`、空段、`.`、`..`、`:`、NUL 与控制字符，限制单段 UTF-8 ≤ 255 字节且路径深度 ≤ 32，校验最终标准化路径严格位于目标保存目录内）；校验 PIN（PBKDF2 恒定时间比较）。
-2. 核对声明的协议。HTTPS 中客户端证书指纹与 `info.fingerprint` 不一致时返回 `403`。HTTP 设备 ID 只用于区分设备，始终等待用户确认。
-3. 接收策略：
-   - `confirm`：始终进入 `pendingConfirmation`，发布待确认请求，显示 `LocalSendReceivePrompt`（可同时在通知中心提示）。用户接受 → 生成响应；拒绝 → `403`；60 秒未处理 → 超时拒绝；期间若发送端断开 TCP 连接则立即撤下提示并释放槽位。
-   - `trustedAutoAccept`：仅 HTTPS 的可信设备跳过确认直接接受（仅通知结果）；非可信设备仍走确认。若没有可信设备或指纹不匹配，按陌生设备处理。
+1. 收到 `prepare-upload` 后校验文件数量、大小、可用磁盘空间和相对路径。逐段清洗路径并做 NFC 归一化，拒绝绝对路径、空段、`.`、`..`、`:`、NUL 与控制字符。单段 UTF-8 不超过 255 字节，深度不超过 32 层，最终路径须位于保存目录内。
+2. `info.protocol` 表示发送方自己的接收协议，可以与实际连接不同。按实际连接执行证书和 PIN 校验。HTTPS 客户端证书指纹与 `info.fingerprint` 不一致时返回 `403`。启用接收 PIN 后，可信设备也须通过校验。HTTP 拒绝带 PIN 或要求 PIN 的请求。
+3. 按 §5.2 匹配自动保存授权。匹配时直接接受，其余请求进入 `pendingConfirmation`。用户拒绝或 60 秒未处理时返回 `403`。等待期间若发送端断开连接，立即撤下提示并释放槽位。
 4. 接受后分支：
    - **纯文本消息**（满足 §5.5 条件）：直接返回 `204 No Content`，将文本保留在最近会话内存中并通知/展示，会话完成并释放槽位。
    - **普通文件/文件夹**：为每个接受的文件分配随机 token，返回 `200` + `{sessionId, files}`；界面显示接收进度。
@@ -339,7 +341,7 @@ enum LocalSendTransferState: Equatable {
 ### 6.4 发现与设备表实现要点
 
 - 设备表保存在 `LocalSendService`（主线程发布快照），发现层通过回调批量投递变化，避免每个公告都触发 SwiftUI 重绘。
-- 注册时协议须与收到请求的端口一致，设备地址取自连接来源。HTTPS 另要求客户端证书与声明指纹一致。
+- 注册时从连接取得来源 IP，从设备信息读取对方的接收协议和端口。同协议 HTTPS 注册须匹配客户端证书指纹。跨协议注册时，按对方声明的协议探测 `info`，核对通过后才将设备列为在线。
 - 在设置页和面板共用一次约 5.5 秒的搜索，期间合并重复操作。搜索结束后继续监听组播。界面区分无设备、无 IPv4 接口、组播失败、监听受限、证书错误及探测失败。未确认连通性时不推断权限已被拒绝。
 - 发布版在 `local-send` 分类记录 `discovery start`、`discovery finish`、回调端口、连通性变化和限频后的失败原因。汇总包含接收协议、接口数、公告、注册、探测次数及两种协议的在线设备数。发现日志不记录别名、IP、指纹、查询参数或传输内容。
 
@@ -363,14 +365,15 @@ enum LocalSendTransferState: Equatable {
 
 - 头部：标题、监听/权限状态点与设置按钮（跳转 `SettingsRouter.shared.request(.localSend)`）、关闭按钮（复用 `PanelHostsProfilesView` 的头部模式）。
 - 状态区：运行状态（监听端口、发现中、仅发送模式、权限受限、证书不可用等）与「搜索设备」按钮。
-- 附近设备列表：每行设备类型图标（`deviceType` 映射：mobile/desktop/web/headless/server）、别名、地址（仅 HTTPS 合并同一证书的多个地址）、协议和加密状态、可信标记（仅 HTTPS）、在线/离线；点击选中作为发送目标；空状态给出排查提示（同一 Wi-Fi、AP 隔离、VPN、本地网络权限、手动添加 IP）。
+- 附近设备列表显示设备类型、别名、地址、加密状态、自动保存标记和在线状态。仅 HTTPS 合并同一证书的多个地址。点击设备可选为发送目标。列表为空时提示检查 Wi-Fi、AP 隔离、VPN 和本地网络权限，或手动添加 IP。
 - 发送区：拖接受文件区（`.onDrop` 文件 URL，与 Shelf 拖拽模式一致）、选择文件按钮（`NSOpenPanel`）、文本输入框与「发文字」；展示待发文件/文本、计算摘要进度与取消。
 - 进行中传输：每文件进度、总进度、速度、取消；完成后显示结果与「在 Finder 中显示」。
 - 待确认请求：当面板可见时以内嵌确认卡显示（与悬浮确认卡共用视图组件）。
 
 ### 7.2 接收确认（`LocalSendReceivePrompt`）
 
-- 独立悬浮窗口（基于 `OverlayPanel`，非激活式），出现在前台但不抢占当前 App 输入；窗口显示发送方别名。HTTPS 显示指纹前 8–16 位，HTTP 显示明文风险提示、文件清单（名称、大小、类型）或文本预览（文本消息）、目标保存目录、接受 / 拒绝按钮。
+- 接收卡片上的「信任并自动保存」默认关闭。开启后点「接受」，授权该设备后续自动保存。拒绝或超时不会授予信任。
+- 独立悬浮窗口（基于 `OverlayPanel`，非激活式），出现在前台但不抢占当前 App 输入；窗口显示发送方别名。HTTPS 显示指纹前 8–16 位，HTTP 显示来源 IP 和明文风险提示、文件清单（名称、大小、类型）或文本预览（文本消息）、目标保存目录、接受 / 拒绝按钮。
 - 60 秒倒计时并在超时后自动拒绝并关闭；应用有多个显示器时显示在主屏右上角，可拖动记忆位置（首版可固定居中/右上）。
 - 设置页/面板中可配置「打开面板时暂停自动接受」不在一期范围。
 - 同一时刻只有一个待确认请求（协议单会话）；第二个 `prepare-upload` 得到 `409`。
@@ -382,19 +385,19 @@ enum LocalSendTransferState: Equatable {
 **附近设备**
 
 - 打开页面自动搜索。「附近设备」右侧显示在线数量、「手动添加…」和「搜索设备」。搜索期间按钮显示「搜索中…」，结束后可再次搜索。
-- 每台设备占一行，显示名称、「已加密」或「未加密」。点「发文件」或「发文字」向该设备发送。点设备行的「⋯」查看详情。开启加密接收时，可在这里核对在线 HTTPS 设备的指纹并管理信任。
+- 每台设备占一行，显示名称、「已加密」或「未加密」。点「发文件」或「发文字」向该设备发送。点在线设备旁的「⋯」，在详情中核对设备并开启「信任并自动保存」。其他设备仍默认逐次确认。
 - 点「手动添加…」查看已添加的设备。填写「IP 地址或主机名」和「端口」，点「测试连接」，成功后核对设备再点「添加」。连接失败时，原因只显示在手动添加窗口。手动探测只用本机接收协议，HTTP 和 HTTPS 分别保存列表。
 
 **接收和显示设置**
 
-「附近设备」下方直接列出各项设置。升级后沿用已有选择。点击「加密接收」、可信设备自动接收或 PIN 旁的问号，分别查看协议兼容性、确认规则或 PIN 要求。
+「附近设备」下方直接列出各项设置。点击「加密接收」「可信设备」或 PIN 旁的问号，分别查看协议兼容性、确认规则或 PIN 要求。
 
 | 设置 | 默认值与操作 |
 | --- | --- |
 | 设备名称 | 直接编辑，留空使用本机名。 |
 | 保存到 | 默认保存到下载目录。只显示文件夹名，悬停查看完整路径。点「更改…」选择文件夹或点「恢复默认」改回下载目录。 |
-| 加密接收 | 默认开启，通过 HTTPS 接收。部分 HTTP 设备可能[找不到这台 Mac](#手机找不到这台-mac)。关闭后通过 HTTP 明文接收，隐藏可信设备自动接收和 PIN 两行。 |
-| 自动接收来自可信设备的内容 | 默认关闭，每次接收都需确认。开启后只自动接收可信设备的文件和文字。点「管理…」可移除已信任的设备，包括离线设备。 |
+| 加密接收 | 默认开启，通过 HTTPS 接收。部分 HTTP 设备可能[找不到这台 Mac](#手机找不到这台-mac)。关闭后通过 HTTP 明文接收，隐藏 PIN 设置。 |
+| 可信设备 | 两种接收模式下均可点「管理…」查看授权，点「取消信任」撤销，包括离线设备。 |
 | 接收时要求 PIN | 默认关闭。开启时弹出「设置接收 PIN」，输入 4–6 位数字并保存成功后才启用。点「更改…」可修改。所有发送方都要输入 PIN，包括可信设备。启用 PIN 时尝试关闭加密会提示「请先关闭接收 PIN」。 |
 | 自动复制收到的文字 | 默认关闭。 |
 | 在菜单栏面板中显示 | 默认开启。 |
@@ -408,9 +411,9 @@ enum LocalSendTransferState: Equatable {
 
 ## 8. 安全与隐私
 
-- 默认使用 HTTPS 接收并强制双向 TLS。每次 HTTP 发送或重试前都要确认。关闭「加密接收」后，每次接收也要确认。禁止自动降级。两种模式的信任边界见 §5.2。
+- 默认使用 HTTPS 接收并强制双向 TLS。禁止自动降级。单台设备的自动保存授权仅影响接收，发送和重试始终执行目标预检。两种模式的信任边界见 §5.2。
 - HTTPS 私钥与证书仅存本机私有目录，不写日志、不进备份。重置身份时同时轮换 HTTP 设备 ID，移除已信任设备及两套手动记录。
-- 访问控制：默认每次确认；可信设备指纹锁定；PIN 采用 PBKDF2-HMAC-SHA256 摘要与恒定时间比较，并做按 IP 失败限流；所有 HTTP 日志与错误摘要剥离 URL 查询参数（防止 `?pin=`/`?token=` 泄露）；单会话并发限制与请求体/文件数量上限；来源 IP 绑定 upload token。
+- 接收默认逐次确认。PIN 采用 PBKDF2-HMAC-SHA256 摘要与恒定时间比较，按来源 IP 限制失败次数。HTTP 日志与错误摘要剥离 URL 查询参数，防止泄露 PIN 和令牌。限制并发会话、请求体大小和文件数量，将上传令牌绑定到来源 IP。
 - 文件系统：相对路径逐段清洗 + 目标目录边界校验（标准化后必须位于保存目录内）+ `O_NOFOLLOW` 创建 `.partial` + `renamex_np(RENAME_EXCL)` 原子无覆盖落盘 + 临时文件清理；拒绝沿途及目标位置的符号链接。
 - 网络边界：只绑定本机接口协议端口（局域网可达），不主动连接公网；不解析对方提供的 URL 作为请求目标（只用发现的 IP/手动 IP）；HTTP 服务只识别固定路由。
 - 隐私文档同步：`docs/PRIVACY.md` 增加监听端口/组播、证书与私钥存储位置（若采用钥匙串同步更新钥匙串唯一性措辞）、PIN 摘要与可信设备存储位置、设置备份排除项、文本不自动复制、不使用云服务。
@@ -425,7 +428,7 @@ enum LocalSendTransferState: Equatable {
 | 证书生成或加载失败 | 按提示检查存储权限或磁盘空间后重试。HTTPS 不可用时不自动切换为 HTTP。 |
 | 对方拒绝 / PIN 错误 / 超时 / 对方忙 | 明确文案；PIN 错误允许重新输入；拒绝/超时可重试。 |
 | 传输中断 / 校验失败（422） | 删除临时文件并标记失败；可重试整会话（无断点续传）；接收端在会话失败后释放槽位。 |
-| `register` 声明指纹与客户端证书不符 | 服务端忽略该 register（返回自身信息）；`prepare-upload` 返回 `403`。 |
+| HTTPS 连接中声明指纹与客户端证书不符 | 同协议 `register` 忽略该设备并返回本机信息。`prepare-upload` 返回 `403`，与发送方自报的接收协议无关。 |
 | 保存目录不可写 / 磁盘不足 | prepare 阶段预检；确认卡与设置页提示原因；不创建部分文件；返回 `500`。 |
 | 面板关闭/应用退出时有进行中会话 | 面板关闭不影响后台传输；应用退出时尽力发送 cancel 并清理临时文件。 |
 
@@ -433,8 +436,8 @@ enum LocalSendTransferState: Equatable {
 
 开启「加密接收」后，Tina 通过 HTTPS 接收文件和文字。部分使用 HTTP 的 LocalSend 客户端可能找不到这台 Mac，或能看到它却无法发送。即使 Mac 能搜到手机，手机也可能搜不到 Mac。
 
-- **从手机发到 Mac 时**，优先在两端都开启加密，再从手机重新搜索。如果手机只能使用 HTTP，先确认双方连接的是可信局域网。如已启用「接收时要求 PIN」，先关闭它，再关闭「加密接收」。此时内容以明文传输，每次接收都要确认，可信设备自动接收和 PIN 均不可用。
-- **从 Mac 发到手机时**，无需关闭「加密接收」。Tina 同时搜索 HTTP 和 HTTPS 设备，按对方支持的协议发送。每次 HTTP 发送或重试前，确认框标题会显示目标设备名称，例如「明文发送给『我的手机』？」。核对设备名称和地址后，再选择「取消」或「明文发送」。同一网络中的其他人可能看到发送内容。
+- **从手机发到 Mac 时**，优先在两端都开启加密，再从手机重新搜索。如果手机只能使用 HTTP，先确认双方连接的是可信局域网。如已启用「接收时要求 PIN」，先关闭它，再关闭「加密接收」。此时内容以明文传输，默认逐次确认。开启自动保存前请留意设备 ID 和来源 IP 可能被冒用。
+- **从 Mac 发到手机时**，无需关闭「加密接收」。请先核对设备行的名称和加密状态。标为 `HTTP` 或「未加密」的设备通过明文接收，同一网络中的其他人可能看到发送内容。发送和重试时均无额外提醒。
 
 ## 10. 测试计划与验收
 
@@ -455,7 +458,8 @@ enum LocalSendTransferState: Equatable {
 
 - 双向发送单个文件、多文件、中文/emoji/超长文件名、带空格与特殊字符文件名；多级文件夹（原生相对路径结构保持）；≥ 1 GB 大文件（内存峰值不随文件大小增长）。
 - 文本消息双向（≤ 16 KiB 走 `204` 内联显示与复制；> 16 KiB 按 `.txt` 文件）。
-- PIN 正确/错误；可信设备自动接受；陌生设备确认与拒绝；60 秒超时；等待确认期发送端取消；对方忙（并发发起第二个会话）。
+- 分别在 HTTP 和 HTTPS 下检查双协议搜索、主端口公告、按目标协议注册、v1 `info` 兼容探测和按对方监听协议取消。检查 HTTP 设备标记、发送和重试无明文弹窗、目标地址与 ID 预检、HTTPS 不降级。记录双方接收协议和实际连接协议。
+- 按[复测清单](LOCALSEND-VERIFICATION.md#兼容性与自动保存复测清单)检查单台设备授权与撤销、旧记录升级、HTTP 换 IP、HTTPS 证书与 PIN 校验。检查陌生设备确认与拒绝、60 秒超时、等待确认期发送端取消和并发冲突。
 - 取消（发送端/接收端）、中途断开 Wi-Fi、睡眠/唤醒后恢复发现、校验失败场景、重名不覆盖。
 - 双方同时运行官方 LocalSend 与 Tina 时的端口共存与同机发现；VPN 开启时的多网卡组播发现；本地网络权限拒绝后的降级与手动 IP；macOS 14 与 macOS 15 各一轮；Tina 卸载/关闭/退出后确认无监听端口、无组播与无 `.partial` 遗留（`lsof -i` 验证）。
 

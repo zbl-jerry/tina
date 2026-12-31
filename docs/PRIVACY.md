@@ -82,17 +82,28 @@ Covers for Firefox-based browsers are off until you turn on Find covers for Fire
 
 When you install and enable LocalSend, nearby devices can see your device name (by default, your Mac’s name), device identifier and transfer port. Discovery uses UDP port 53317 and multicast group `224.0.0.167`. By default, Tina receives content over HTTPS with mutual certificate authentication on TCP port 53317 or an available fallback port. LocalSend works entirely on your local network without an internet service. Turn it off to stop discovery and listening.
 
-Opening LocalSend settings or the transfer panel starts a search for both HTTP and HTTPS devices. Discovery exchanges device information over both protocols. A second TCP port in the same 53317–53327 range handles discovery replies and cancellations for the other protocol. It refuses file and text transfers. Search logs record counts, protocols, listener ports and error categories without peer names, addresses or message content.
+Opening LocalSend settings or the transfer panel starts a search for both HTTP and HTTPS devices. Tina uses each device’s protocol to register your Mac’s primary receiving address. Only that address appears in multicast announcements and registrations. A second TCP port in the 53317–53327 range handles cancellations for transfers your Mac starts over the other protocol. Search logs record counts, protocols, listener ports and error categories without peer names, addresses or message content.
 
-When **Encrypt incoming transfers** is on, some HTTP clients may fail to find your Mac or send content to it. Try enabling encryption on both devices and searching again. Your Mac can still discover and send to both HTTP and HTTPS devices. Tina uses the selected device’s protocol and asks for confirmation before each HTTP send or retry. A failed HTTPS connection never triggers an HTTP retry.
+When **Encrypt incoming transfers** is on, some HTTP clients may fail to find your Mac or send content to it. Try enabling encryption on both devices and searching again. Your Mac can still discover and send to both HTTP and HTTPS devices.
 
-If the sender only supports HTTP, use a trusted local network. In LocalSend settings, turn off **Require PIN to receive** if enabled, then turn off **Encrypt incoming transfers**. You must approve each incoming request. Nearby devices may be able to read or change messages, filenames, files and transfer tokens. The random HTTP device ID cannot prove who sent a request. PINs and automatic acceptance from trusted devices are unavailable over HTTP.
+Check the device row before sending. **HTTP** in the panel or **Unencrypted** in Settings means others on the network may be able to read or change messages, filenames, files and transfer tokens. Tina sends and retries over HTTP without a confirmation prompt or warning. Each time, it checks the device ID at the selected IP address and port. A failed HTTPS connection never triggers an HTTP retry.
 
-Dragging files onto the Tina icon or choosing Send via LocalSend in Finder, the Shelf or a screenshot preview opens a draft. The Finder extension passes the selected paths directly to Tina for this action. It does not store them in the shared menu preferences. Sending an edited screenshot uses an in-memory PNG. You choose the receiving device and confirm before any file is sent. The Dynamic Island shows transfer directions and percentages without filenames, peer names or message content.
+Use HTTP only on a trusted local network. To receive from a sender that only supports HTTP, turn off **Require PIN to receive** if enabled, then turn off **Encrypt incoming transfers** in LocalSend settings. Tina never sends a PIN over HTTP.
 
-Incoming transfers require confirmation by default. In HTTPS mode, you can allow automatic acceptance from trusted devices. If you set a receiving PIN, even trusted senders must enter it. Files go to Downloads or the folder you choose. Received text stays out of the clipboard unless you copy it or enable automatic copying.
+Dragging files onto the Tina icon or choosing Send via LocalSend in Finder, the Shelf or a screenshot preview opens a draft. The Finder extension passes the selected paths directly to Tina for this action. It does not store them in the shared menu preferences. Sending an edited screenshot uses an in-memory PNG. To send the draft, choose a device and click **Send files**. The Dynamic Island shows transfer directions and percentages without filenames, peer names or message content.
 
-Tina stores the certificate and private key in `identity/cert.pem` and `identity/key.pem`, trusted device fingerprints and names in `trusted-devices.json`, and a salted PIN digest in `pin.json`, all under `~/Library/Application Support/<bundle id>/LocalSend/` with owner-only access. Settings backups exclude these files, the choice of receiving protocol, the HTTP device ID, the PIN switch, both lists of manually added devices, the save folder and the last listening port. Your device name, receive policy, automatic copying preference and feature and tile switches travel with your settings.
+Tina asks you to approve each incoming transfer by default. To enable **Trust and auto-save** for one device, open **Settings → LocalSend → Nearby devices** and select **⋯** next to its name. You can also turn it on when accepting a request. To revoke access, open **Trusted devices → Manage…** and select **Stop trusting**. Other devices still need your approval.
+
+On both HTTPS and HTTP, Tina automatically saves files from authorized devices to Downloads or your chosen folder without overwriting existing files. It accepts text automatically. Text stays out of the clipboard unless you copy it or enable automatic copying.
+
+- Over **HTTPS**, Tina verifies the sender’s certificate fingerprint. Even trusted senders must enter your receiving PIN if you set one.
+- Over **HTTP**, Tina checks both the device ID and the source IP address against the device record you explicitly authorized. If the IP address changes, Tina asks again. Someone on the network could impersonate the device. Enable HTTP auto-save only on a trusted network.
+
+Tina keeps trusted device records and auto-save permissions only on this Mac in `trusted-devices.json`. Each record includes a name, the date you added the device, a certificate fingerprint or device ID, and, when available, the source IP address used for HTTP matching. Tina stores its certificate in `identity/cert.pem`, private key in `identity/key.pem` and salted PIN digest in `pin.json`. Only your account can access these files under `~/Library/Application Support/<bundle id>/LocalSend/`.
+
+The first time Tina loads older trust records, it saves the previous automatic acceptance setting as on or off for each device. This carries over HTTPS access only. HTTP auto-save requires your explicit approval. Restoring a settings backup after this migration leaves each device’s permissions unchanged.
+
+Settings backups exclude these files, the receiving protocol, the HTTP device ID, the PIN switch, both lists of manually added devices, the save folder and the last listening port. Your device name, legacy receive policy, automatic copying preference and feature and tile switches travel with your settings.
 
 ## Network connections
 
@@ -142,7 +153,7 @@ Selecting a Claude account changes only which existing Claude Code profile Tina 
 
 17. **Optional Whisper speech model.** When you confirm a download or update, Tina requests the Whisper base model from `huggingface.co/ggerganov/whisper.cpp` and its download hosts. The download includes no audio, captions or custom phrases. Tina checks the model's size and SHA-256 digest before installing it under `~/Library/Application Support/Tina/CaptionModels/`.
 
-18. **LocalSend, only while enabled.** Local discovery and direct transfers over HTTPS or individually confirmed HTTP between nearby devices use the ports described [above](#localsend).
+18. **LocalSend, only while enabled.** Local discovery and direct transfers over HTTPS or HTTP between nearby devices use the ports described [above](#localsend).
 
 That is the entire list. There are no hidden beacons or background uploads.
 

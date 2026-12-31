@@ -31,8 +31,8 @@ struct LocalSendDeviceInfo: Codable, Equatable, Sendable {
     var `protocol`: LocalSendTransport = .https
     var download: Bool? = false
     var announce: Bool?
-    // A second callback endpoint helps peers that only respond on their own transport.
-    // It does not offer file reception and must not appear as another destination.
+    // Older Tina releases also announced their restricted callback as an endpoint.
+    // Never list it as a transfer destination.
     var discoveryOnly: Bool?
 
     var valid: Bool {
@@ -176,7 +176,23 @@ struct LocalSendTrusted: Codable, Identifiable, Sendable {
     let fingerprint: String
     let alias: String
     var addedAt = Date()
-    var id: String { fingerprint }
+    // Older records have neither field. They can only authorize verified TLS peers.
+    var autoSave: Bool?
+    var httpIP: String?
+    var id: String { Self.identifier(fingerprint) }
+
+    static func identifier(_ value: String) -> String {
+        // Official clients can advertise the same certificate digest in either case.
+        value.utf8.count == 64 && value.allSatisfy(\.isHexDigit) ? value.uppercased() : value
+    }
+
+    func accepts(_ peer: String, transport: LocalSendTransport, ip: String?) -> Bool {
+        guard autoSave == true, id == Self.identifier(peer) else { return false }
+        switch transport {
+        case .https: return true // The receiver has already matched the connection certificate.
+        case .http: return httpIP != nil && httpIP == ip
+        }
+    }
 }
 
 struct LocalSendManual: Codable, Identifiable, Sendable {
@@ -188,6 +204,8 @@ struct LocalSendManual: Codable, Identifiable, Sendable {
 
 struct LocalSendOffer: Identifiable, Sendable {
     let id: String
+    let transport: LocalSendTransport
+    let sourceIP: String
     let alias: String
     let fingerprint: String
     let files: [LocalSendFileDto]

@@ -12,6 +12,7 @@ final class LocalSendReceiver {
         let offer: LocalSendOffer
         let ip: String
         let port: Int
+        let peerTransport: LocalSendTransport
         let certificate: String?
         let cancelled = OSAllocatedUnfairLock(initialState: false)
         var request: LocalSendHTTPRequest?
@@ -32,9 +33,10 @@ final class LocalSendReceiver {
             certificate = request.fingerprint
             ip = request.ip
             port = payload.info.port
+            peerTransport = payload.info.protocol
             files = payload.files
             transfer = LocalSendTransfer(id: offer.id, alias: offer.alias, state: .pendingConfirmation,
-                                         transport: payload.info.protocol, folder: offer.folder)
+                                         transport: request.transport, folder: offer.folder)
         }
 
         func matches(_ request: LocalSendHTTPRequest) -> Bool {
@@ -54,11 +56,12 @@ final class LocalSendReceiver {
     var folder: URL
     var pinRequired = false
     var pin: LocalSendPIN?
-    var automatic: Set<String> = []
+    var trusted: [LocalSendTrusted] = []
+    var advertised: ((LocalSendAddress, LocalSendDeviceInfo) -> Void)?
     var registered: ((LocalSendAddress, LocalSendDeviceInfo) -> Void)?
     var update: ((LocalSendOffer?, LocalSendTransfer) -> Void)?
     var remoteCancel: ((String, String?, String) -> Bool)?
-    var cancelPeer: ((LocalSendAddress, String, String) -> Void)?
+    var cancelPeer: ((LocalSendAddress, LocalSendTransport, String, String) -> Void)?
 
     init(queue: DispatchQueue, info: LocalSendDeviceInfo, folder: URL,
          confirmation: TimeInterval = 60, idle: TimeInterval = 30,
@@ -73,8 +76,9 @@ final class LocalSendReceiver {
 
     func handle(_ request: LocalSendHTTPRequest) {
         guard request.transport == info.protocol else { request.respond(403); return }
-        if info.discoveryOnly == true && !["register", "info", "cancel"].contains(request.route) {
-            request.respond(403)
+        if info.discoveryOnly == true && request.route != "cancel" {
+            // Do not identify the cancellation port as a receiver to older /info clients.
+            request.respond(404)
             return
         }
         switch request.route {
@@ -91,14 +95,24 @@ final class LocalSendReceiver {
                 guard let self, let request else { return }
                 if request.route == "register" {
                     guard let device = try? JSONDecoder().decode(LocalSendDeviceInfo.self, from: body),
-                          device.valid, device.protocol == request.transport else { request.respond(400); return }
-                    if device.discoveryOnly != true, request.transport == .http || device.fingerprint.uppercased() == request.fingerprint {
-                        self.registered?(.init(ip: request.ip, port: device.port), device)
-                    }
+                          device.valid else { request.respond(400); return }
+                    self.learnPeer(device, from: request)
                     self.identify(request)
                 } else { self.prepare(request, body: body) }
             }
         default: request.respond(404)
+        }
+    }
+
+    // A peer advertises its own listener, which can use another protocol. Check
+    // that endpoint before listing it and never treat HTTP claims as TLS identity.
+    private func learnPeer(_ device: LocalSendDeviceInfo, from request: LocalSendHTTPRequest) {
+        guard device.discoveryOnly != true else { return }
+        let address = LocalSendAddress(ip: request.ip, port: device.port)
+        if device.protocol != request.transport {
+            advertised?(address, device)
+        } else if request.transport == .http || device.fingerprint.uppercased() == request.fingerprint {
+            registered?(address, device)
         }
     }
 
@@ -147,9 +161,12 @@ final class LocalSendReceiver {
             request.respond(400); return
         }
         let id = request.transport.identifier(payload.info.fingerprint)
-        guard payload.info.protocol == request.transport,
-              request.transport == .http || id == request.fingerprint else { request.respond(403); return }
-        let offer = LocalSendOffer(id: UUID().uuidString, alias: LocalSendSupport.deviceName(payload.info.alias),
+        guard request.transport == .http || id == request.fingerprint else {
+            AppLog.notice(.localSend, "receive denied reason=identityMismatch", rateLimitKey: "receive-identity", interval: 5)
+            request.respond(403); return
+        }
+        let offer = LocalSendOffer(id: UUID().uuidString, transport: request.transport, sourceIP: request.ip,
+                                   alias: LocalSendSupport.deviceName(payload.info.alias),
                                    fingerprint: id, files: payload.files.values.sorted { $0.id < $1.id },
                                    message: LocalSendSupport.message(payload.files), folder: folder,
                                    deadline: Date().addingTimeInterval(confirmation))
@@ -169,8 +186,11 @@ final class LocalSendReceiver {
                 request.respond(500); finish(session, .failed(.storage)); return
             }
         }
-        registered?(.init(ip: request.ip, port: payload.info.port), payload.info)
-        if let certificate = request.fingerprint, automatic.contains(certificate) {
+        learnPeer(payload.info, from: request)
+        let automatic = trusted.contains { $0.accepts(id, transport: request.transport, ip: request.ip) }
+        AppLog.notice(.localSend, "receive transport=\(request.transport.rawValue) advertised=\(payload.info.protocol.rawValue) automatic=\(automatic)",
+                      rateLimitKey: "receive-\(request.transport.rawValue)-\(automatic)", interval: 2)
+        if automatic {
             accept(offer.id)
         } else {
             schedule(session, after: confirmation)
@@ -193,7 +213,7 @@ final class LocalSendReceiver {
         session.timer = timer
     }
 
-    func accept(_ id: String, selected: Set<String>? = nil) {
+    func accept(_ id: String, selected: Set<String>? = nil, onAccepted: ((LocalSendOffer) -> Void)? = nil) {
         guard let session = active, session.offer.id == id, let request = session.request else { return }
         guard session.offer.deadline > Date() else { request.respond(403); finish(session, .timedOut); return }
         if let selected { session.files = session.files.filter { selected.contains($0.key) } }
@@ -205,6 +225,7 @@ final class LocalSendReceiver {
                LocalSendSupport.hex(SHA256.hash(data: Data(message.utf8))) != expected.lowercased() {
                 request.respond(422); finish(session, .failed(.checksum)); return
             }
+            onAccepted?(session.offer)
             session.transfer.message = message
             request.respond(204)
             finish(session, .finished)
@@ -219,6 +240,7 @@ final class LocalSendReceiver {
         }
         let reply = LocalSendPrepareUploadResponse(sessionId: id, files: session.tokens)
         guard let data = try? JSONEncoder().encode(reply) else { request.respond(500); finish(session, .failed(.invalid)); return }
+        onAccepted?(session.offer)
         request.respond(200, body: data)
         schedule(session, after: idle)
         if session.transfer.state.advance(to: .receiving) { update?(nil, session.transfer) }
@@ -322,7 +344,8 @@ final class LocalSendReceiver {
                 request.onBodyFailure = nil
                 request.respond(403)
             } else {
-                cancelPeer?(.init(ip: session.ip, port: session.port), session.offer.fingerprint, session.offer.id)
+                cancelPeer?(.init(ip: session.ip, port: session.port), session.peerTransport,
+                            session.offer.fingerprint, session.offer.id)
             }
             finish(session, .cancelled)
         }

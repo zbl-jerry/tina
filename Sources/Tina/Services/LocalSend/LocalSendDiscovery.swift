@@ -150,10 +150,11 @@ final class LocalSendDiscovery {
     }
 
     func announce(_ info: LocalSendDeviceInfo) {
-        guard local != nil else { return }
+        // A legacy peer may cache the last address for our IP regardless of discoveryOnly.
+        guard local != nil, info.discoveryOnly != true else { return }
         var info = info
         if info.announce == nil { info.announce = true }
-        if info.announce == true && info.discoveryOnly != true { local = info }
+        if info.announce == true { local = info }
         guard info.port != 0, let source, !interfaces.isEmpty,
               let data = try? JSONEncoder().encode(info), data.count <= Self.limit else { return }
         // Darwin can receive on a multicast-only bind, but sendto from that

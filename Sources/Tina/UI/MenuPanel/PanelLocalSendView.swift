@@ -69,12 +69,22 @@ struct LocalSendDestination: Identifiable {
     var id: String { device.id }
 }
 
+struct LocalSendAutoSaveBadge: View {
+    @ObservedObject private var l10n = L10n.shared
+
+    var body: some View {
+        let label = LocalSendStrings.text(.autoSaveEnabled, language: l10n.language)
+        Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+            .help(label).accessibilityLabel(label)
+    }
+}
+
 struct LocalSendDeviceLabel: View {
     @ObservedObject private var l10n = L10n.shared
     let device: LocalSendDevice
     enum Layout { case details, panel, settings }
     var layout: Layout = .details
-    var trusted = false
+    var autoSave = false
 
     private var symbol: String {
         switch device.deviceType {
@@ -104,10 +114,7 @@ struct LocalSendDeviceLabel: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
                     Text(verbatim: device.alias).fontWeight(.medium).lineLimit(1).help(device.alias)
-                    if secure && trusted {
-                        Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)
-                            .accessibilityLabel(LocalSendStrings.text(.trusted, language: l10n.language))
-                    }
+                    if autoSave { LocalSendAutoSaveBadge() }
                     if !device.online {
                         Text(LocalSendStrings.text(.offline, language: l10n.language)).foregroundStyle(.secondary)
                     }
@@ -216,7 +223,6 @@ struct PanelLocalSendView: View {
     @State private var targeted = false
     @State private var dropID = UUID()
     @State private var displayedDraftID: UUID?
-    @State private var confirmation: LocalSendService.HTTPConfirmation?
     var standalone = false
     var recipient: LocalSendDestination? = nil
     var onClose: () -> Void
@@ -283,17 +289,6 @@ struct PanelLocalSendView: View {
             }
         }
         .font(.caption).controlSize(.small)
-        .alert(item: $confirmation) { prompt in
-            let address = prompt.device.addresses.first?.label ?? ""
-            return Alert(title: Text(verbatim: LocalSendStrings.confirmHTTP(to: prompt.device.alias, language: l10n.language)),
-                         message: Text(verbatim: "\(address)\n\n\(text(.httpWarning))"),
-                         primaryButton: .destructive(Text(text(.sendUnencrypted))) {
-                             service.resolveHTTP(prompt, approved: true)
-                         }, secondaryButton: .cancel(Text(text(.cancel))) {
-                             awaitingTextFinish = false
-                             service.resolveHTTP(prompt, approved: false)
-                         })
-        }
         .onAppear {
             if let recipient { composerMode = recipient.textMode ? .text : .files }
             else { applyDraft() }
@@ -303,7 +298,6 @@ struct PanelLocalSendView: View {
             if ready && recipient == nil { service.refresh() }
         }
         .onDisappear {
-            if let confirmation { service.resolveHTTP(confirmation, approved: false) }
             dropID = UUID()
             awaitingTextFinish = false
             if let displayedDraftID, service.draft?.id == displayedDraftID,
@@ -348,8 +342,9 @@ struct PanelLocalSendView: View {
         LocalSendStatusBadge()
         if enabled {
             Text(localAlias).foregroundStyle(.secondary).lineLimit(1)
+            if service.trustWriteFailed { LocalSendTrustWriteError() }
             if let offer = service.pending {
-                LocalSendOfferCard(offer: offer).panelCard()
+                LocalSendOfferCard(offer: offer).id(offer.id).panelCard()
             }
             if let transfer = service.receiving, transfer.state != .finished, service.pending == nil {
                 TransferCard(transfer: transfer, outgoing: false)
@@ -382,7 +377,7 @@ struct PanelLocalSendView: View {
 
     @ViewBuilder private var outgoing: some View {
         if let transfer = service.sending, recipient == nil || recipient?.id == transfer.targetID {
-            TransferCard(transfer: transfer, outgoing: true, confirmHTTP: { confirmation = $0 })
+            TransferCard(transfer: transfer, outgoing: true)
                 .id(transfer.id)
                 .disabled(!ready && transfer.state != .finished && !transfer.state.active)
         }
@@ -407,7 +402,7 @@ struct PanelLocalSendView: View {
                 } label: {
                     HStack(spacing: 6) {
                         LocalSendDeviceLabel(device: device, layout: .panel,
-                                             trusted: service.trusted.contains { $0.id == device.id })
+                                             autoSave: service.autoSaves(device))
                         Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(selected ? Color.accentColor : Color.secondary)
                     }
@@ -520,7 +515,7 @@ struct PanelLocalSendView: View {
                     if service.draft != nil { Button(text(.clear)) { service.stage(nil) } }
                     Spacer()
                     Button(text(.sendFiles)) {
-                        if let destination { confirmation = service.send(to: destination.id) }
+                        if let destination { service.send(to: destination.id) }
                     }
                     .buttonStyle(.borderedProminent)
                     .disabled(destination == nil || !hasFiles)
@@ -533,7 +528,7 @@ struct PanelLocalSendView: View {
                     Button(text(.sendText)) {
                         guard let destination, !message.isEmpty else { return }
                         awaitingTextFinish = true
-                        confirmation = service.send(to: destination.id, message: message)
+                        service.send(to: destination.id, message: message)
                     }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.return, modifiers: .command)
@@ -606,7 +601,6 @@ private struct TransferCard: View {
     @State private var pin = ""
     let transfer: LocalSendTransfer
     let outgoing: Bool
-    var confirmHTTP: ((LocalSendService.HTTPConfirmation) -> Void)?
 
     private func text(_ key: LocalSendStrings.Key) -> String {
         LocalSendStrings.text(key, language: l10n.language)
@@ -666,13 +660,11 @@ private struct TransferCard: View {
                     if stateKey == .pinRequired {
                         SecureField(text(.pin), text: $pin)
                         Button(text(.retry)) {
-                            if let prompt = service.retry(pin: pin) { confirmHTTP?(prompt) }
+                            service.retry(pin: pin)
                             pin = ""
                         }.disabled(pin.isEmpty)
                     } else {
-                        Button(text(.retry)) {
-                            if let prompt = service.retry() { confirmHTTP?(prompt) }
-                        }
+                        Button(text(.retry)) { service.retry() }
                     }
                 }
             }
@@ -685,6 +677,7 @@ private struct LocalSendOfferCard: View {
     @ObservedObject private var service = LocalSendService.shared
     @ObservedObject private var l10n = L10n.shared
     @AppStorage(DefaultsKey.localSendEnabled) private var enabled = false
+    @State private var trust = false
     let offer: LocalSendOffer
 
     private func text(_ key: LocalSendStrings.Key) -> String {
@@ -701,9 +694,14 @@ private struct LocalSendOfferCard: View {
                     Text("\(seconds) \(text(.seconds))").monospacedDigit()
                 }
             }
-            Text(offer.alias).font(.headline).lineLimit(1)
-            if service.useHTTP {
-                Label(text(.httpWarning), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            HStack {
+                Text(offer.alias).font(.headline).lineLimit(1)
+                if offer.transport == .http {
+                    Text(verbatim: offer.sourceIP).foregroundStyle(.secondary).fixedSize().help(offer.fingerprint)
+                }
+            }
+            if offer.transport == .http {
+                Label(text(.httpReceiveWarning), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(String(offer.fingerprint.prefix(16))).monospaced().help(offer.fingerprint)
@@ -726,19 +724,13 @@ private struct LocalSendOfferCard: View {
                 Text("\(text(.fileCount)) · \(offer.files.count) · \(ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file))")
                 Label(offer.folder.path, systemImage: "folder").lineLimit(2).truncationMode(.middle).help(offer.folder.path)
             }
+            LocalSendAutoSaveToggle(isOn: $trust)
             HStack {
-                if !service.useHTTP {
-                    if service.trusted.contains(where: { $0.fingerprint == offer.fingerprint }) {
-                        Label(text(.trusted), systemImage: "checkmark.shield")
-                    } else {
-                        Button(text(.trust)) { service.trust(offer.fingerprint) }
-                    }
-                }
                 Spacer()
                 Button(text(.reject)) { service.reject(offer.id) }
                 Button(text(.accept)) {
                     guard offer.deadline > Date.now else { return }
-                    service.accept(offer.id)
+                    service.accept(offer.id, trust: trust)
                 }.buttonStyle(.borderedProminent)
             }
         }

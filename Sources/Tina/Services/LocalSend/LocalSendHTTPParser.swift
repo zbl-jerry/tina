@@ -39,7 +39,9 @@ struct LocalSendHTTPParser {
         guard request.count == 3, request[2] == "HTTP/1.1",
               request[1].utf8.allSatisfy({ (33...126).contains($0) }), !request[1].contains("#") else { throw Failure.invalid }
         let target = request[1].split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
-        let prefix = "/api/localsend/v2/"
+        // LocalSend 1.17 uses v1/info for manual IP discovery, then switches to the returned version.
+        let legacyInfo = request[0] == "GET" && target[0] == "/api/localsend/v1/info"
+        let prefix = legacyInfo ? "/api/localsend/v1/" : "/api/localsend/v2/"
         let route = String(target[0].dropFirst(prefix.count))
         guard target[0].hasPrefix(prefix), ["info", "register", "prepare-upload", "upload", "cancel"].contains(route),
               request[0] == (route == "info" ? "GET" : "POST") else { throw Failure.unknownRoute }

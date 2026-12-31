@@ -11,7 +11,6 @@ struct LocalSendSettings: View {
     @AppStorage(DefaultsKey.panelUtilityLocalSend) private var showInPanel = true
     @AppStorage(DefaultsKey.localSendDeviceName) private var name = ""
     @AppStorage(DefaultsKey.localSendSaveFolderPath) private var folder = ""
-    @AppStorage(DefaultsKey.localSendReceivePolicy) private var policy = "confirm"
     @AppStorage(DefaultsKey.localSendTextAutoCopy) private var autoCopy = false
     @AppStorage(DefaultsKey.localSendPINEnabled) private var pinEnabled = false
     @AppStorage(DefaultsKey.localSendUseHTTP) private var useHTTP = false
@@ -43,6 +42,7 @@ struct LocalSendSettings: View {
                     if let failure = service.failure {
                         Label(text(failure.displayKey), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     }
+                    if service.trustWriteFailed { LocalSendTrustWriteError() }
                     nearbyDevices
                     preferences
                 }
@@ -80,7 +80,6 @@ struct LocalSendSettings: View {
             service.syncWithPreferences()
         }
         .onChange(of: folder) { _, _ in service.syncWithPreferences() }
-        .onChange(of: policy) { _, _ in service.syncWithPreferences() }
         .onChange(of: autoCopy) { _, _ in service.syncWithPreferences() }
     }
 
@@ -147,13 +146,15 @@ struct LocalSendSettings: View {
                 .alert(text(.disablePINFirst), isPresented: $blockedByPIN) {
                     Button(text(.close), role: .cancel) {}
                 }
+                Divider()
+                HStack(spacing: 6) {
+                    Text(text(.trustedDevices))
+                    LocalSendHelp(message: text(.policyHelp))
+                    Spacer()
+                    Button(text(.manage)) { showingTrusted = true }.buttonStyle(.link)
+                        .sheet(isPresented: $showingTrusted) { LocalSendTrustedDevices() }
+                }.frame(minHeight: 35)
                 if !useHTTP {
-                    Divider()
-                    switchRow(.trustedAutoAccept, help: .policyHelp, isOn: Binding(
-                        get: { policy == "trustedAutoAccept" },
-                        set: { policy = $0 ? "trustedAutoAccept" : "confirm" }
-                    ), action: .manage) { showingTrusted = true }
-                    .sheet(isPresented: $showingTrusted) { LocalSendTrustedDevices() }
                     Divider()
                     switchRow(.requirePIN, help: .pinExplanation, isOn: Binding(
                         get: { hasPIN },
@@ -231,6 +232,31 @@ struct LocalSendSettings: View {
     }
 }
 
+struct LocalSendTrustWriteError: View {
+    @ObservedObject private var l10n = L10n.shared
+
+    var body: some View {
+        let title = LocalSendStrings.text(.trustedDevices, language: l10n.language)
+        let reason = LocalSendStrings.text(.storage, language: l10n.language)
+        Label("\(title) · \(reason)", systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+    }
+}
+
+struct LocalSendAutoSaveToggle: View {
+    @Binding var isOn: Bool
+    @ObservedObject private var l10n = L10n.shared
+
+    var body: some View {
+        let label = LocalSendStrings.text(.trustedAutoAccept, language: l10n.language)
+        HStack(spacing: 6) {
+            Text(label).fixedSize(horizontal: false, vertical: true)
+            LocalSendHelp(message: LocalSendStrings.text(.policyHelp, language: l10n.language))
+            Spacer(minLength: 4)
+            Toggle(label, isOn: $isOn).labelsHidden().toggleStyle(.switch)
+        }
+    }
+}
+
 private struct LocalSendHelp: View {
     let message: String
     @State private var visible = false
@@ -255,11 +281,9 @@ private struct LocalSendNearbyRow: View {
         LocalSendStrings.text(key, language: l10n.language)
     }
 
-    private var trusted: Bool { service.trusted.contains { $0.id == device.id } }
-
     var body: some View {
         HStack(spacing: 8) {
-            LocalSendDeviceLabel(device: device, layout: .settings, trusted: trusted)
+            LocalSendDeviceLabel(device: device, layout: .settings, autoSave: service.autoSaves(device))
             ViewThatFits(in: .horizontal) {
                 actions.labelStyle(.titleOnly).fixedSize()
                 actions.labelStyle(.iconOnly)
@@ -270,16 +294,13 @@ private struct LocalSendNearbyRow: View {
                 .help(device.alias)
                 .popover(isPresented: $details) {
                     VStack(alignment: .leading, spacing: 10) {
-                        LocalSendDeviceLabel(device: device, trusted: trusted)
+                        LocalSendDeviceLabel(device: device)
                         Text(verbatim: device.fingerprint).font(.caption.monospaced()).textSelection(.enabled)
-                        if !service.useHTTP && device.transport == .https {
-                            if trusted {
-                                Button(text(.untrust), role: .destructive) { service.untrust(device.id); details = false }
-                            } else {
-                                Button(text(.trust), systemImage: "checkmark.shield") { service.trust(device.id); details = false }
-                                    .disabled(!device.online || !service.ready)
-                            }
-                        }
+                        LocalSendAutoSaveToggle(isOn: Binding(
+                            get: { service.autoSaves(device) },
+                            set: { service.setAutoSave($0, for: device) }
+                        ))
+                        .disabled(!service.ready || (!device.online && !service.autoSaves(device)))
                     }.frame(width: 330, alignment: .leading).padding()
                 }
         }.frame(minHeight: 24)
