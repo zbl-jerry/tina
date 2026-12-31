@@ -11,6 +11,12 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.26.0] - 2026-12-31
+
+### Added
+- LocalSend: transfer files, folders and text directly with nearby LocalSend devices over your local network using mutual-TLS HTTPS by default, with optional HTTP for trusted LANs, receive confirmation, PIN protection, trusted-device auto-accept and manual device probing.
+- Quick send entries and transfer progress for LocalSend: drag files onto the Tina menu bar icon or send from Finder, the Shelf, screenshots and the Command Bar, and follow active transfer progress in the Dynamic Island.
+
 ## [3.25.2] - 2026-12-27
 
 ### Changed

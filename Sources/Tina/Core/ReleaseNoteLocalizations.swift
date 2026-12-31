@@ -52,6 +52,9 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.26.0
+        "LocalSend: transfer files, folders and text directly with nearby LocalSend devices over your local network using mutual-TLS HTTPS by default, with optional HTTP for trusted LANs, receive confirmation, PIN protection, trusted-device auto-accept and manual device probing.": "LocalSend：通过局域网与附近的 LocalSend 设备直接互传文件、文件夹和文本，默认采用双向 TLS 的 HTTPS（可在可信局域网手动切换 HTTP），支持接收确认、PIN 码保护、可信设备自动接受和手动探测设备。",
+        "Quick send entries and transfer progress for LocalSend: drag files onto the Tina menu bar icon or send from Finder, the Shelf, screenshots and the Command Bar, and follow active transfer progress in the Dynamic Island.": "LocalSend 快捷发送与进度显示：可将文件拖到 Tina 菜单栏图标，或从访达、暂存架、截图预览与编辑器及命令栏发起发送草稿，并在灵动岛实时查看传输进度。",
         // 3.25.2
         "Verification code shortcut failures now appear on the Shortcuts settings page with the account name and a retry button, and the local log records registration, suspension, wake and paste outcomes so a shortcut that stops responding can be diagnosed.": "验证码快捷键注册失败现在会显示在「快捷键」设置页面，并列出账户名称和重试按钮；本地日志会记录注册、挂起、唤醒和粘贴结果，便于诊断快捷键无响应的问题。",
         "Verification code paste shortcuts rebuild their global registrations after sleep, screen unlock and session changes, and whenever the verification code settings page opens, so a shortcut that stopped responding can recover without restarting Tina.": "验证码粘贴快捷键会在睡眠、解锁屏幕和会话切换后，以及打开验证码设置页时重新注册全局快捷键，无响应的快捷键无需重启 Tina 即可恢复。",
@@ -409,6 +412,9 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.26.0
+        "LocalSend: transfer files, folders and text directly with nearby LocalSend devices over your local network using mutual-TLS HTTPS by default, with optional HTTP for trusted LANs, receive confirmation, PIN protection, trusted-device auto-accept and manual device probing.": "LocalSend：透過區域網路與附近的 LocalSend 裝置直接互傳檔案、資料夾與文字，預設採用雙向 TLS 的 HTTPS（可在受信任的區域網路手動切換 HTTP），支援接收確認、PIN 碼保護、受信任裝置自動接受與手動探測裝置。",
+        "Quick send entries and transfer progress for LocalSend: drag files onto the Tina menu bar icon or send from Finder, the Shelf, screenshots and the Command Bar, and follow active transfer progress in the Dynamic Island.": "LocalSend 快速傳送與進度顯示：可將檔案拖放至 Tina 選單列圖示，或從 Finder、暫存架、截圖預覽與編輯器及命令列發起傳送草稿，並在動態島即時查看傳輸進度。",
         // 3.25.2
         "Verification code shortcut failures now appear on the Shortcuts settings page with the account name and a retry button, and the local log records registration, suspension, wake and paste outcomes so a shortcut that stops responding can be diagnosed.": "驗證碼快速鍵註冊失敗現在會顯示在「快速鍵」設定頁面，並列出帳戶名稱與重試按鈕；本機日誌會記錄註冊、暫停、喚醒與貼上結果，便於診斷快速鍵無回應的問題。",
         "Verification code paste shortcuts rebuild their global registrations after sleep, screen unlock and session changes, and whenever the verification code settings page opens, so a shortcut that stopped responding can recover without restarting Tina.": "驗證碼貼上快速鍵會在睡眠、解鎖螢幕與工作階段切換後，以及開啟驗證碼設定頁時重新註冊全域快速鍵，無回應的快速鍵無需重新啟動 Tina 即可恢復。",
