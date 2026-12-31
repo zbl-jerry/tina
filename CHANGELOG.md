@@ -11,6 +11,18 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.26.2] - 2026-12-31
+
+### Added
+- In LocalSend, click the question mark next to Encrypt incoming transfers to learn why some HTTP devices may have trouble finding your Mac.
+
+### Changed
+- LocalSend settings now put file and text actions on the same row as each nearby device. Switches let you control encryption and automatic acceptance. Your existing settings are preserved.
+- LocalSend now names the recipient in each unencrypted send confirmation. You can set or change your receive PIN in a separate window.
+
+### Fixed
+- When you add a LocalSend device manually, connection errors now appear only in that window. Editing the address or port clears the message.
+
 ## [3.26.1] - 2026-12-31
 
 ### Changed

@@ -52,6 +52,11 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.26.2
+        "In LocalSend, click the question mark next to Encrypt incoming transfers to learn why some HTTP devices may have trouble finding your Mac.": "LocalSend 新增了加密接收说明。点击「加密接收」旁的问号，了解部分 HTTP 设备为何可能找不到这台 Mac。",
+        "LocalSend settings now put file and text actions on the same row as each nearby device. Switches let you control encryption and automatic acceptance. Your existing settings are preserved.": "LocalSend 设置页中，每台附近设备只占一行，可直接发文件或发文字。二选一的设置改用开关，升级后保留原有选择。",
+        "LocalSend now names the recipient in each unencrypted send confirmation. You can set or change your receive PIN in a separate window.": "LocalSend 每次明文发送前都会在确认框标题中显示接收设备名称。接收 PIN 可以在单独的窗口中设置或更改。",
+        "When you add a LocalSend device manually, connection errors now appear only in that window. Editing the address or port clears the message.": "手动添加 LocalSend 设备时，连接错误只在添加窗口中显示，修改地址或端口后提示会消失。",
         // 3.26.1
         "Opening LocalSend settings now searches for nearby devices. Search again, see why discovery failed, or send files and text directly from the device list.": "打开 LocalSend 设置页会自动搜索附近设备。你可以重新搜索、查看搜索失败的原因，或直接从设备列表发送文件和文本。",
         "LocalSend records discovery counts and failure reasons in the local log without recording peer names, addresses or message content.": "LocalSend 在本地日志中记录发现的设备数量和失败原因，不记录对端名称、地址或消息内容。",
@@ -416,6 +421,11 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.26.2
+        "In LocalSend, click the question mark next to Encrypt incoming transfers to learn why some HTTP devices may have trouble finding your Mac.": "LocalSend 新增了加密接收說明。點一下「加密接收」旁的問號，瞭解部分 HTTP 裝置為何可能找不到這台 Mac。",
+        "LocalSend settings now put file and text actions on the same row as each nearby device. Switches let you control encryption and automatic acceptance. Your existing settings are preserved.": "LocalSend 設定頁中，每台附近裝置只佔一行，可直接傳送檔案或文字。二選一的設定改用開關，升級後保留原有選擇。",
+        "LocalSend now names the recipient in each unencrypted send confirmation. You can set or change your receive PIN in a separate window.": "LocalSend 每次以明文傳送前都會在確認視窗標題中顯示接收裝置名稱。接收 PIN 可在獨立視窗中設定或更改。",
+        "When you add a LocalSend device manually, connection errors now appear only in that window. Editing the address or port clears the message.": "手動加入 LocalSend 裝置時，連線錯誤只在加入視窗中顯示，修改位址或連接埠後提示會消失。",
         // 3.26.1
         "Opening LocalSend settings now searches for nearby devices. Search again, see why discovery failed, or send files and text directly from the device list.": "打開 LocalSend 設定頁會自動搜尋附近的裝置。你可以重新搜尋、查看搜尋失敗的原因，或直接從裝置列表傳送檔案和文字。",
         "LocalSend records discovery counts and failure reasons in the local log without recording peer names, addresses or message content.": "LocalSend 在本機記錄中保留找到的裝置數量與失敗原因，不記錄對方名稱、位址或訊息內容。",
