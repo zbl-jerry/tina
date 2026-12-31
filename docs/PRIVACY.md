@@ -80,9 +80,11 @@ Covers for Firefox-based browsers are off until you turn on Find covers for Fire
 
 ## LocalSend
 
-When you install and enable LocalSend, nearby devices can see your device name (by default, your Mac’s name), device identifier and transfer port. Discovery uses UDP port 53317 and multicast group `224.0.0.167`. By default, transfers use HTTPS with mutual certificate authentication on TCP port 53317 or an available fallback port. LocalSend works entirely on your local network without an internet service. Turn it off to stop discovery and listening.
+When you install and enable LocalSend, nearby devices can see your device name (by default, your Mac’s name), device identifier and transfer port. Discovery uses UDP port 53317 and multicast group `224.0.0.167`. By default, Tina receives content over HTTPS with mutual certificate authentication on TCP port 53317 or an available fallback port. LocalSend works entirely on your local network without an internet service. Turn it off to stop discovery and listening.
 
-On a trusted local network, you can switch to HTTP in LocalSend settings. In this mode, nearby devices may be able to read or change messages, filenames, files and transfer tokens. HTTP uses a separate random device ID. This ID cannot prove who sent a request. You must confirm each transfer, and PINs and trusted-device acceptance are unavailable. Tina never switches to HTTP automatically.
+Opening LocalSend settings or the transfer panel starts a search for both HTTP and HTTPS devices. You can also select Search Devices. Discovery exchanges device information over both protocols. A second TCP port in the same 53317–53327 range handles discovery replies and cancellations for the other protocol. It refuses file and text transfers. Search logs record counts, protocols, listener ports and error categories without peer names, addresses or message content.
+
+Tina sends using the protocol shown for the selected device. Each HTTP send or retry requires explicit confirmation. To receive over HTTP, enable it in LocalSend settings and approve each request. Use HTTP only on a trusted local network. Nearby devices may be able to read or change messages, filenames, files and transfer tokens. The separate random HTTP device ID cannot prove who sent a request. PINs and trusted-device acceptance are unavailable over HTTP. A failed HTTPS connection never triggers an HTTP retry.
 
 Dragging files onto the Tina icon or choosing Send via LocalSend in Finder, the Shelf or a screenshot preview opens a draft. The Finder extension passes the selected paths directly to Tina for this action. It does not store them in the shared menu preferences. Sending an edited screenshot uses an in-memory PNG. You choose the receiving device and confirm before any file is sent. The Dynamic Island shows transfer directions and percentages without filenames, peer names or message content.
 
@@ -138,7 +140,7 @@ Selecting a Claude account changes only which existing Claude Code profile Tina 
 
 17. **Optional Whisper speech model.** When you confirm a download or update, Tina requests the Whisper base model from `huggingface.co/ggerganov/whisper.cpp` and its download hosts. The download includes no audio, captions or custom phrases. Tina checks the model's size and SHA-256 digest before installing it under `~/Library/Application Support/Tina/CaptionModels/`.
 
-18. **LocalSend, only while enabled.** Local discovery and direct transfers over HTTPS or explicitly enabled HTTP between nearby devices use the ports described [above](#localsend).
+18. **LocalSend, only while enabled.** Local discovery and direct transfers over HTTPS or individually confirmed HTTP between nearby devices use the ports described [above](#localsend).
 
 That is the entire list. There are no hidden beacons or background uploads.
 

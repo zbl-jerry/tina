@@ -18,6 +18,8 @@ final class LocalSendDiscovery {
     private var groupBound = false
     private var interfaces: [in_addr] = []
     private var local: LocalSendDeviceInfo?
+    private(set) var interfaceCount = 0
+    private(set) var multicastFailed = false
     // One extra byte distinguishes a truncated datagram from a valid maximum-size packet.
     private var buffer = [UInt8](repeating: 0, count: LocalSendDiscovery.limit + 1)
 
@@ -51,6 +53,8 @@ final class LocalSendDiscovery {
         source = nil
         interfaces.removeAll()
         local = nil
+        interfaceCount = 0
+        multicastFailed = false
     }
 
     private func address(_ ip: in_addr) -> sockaddr_in {
@@ -86,27 +90,45 @@ final class LocalSendDiscovery {
         }
     }
 
+    private func failed() {
+        multicastFailed = true
+        AppLog.warning(.localSend, "discovery multicast_failed interfaces=\(interfaceCount) joined=\(interfaces.count)",
+                       rateLimitKey: "multicast", interval: 10)
+        failure()
+    }
+
+    func refresh(_ info: LocalSendDeviceInfo) {
+        guard local != nil else { return }
+        local = info
+        if source == nil || interfaces.isEmpty || multicastFailed { rebuild() }
+        else { announce(info) }
+    }
+
     private func rebuild() {
+        interfaces.removeAll()
+        interfaceCount = 0
+        multicastFailed = false
         source?.cancel()
         source = nil
         let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
-        guard fd >= 0 else { failure(); return }
+        guard fd >= 0 else { failed(); return }
         var one: Int32 = 1
         guard fcntl(fd, F_SETFL, O_NONBLOCK) == 0,
               fcntl(fd, F_SETFD, FD_CLOEXEC) == 0,
               setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, 4) == 0,
               setsockopt(fd, SOL_SOCKET, SO_REUSEPORT, &one, 4) == 0 else {
             close(fd)
-            failure()
+            failed()
             return
         }
         groupBound = !bindSocket(fd, to: in_addr())
         guard !groupBound || (errno == EADDRINUSE && bindSocket(fd, to: Self.group)) else {
             close(fd)
-            failure()
+            failed()
             return
         }
         let candidates = loopbackPort == nil ? Self.activeInterfaces() : [in_addr(s_addr: inet_addr("127.0.0.1"))]
+        interfaceCount = candidates.count
         interfaces = candidates.filter { ip in
             var membership = ip_mreq(imr_multiaddr: Self.group, imr_interface: ip)
             return setsockopt(fd, IPPROTO_IP, IP_ADD_MEMBERSHIP, &membership,
@@ -121,7 +143,7 @@ final class LocalSendDiscovery {
             // No active LAN IPv4 interface (e.g., Wi-Fi off); not a permission denial.
             recovered?()
         } else if interfaces.isEmpty {
-            failure()
+            failed()
         } else if let local {
             announce(local)
         }
@@ -131,20 +153,20 @@ final class LocalSendDiscovery {
         guard local != nil else { return }
         var info = info
         if info.announce == nil { info.announce = true }
-        if info.announce == true { local = info }
+        if info.announce == true && info.discoveryOnly != true { local = info }
         guard info.port != 0, let source, !interfaces.isEmpty,
               let data = try? JSONEncoder().encode(info), data.count <= Self.limit else { return }
         // Darwin can receive on a multicast-only bind, but sendto from that
         // address fails with EADDRNOTAVAIL. Keep the receiver and send from an
         // ephemeral port in that case. Peers use the TCP port in the announcement.
         let fd = groupBound ? socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP) : Int32(source.handle)
-        guard fd >= 0 else { failure(); return }
+        guard fd >= 0 else { failed(); return }
         defer { if groupBound { close(fd) } }
         var ttl: UInt8 = loopbackPort == nil ? 1 : 0
         var loop: UInt8 = 1
         guard fcntl(fd, F_SETFL, O_NONBLOCK) == 0, fcntl(fd, F_SETFD, FD_CLOEXEC) == 0,
               setsockopt(fd, IPPROTO_IP, IP_MULTICAST_TTL, &ttl, 1) == 0,
-              setsockopt(fd, IPPROTO_IP, IP_MULTICAST_LOOP, &loop, 1) == 0 else { failure(); return }
+              setsockopt(fd, IPPROTO_IP, IP_MULTICAST_LOOP, &loop, 1) == 0 else { failed(); return }
         var target = address(Self.group)
         let size = socklen_t(target.sin_len)
         var sent = false
@@ -157,7 +179,10 @@ final class LocalSendDiscovery {
             }
             if count == data.count { sent = true }
         }
-        if sent { recovered?() } else { failure() }
+        if sent {
+            multicastFailed = false
+            recovered?()
+        } else { failed() }
     }
 
     private func read(_ fd: Int32) {
@@ -172,7 +197,7 @@ final class LocalSendDiscovery {
                 }
             }
             if count < 0 {
-                if errno != EAGAIN && errno != EINTR { failure() }
+                if errno != EAGAIN && errno != EINTR { failed() }
                 return
             }
             guard count > 0, count <= Self.limit else { continue }
@@ -182,7 +207,7 @@ final class LocalSendDiscovery {
             let data = Data(buffer.prefix(count))
             guard LocalSendSupport.isLocalIP(ip),
                   let peer = try? decoder.decode(LocalSendDeviceInfo.self, from: data), peer.valid,
-                  peer.protocol == local.protocol, peer.protocol.identifier(peer.fingerprint) != local.fingerprint else { continue }
+                  peer.protocol != local.protocol || peer.protocol.identifier(peer.fingerprint) != local.fingerprint else { continue }
             received(ip, peer)
         }
     }

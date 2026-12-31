@@ -9,12 +9,15 @@ private struct LocalSendStringFailure: Error {
 
 func testLocalSendStrings() throws {
     typealias Key = LocalSendStrings.Key
-    guard Key.allCases.count == 100 else {
+    guard Key.allCases.count == 111 else {
         throw LocalSendStringFailure(detail: "Unexpected LocalSend key count")
     }
     let guidance: Set<Key> = [.sourceChanged, .subtitle, .networkDescription, .networkDenied, .policyHelp,
                               .pinHelp, .resetWarning, .troubleshooting, .privacy,
-                              .useHTTP, .httpWarning, .httpHelp, .disablePINFirst, .httpPINUnavailable]
+                              .networkUnknown, .searchDevices, .searching, .foundDevices, .noInterfaces,
+                              .multicastFailed, .noListener, .encrypted, .unencrypted, .confirmHTTP,
+                              .sendUnencrypted, .files, .useHTTP, .httpWarning, .httpHelp,
+                              .disablePINFirst, .httpPINUnavailable]
     for language in AppLanguage.allCases {
         for key in Key.allCases {
             let value = LocalSendStrings.text(key, language: language)
@@ -28,11 +31,23 @@ func testLocalSendStrings() throws {
                 throw LocalSendStringFailure(detail: "Untranslated guidance for \(label)")
             }
         }
+        for key in [Key.useHTTP, .httpHelp] {
+            let value = LocalSendStrings.text(key, language: language)
+            guard value.contains("HTTPS"), value.replacingOccurrences(of: "HTTPS", with: "").contains("HTTP") else {
+                throw LocalSendStringFailure(detail: "Missing protocol in \(language.rawValue) LocalSend.\(key)")
+            }
+        }
         guard LocalSendStrings.text(.title, language: language) == "LocalSend",
               LocalSendStrings.text(.sendViaLocalSend, language: language).contains("LocalSend"),
               LocalSendStrings.text(.keywords, language: language).contains("LocalSend"),
               LocalSendStrings.text(.keywords, language: language).contains("PIN"),
-              LocalSendStrings.text(.useHTTP, language: language).contains("HTTPS"),
+              LocalSendStrings.text(.noInterfaces, language: language).contains("IPv4"),
+              LocalSendStrings.text(.searching, language: language).hasSuffix("…"),
+              LocalSendStrings.text(.encrypted, language: language) != LocalSendStrings.text(.unencrypted, language: language),
+              LocalSendStrings.text(.confirmHTTP, language: language).contains("HTTP"),
+              !LocalSendStrings.text(.confirmHTTP, language: language).contains("HTTPS"),
+              LocalSendStrings.text(.sendUnencrypted, language: language) != LocalSendStrings.text(.send, language: language),
+              LocalSendStrings.text(.httpHelp, language: language).uppercased().contains("PIN"),
               LocalSendStrings.text(.httpWarning, language: language).contains("HTTP"),
               LocalSendStrings.text(.httpPINUnavailable, language: language).contains("HTTPS"),
               LocalSendStrings.text(.accept, language: language) != LocalSendStrings.text(.reject, language: language),

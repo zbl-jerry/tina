@@ -15,6 +15,7 @@ struct LocalSendSettings: View {
     @AppStorage(DefaultsKey.localSendTextAutoCopy) private var autoCopy = false
     @AppStorage(DefaultsKey.localSendPINEnabled) private var pinEnabled = false
     @AppStorage(DefaultsKey.localSendUseHTTP) private var useHTTP = false
+    @State private var recipient: LocalSendDestination?
     @State private var editingPIN = false
     @State private var pin = ""
     @State private var host = ""
@@ -54,15 +55,27 @@ struct LocalSendSettings: View {
                     Text(text(failure.displayKey)).foregroundStyle(.orange)
                 }
             }
+            nearbyDevices
             deviceSettings
             receiveSettings
-            if !useHTTP { trustedDevices }
+            if !useHTTP && !service.trusted.isEmpty { trustedDevices }
             manualDevices
             advancedSettings
             diagnostics
         }
         .formStyle(.grouped)
         .disabled(!AppFeature.localSend.isAvailable)
+        .sheet(item: $recipient) { selection in
+            ScrollView {
+                PanelLocalSendView(standalone: true, recipient: selection) { recipient = nil }
+                    .padding(18)
+            }
+            .frame(width: 440, height: 380)
+        }
+        .onChange(of: service.ready, initial: true) { _, ready in
+            if ready { service.refresh() }
+            else { recipient = nil }
+        }
         .onChange(of: enabled) { _, value in
             if !value {
                 editingPIN = false
@@ -203,9 +216,41 @@ struct LocalSendSettings: View {
         }.disabled(!enabled)
     }
 
+    private var nearbyDevices: some View {
+        Section(text(.nearby)) {
+            LocalSendSearchControls()
+            ForEach(service.devices) { device in
+                let trusted = service.trusted.contains { $0.id == device.id }
+                VStack(alignment: .leading, spacing: 7) {
+                    LocalSendDeviceLabel(device: device, trusted: trusted)
+                    HStack(spacing: 8) {
+                        if !useHTTP && device.transport == .https && !trusted {
+                            Button(text(.trust), systemImage: "checkmark.shield") { service.trust(device.id) }
+                                .help(device.fingerprint)
+                        }
+                        Spacer(minLength: 0)
+                        Group {
+                            Button(text(.sendFiles), systemImage: "doc") {
+                                recipient = LocalSendDestination(device: device, textMode: false)
+                            }
+                            Button(text(.sendText), systemImage: "text.bubble") {
+                                recipient = LocalSendDestination(device: device, textMode: true)
+                            }
+                        }.disabled(service.sending?.state.active == true)
+                    }
+                    .controlSize(.small)
+                    .disabled(!device.online || !service.ready)
+                }
+                .padding(.vertical, 3)
+            }
+            if service.ready, !service.devices.contains(where: \.online), case .finished = service.search {
+                Text(text(.troubleshooting)).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
     private var trustedDevices: some View {
-        let untrusted = service.devices.filter { device in !service.trusted.contains { $0.id == device.id } }
-        return Section(text(.trustedDevices)) {
+        Section(text(.trustedDevices)) {
             ForEach(service.trusted) { device in
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)
@@ -214,20 +259,6 @@ struct LocalSendSettings: View {
                     Text(device.addedAt, style: .date).foregroundStyle(.secondary)
                     Button(text(.remove), role: .destructive) { service.untrust(device.id) }
                 }
-            }
-            if !untrusted.isEmpty {
-                if !service.trusted.isEmpty { Divider() }
-                Text(text(.nearby)).font(.caption).foregroundStyle(.secondary)
-                ForEach(untrusted) { device in
-                    HStack {
-                        peer(device.alias, device.fingerprint)
-                        Spacer()
-                        Button(text(.trust)) { service.trust(device.id) }.disabled(!enabled || !device.online)
-                    }
-                }
-            }
-            if service.trusted.isEmpty && untrusted.isEmpty {
-                Text(text(.noDevices)).foregroundStyle(.secondary)
             }
         }
     }
@@ -241,7 +272,7 @@ struct LocalSendSettings: View {
     }
 
     private var manualDevices: some View {
-        Section(text(.manualDevices)) {
+        Section(text(.manualDevices) + (useHTTP ? " · HTTP" : " · HTTPS")) {
             if service.status == .storageError && LocalSendPreferences(defaults: .standard).invalidManualRecords {
                 let title = text(.clear) + " · " + text(.manualDevices) + (useHTTP ? " (HTTP)" : " (HTTPS)")
                 Button(title, role: .destructive) { confirmingClear = true }

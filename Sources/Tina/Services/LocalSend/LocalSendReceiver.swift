@@ -33,7 +33,8 @@ final class LocalSendReceiver {
             ip = request.ip
             port = payload.info.port
             files = payload.files
-            transfer = LocalSendTransfer(id: offer.id, alias: offer.alias, state: .pendingConfirmation, folder: offer.folder)
+            transfer = LocalSendTransfer(id: offer.id, alias: offer.alias, state: .pendingConfirmation,
+                                         transport: payload.info.protocol, folder: offer.folder)
         }
 
         func matches(_ request: LocalSendHTTPRequest) -> Bool {
@@ -72,6 +73,10 @@ final class LocalSendReceiver {
 
     func handle(_ request: LocalSendHTTPRequest) {
         guard request.transport == info.protocol else { request.respond(403); return }
+        if info.discoveryOnly == true && !["register", "info", "cancel"].contains(request.route) {
+            request.respond(403)
+            return
+        }
         switch request.route {
         case "upload": upload(request)
         case "cancel", "info":
@@ -87,7 +92,7 @@ final class LocalSendReceiver {
                 if request.route == "register" {
                     guard let device = try? JSONDecoder().decode(LocalSendDeviceInfo.self, from: body),
                           device.valid, device.protocol == request.transport else { request.respond(400); return }
-                    if request.transport == .http || device.fingerprint.uppercased() == request.fingerprint {
+                    if device.discoveryOnly != true, request.transport == .http || device.fingerprint.uppercased() == request.fingerprint {
                         self.registered?(.init(ip: request.ip, port: device.port), device)
                     }
                     self.identify(request)
@@ -99,7 +104,8 @@ final class LocalSendReceiver {
 
     private func identify(_ request: LocalSendHTTPRequest) {
         let reply = LocalSendRegisterResponse(alias: info.alias, version: info.version, deviceModel: info.deviceModel,
-                                               deviceType: info.deviceType, fingerprint: info.fingerprint, download: false)
+                                               deviceType: info.deviceType, fingerprint: info.fingerprint, download: false,
+                                               discoveryOnly: info.discoveryOnly)
         guard let data = try? JSONEncoder().encode(reply) else { request.respond(500); return }
         request.respond(200, body: data)
     }

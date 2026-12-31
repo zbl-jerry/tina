@@ -26,7 +26,7 @@ final class LocalSendSender: @unchecked Sendable {
         self.client = client
         self.info = info
         self.target = target
-        transfer = LocalSendTransfer(id: UUID().uuidString, alias: target.alias, state: .preparing)
+        transfer = LocalSendTransfer(id: UUID().uuidString, alias: target.alias, state: .preparing, transport: target.transport, targetID: target.id)
     }
 
     func send(_ payload: LocalSendPayload, pin: String?) {

@@ -109,6 +109,9 @@ private func testLocalSendDiscovery(_ suite: TestSuite) throws {
         discovery.announce(other)
         discovery.announce(peer)
     }
-    suite.expect(signal.wait(timeout: .now() + 2) == .success && queue.sync { failures == 0 && found == ["127.0.0.1/phone"] },
-                 "group-only UDP binding sends and receives HTTP announcements, excluding self and HTTPS")
+    let deadline = DispatchTime.now() + 2
+    let receivedBoth = signal.wait(timeout: deadline) == .success && signal.wait(timeout: deadline) == .success
+    suite.expect(receivedBoth && queue.sync {
+        failures == 0 && found.sorted() == ["127.0.0.1/\(other.fingerprint)", "127.0.0.1/phone"].sorted()
+    }, "group-only UDP binding receives both HTTPS and HTTP announcements and excludes self")
 }

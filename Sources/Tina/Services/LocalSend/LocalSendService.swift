@@ -19,6 +19,7 @@ final class LocalSendService: ObservableObject {
     @Published private(set) var status = LocalSendStatus.disabled
     @Published private(set) var useHTTP = false
     @Published private(set) var networkStatus = LocalSendNetworkStatus.unknown
+    @Published private(set) var search = LocalSendSearchState.idle
     @Published private(set) var devices: [LocalSendDevice] = []
     @Published private(set) var trusted: [LocalSendTrusted] = []
     @Published private(set) var manual: [LocalSendManual] = []
@@ -46,7 +47,25 @@ final class LocalSendService: ObservableObject {
     private var generation = UUID()
     private var probeID: UUID?
     private var observers: [NSObjectProtocol] = []
-    private var lastSend: (id: String, payload: LocalSendPayload, draftID: UUID?)?
+    fileprivate struct Submission {
+        let id: String
+        let payload: LocalSendPayload
+        let draftID: UUID?
+    }
+    struct HTTPConfirmation: Identifiable {
+        let id = UUID()
+        let device: LocalSendDevice
+        fileprivate let submission: Submission
+    }
+    private var confirmationID: UUID?
+    private var lastSend: Submission?
+    var ready: Bool {
+        guard enabled, !sleeping else { return false }
+        switch status {
+        case .listening, .sendOnly: return true
+        default: return false
+        }
+    }
     private var submitting = false
     var bindingFiles: Bool { draft != nil && draft?.payload == nil }
     var canRetry: Bool {
@@ -130,6 +149,8 @@ final class LocalSendService: ObservableObject {
             sleeping = false
         }
         draft = nil
+        confirmationID = nil
+        search = .idle
         MainActor.assumeIsolated { LocalSendStandalonePanel.current?.close() }
         guard status != .disabled else { return }
         generation = UUID()
@@ -172,8 +193,9 @@ final class LocalSendService: ObservableObject {
             trusted = list
             pinSaved = saved
             UserDefaults.standard.set(port ?? 0, forKey: DefaultsKey.localSendLastPort)
-            AppLog.info(.localSend, "started port=\(port ?? 0)")
+            AppLog.notice(.localSend, "started receive=\(useHTTP ? "http" : "https") port=\(port ?? 0)")
         case .network(let value): networkStatus = value
+        case .search(let state): search = state
         case .devices(let list):
             devices = list
             AppLog.info(.localSend, "devices=\(list.count)", rateLimitKey: "peers", interval: 10)
@@ -256,7 +278,7 @@ final class LocalSendService: ObservableObject {
     }
 
     func refresh() {
-        failure = nil
+        guard ready, search != .searching else { return }
         perform { $0.refresh() }
     }
 
@@ -335,6 +357,7 @@ final class LocalSendService: ObservableObject {
 
     func stage(_ payload: LocalSendPayload?, external: Bool = false) {
         guard enabled, !sleeping else { return }
+        confirmationID = nil
         if failure == .sourceChanged { failure = nil }
         // A new selection must not leave a retry button that sends a different draft.
         if lastSend != nil, external || lastSend?.draftID != nil {
@@ -377,31 +400,59 @@ final class LocalSendService: ObservableObject {
         }
     }
 
-    func send(to deviceID: String, message: String? = nil) {
-        guard enabled, !sleeping, !submitting, sending?.state.active != true else { return }
+    // Every path, including a retry, stages the exact payload before asking for
+    // consent. Only a single use of the current confirmation can start HTTP I/O.
+    func send(to deviceID: String, message: String? = nil) -> HTTPConfirmation? {
+        let request: Submission
         if let message {
-            guard !message.isEmpty else { return }
-            lastSend = (deviceID, .text(message), nil)
+            guard !message.isEmpty else { return nil }
+            request = Submission(id: deviceID, payload: .text(message), draftID: nil)
         } else if let draft, let payload = draft.payload {
-            lastSend = (deviceID, payload, draft.id)
-        } else { return }
-        submit(pin: nil)
+            request = Submission(id: deviceID, payload: payload, draftID: draft.id)
+        } else { return nil }
+        return prepare(request, pin: nil)
     }
 
-    func retry(pin: String? = nil) {
-        guard canRetry else { return }
-        submit(pin: pin)
+    func retry(pin: String? = nil) -> HTTPConfirmation? {
+        guard canRetry, let lastSend else { return nil }
+        return prepare(lastSend, pin: pin)
     }
 
-    private func submit(pin: String?) {
-        guard enabled, !sleeping, status != .storageError, let lastSend else { return }
+    private func prepare(_ request: Submission, pin: String?) -> HTTPConfirmation? {
+        guard ready, !submitting, sending?.state.active != true else { return nil }
+        confirmationID = nil
+        guard let device = devices.first(where: { $0.id == request.id && $0.online }) else {
+            failure = .network
+            return nil
+        }
+        if device.transport == .http {
+            guard pin == nil else { failure = .httpPINUnavailable; return nil }
+            let prompt = HTTPConfirmation(device: device, submission: request)
+            confirmationID = prompt.id
+            return prompt
+        }
+        submit(request, pin: pin, confirmedHTTP: false)
+        return nil
+    }
+
+    func resolveHTTP(_ prompt: HTTPConfirmation, approved: Bool) {
+        guard prompt.id == confirmationID else { return }
+        confirmationID = nil
+        guard approved, ready, !submitting, sending?.state.active != true else { return }
+        guard devices.contains(where: { $0.online && $0.transport == .http && $0.id == prompt.device.id
+            && $0.alias == prompt.device.alias }) else { failure = .network; return }
+        submit(prompt.submission, pin: nil, confirmedHTTP: true)
+    }
+
+    private func submit(_ request: Submission, pin: String?, confirmedHTTP: Bool) {
+        lastSend = request
         failure = nil
         // Block a second click until the runtime publishes its first state or rejects the request.
         submitting = true
         let token = generation
         sending = nil
         queue.async { [self] in
-            runtime?.send(to: lastSend.id, payload: lastSend.payload, pin: pin)
+            runtime?.send(to: request.id, payload: request.payload, pin: pin, confirmedHTTP: confirmedHTTP)
             DispatchQueue.main.async {
                 guard self.generation == token else { return }
                 self.submitting = false

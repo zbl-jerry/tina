@@ -153,9 +153,9 @@ The optional notch calendar asks for access when you press its permission button
 
 ## Local Network
 
-On macOS 15 and later, the first attempt to discover or contact a nearby LocalSend device can prompt for access. Review it in System Settings → Privacy & Security → Local Network. macOS 14 requires no separate Local Network grant. Tina infers connectivity from network operations, so the displayed status is an estimate. If discovery is empty, try adding a device by IP address. A system block can prevent direct connections too.
+On macOS 15 and later, the first attempt to discover or contact a nearby LocalSend device can prompt for access. Review it in System Settings → Privacy & Security → Local Network. macOS 14 requires no separate Local Network grant. Tina infers connectivity from network operations, so the displayed status is an estimate. Opening LocalSend settings searches for both HTTP and HTTPS devices. Select Search Devices to try again. If no devices appear, check the displayed reason or add a device by IP address using the indicated protocol. A system block can prevent direct connections too.
 
-The macOS application firewall may separately ask whether Tina can accept incoming connections. Allow incoming connections to receive transfers on TCP port 53317 (or the fallback port shown in LocalSend) and discover devices over UDP 53317.
+The macOS application firewall may separately ask whether Tina can accept incoming connections. Allow incoming connections to receive transfers on TCP port 53317 (or the fallback port shown in LocalSend) and discover devices over UDP 53317. A second TCP port in the 53317–53327 range accepts discovery responses and cancellations for the other protocol. Only the primary port accepts incoming transfers.
 
 ## Files and Folders
 

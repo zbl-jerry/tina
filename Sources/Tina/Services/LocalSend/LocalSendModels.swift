@@ -3,8 +3,7 @@
 
 import Foundation
 
-// The selected mode is fixed for the lifetime of a runtime. Peer announcements
-// and failed handshakes never select a different transport.
+// A peer's transport is fixed when discovered. A failed handshake never changes it.
 enum LocalSendTransport: String, Codable, Sendable {
     case https, http
 
@@ -32,6 +31,9 @@ struct LocalSendDeviceInfo: Codable, Equatable, Sendable {
     var `protocol`: LocalSendTransport = .https
     var download: Bool? = false
     var announce: Bool?
+    // A second callback endpoint helps peers that only respond on their own transport.
+    // It does not offer file reception and must not appear as another destination.
+    var discoveryOnly: Bool?
 
     var valid: Bool {
         LocalSendRegisterResponse.valid(version: version, fingerprint: fingerprint, transport: `protocol`)
@@ -50,6 +52,7 @@ struct LocalSendRegisterResponse: Codable, Equatable, Sendable {
     let download: Bool?
 
     var `protocol`: LocalSendTransport?
+    var discoveryOnly: Bool?
 
     static func valid(version: String, fingerprint: String, transport: LocalSendTransport = .https) -> Bool {
         guard version.hasPrefix("2."), version.count > 2,
@@ -64,7 +67,7 @@ struct LocalSendRegisterResponse: Codable, Equatable, Sendable {
     func verified(port: Int, fingerprint certificate: String?, transport: LocalSendTransport = .https,
                   expected: String? = nil) -> LocalSendDeviceInfo? {
         let id = transport.identifier(fingerprint)
-        guard `protocol` == nil || `protocol` == transport, expected == nil || expected == id else { return nil }
+        guard discoveryOnly != true, `protocol` == nil || `protocol` == transport, expected == nil || expected == id else { return nil }
         switch transport {
         case .https: guard certificate == id else { return nil }
         case .http: guard certificate == nil else { return nil }
@@ -197,6 +200,8 @@ struct LocalSendTransfer: Identifiable, Sendable {
     let id: String
     let alias: String
     var state: LocalSendTransferState
+    var transport: LocalSendTransport = .https
+    var targetID: String?
     var name = ""
     var progress = 0.0
     var fileProgress = 0.0

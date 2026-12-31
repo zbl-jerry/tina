@@ -39,7 +39,8 @@ struct LocalSendStatusBadge: View {
         switch service.status {
         case .disabled: return (text(.disabled), .secondary)
         case .starting: return (text(.starting), .orange)
-        case .listening(let port): return ("\(text(.listening)) · \(port)", .green)
+        case .listening(let port):
+            return ("\(text(.listening)) \(port) · \(service.useHTTP ? "HTTP" : "HTTPS")", service.useHTTP ? .orange : .green)
         case .sendOnly: return (text(.sendOnly), .orange)
         case .identityError: return (text(.identityError), .red)
         case .storageError: return (text(.storage), .red)
@@ -60,6 +61,111 @@ struct LocalSendStatusBadge: View {
     }
 }
 
+struct LocalSendDestination: Identifiable {
+    let device: LocalSendDevice
+    let textMode: Bool
+    var id: String { device.id }
+}
+
+struct LocalSendDeviceLabel: View {
+    @ObservedObject private var l10n = L10n.shared
+    let device: LocalSendDevice
+    var compact = false
+    var trusted = false
+
+    private var symbol: String {
+        switch device.deviceType {
+        case "mobile": "iphone"
+        case "desktop": "desktopcomputer"
+        case "web": "globe"
+        case "headless": "terminal"
+        case "server": "server.rack"
+        default: "network"
+        }
+    }
+
+    private var detail: String {
+        let addresses = device.addresses.map(\.label).joined(separator: ", ")
+        return [device.deviceModel.flatMap { $0 == device.alias ? nil : $0 }, addresses]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    var body: some View {
+        let secure = device.transport == .https
+        let protocolName = secure ? "HTTPS" : "HTTP"
+        let status = LocalSendStrings.text(secure ? .encrypted : .unencrypted, language: l10n.language)
+        HStack(spacing: 8) {
+            Image(systemName: symbol).frame(width: 18).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 5) {
+                    Text(verbatim: device.alias).fontWeight(.medium).lineLimit(1)
+                    if secure && trusted {
+                        Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)
+                            .accessibilityLabel(LocalSendStrings.text(.trusted, language: l10n.language))
+                    }
+                    if !device.online {
+                        Text(LocalSendStrings.text(.offline, language: l10n.language)).foregroundStyle(.secondary)
+                    }
+                }
+                if !detail.isEmpty {
+                    Text(verbatim: detail).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle).help(detail)
+                }
+            }
+            Spacer(minLength: 2)
+            Label(compact ? protocolName : "\(protocolName) · \(status)", systemImage: secure ? "lock.fill" : "lock.open.fill")
+                .font(.caption.weight(.medium)).fixedSize()
+                .foregroundStyle(secure ? Color.green : Color.orange)
+                .help(status).accessibilityLabel("\(protocolName) · \(status)")
+        }
+    }
+}
+
+struct LocalSendSearchControls: View {
+    @ObservedObject private var service = LocalSendService.shared
+    @ObservedObject private var l10n = L10n.shared
+
+    private func text(_ key: LocalSendStrings.Key) -> String {
+        LocalSendStrings.text(key, language: l10n.language)
+    }
+
+    private func description(_ issue: LocalSendSearchIssue) -> String {
+        switch issue {
+        case .noInterfaces: text(.noInterfaces)
+        case .multicastFailed: text(.multicastFailed)
+        case .noListener:
+            // The primary listener can still receive while the other protocol has no callback port.
+            if case .listening = service.status {
+                (service.useHTTP ? "HTTPS · " : "HTTP · ") + text(.noListener)
+            } else { text(.noListener) }
+        case .identity: text(.identityError)
+        case .probe(let failure): text(failure.displayKey)
+        }
+    }
+
+    var body: some View {
+        let count = service.devices.filter(\.online).count
+        VStack(alignment: .leading, spacing: 5) {
+            HStack {
+                if service.search == .searching {
+                    ProgressView().controlSize(.small)
+                    Text(text(.searching))
+                } else if count > 0 {
+                    Text("\(text(.foundDevices)) · \(count)")
+                } else if case .finished = service.search {
+                    Text(text(.noDevices))
+                }
+                Spacer(minLength: 4)
+                Button(text(.searchDevices), systemImage: "magnifyingglass") { service.refresh() }
+                    .disabled(!service.ready || service.search == .searching)
+            }
+            if case .finished(let issue?) = service.search {
+                Label(description(issue), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            }
+        }
+    }
+}
+
 struct PanelLocalSendView: View {
     private enum ComposerMode: Hashable { case files, text }
 
@@ -74,7 +180,9 @@ struct PanelLocalSendView: View {
     @State private var targeted = false
     @State private var dropID = UUID()
     @State private var displayedDraftID: UUID?
+    @State private var confirmation: LocalSendService.HTTPConfirmation?
     var standalone = false
+    var recipient: LocalSendDestination? = nil
     var onClose: () -> Void
 
     private func text(_ key: LocalSendStrings.Key) -> String {
@@ -92,6 +200,7 @@ struct PanelLocalSendView: View {
     }
 
     private func syncTarget() {
+        if let recipient { target = recipient.id; return }
         let online = service.devices.filter(\.online)
         if let current = target, online.contains(where: { $0.id == current }) { return }
         if online.count == 1 && service.draft?.external != true {
@@ -114,13 +223,7 @@ struct PanelLocalSendView: View {
         }
     }
 
-    private var ready: Bool {
-        guard enabled, AppFeature.localSend.isAvailable else { return false }
-        switch service.status {
-        case .listening, .sendOnly: return true
-        default: return false
-        }
-    }
+    private var ready: Bool { service.ready }
 
     private var destination: LocalSendDevice? {
         service.devices.first { $0.online && $0.id == target }
@@ -128,86 +231,43 @@ struct PanelLocalSendView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Label(text(.title), systemImage: AppFeature.localSend.symbolName).font(.headline)
-                if enabled {
-                    Text(service.useHTTP ? "HTTP" : "HTTPS")
-                        .font(.caption2.weight(.semibold))
-                        .padding(.horizontal, 5).padding(.vertical, 1)
-                        .foregroundStyle(service.useHTTP ? Color.orange : Color.secondary)
-                        .background((service.useHTTP ? Color.orange : Color.secondary).opacity(0.14), in: Capsule())
+            if let recipient {
+                HStack {
+                    Label(text(.sendViaLocalSend), systemImage: AppFeature.localSend.symbolName).font(.headline)
+                    Spacer()
+                    Button(text(.close), systemImage: "xmark.circle.fill", action: onClose)
+                        .labelStyle(.iconOnly).buttonStyle(.plain).help(text(.close)).keyboardShortcut(.cancelAction)
                 }
-                Spacer()
-                Button(text(.settings), systemImage: "gearshape") { openSettings() }
-                    .labelStyle(.iconOnly).help(text(.settings))
-                Button(text(.close), systemImage: "xmark.circle.fill") {
-                    service.stage(nil)
-                    onClose()
-                }.labelStyle(.iconOnly).help(text(.close))
-            }
-            .buttonStyle(.plain)
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 2) {
-                    LocalSendStatusBadge()
-                    if enabled {
-                        Text(localAlias).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
-                    }
-                }
-                Spacer()
-                if enabled {
-                    Button(text(.refresh)) { service.refresh() }.disabled(!ready)
-                }
-            }
-            if enabled {
-                if service.useHTTP && service.pending == nil {
-                    Label(text(.httpWarning), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-                }
-                if let offer = service.pending {
-                    LocalSendOfferCard(offer: offer).panelCard()
-                }
-                if let transfer = service.receiving, transfer.state != .finished, service.pending == nil {
-                    TransferCard(transfer: transfer, outgoing: false)
-                }
-                if let transfer = service.sending {
-                    TransferCard(transfer: transfer, outgoing: true)
-                        .id(transfer.id)
-                        .disabled(!ready && transfer.state != .finished && !transfer.state.active)
-                }
-                if let failure = service.failure, service.sending?.state != .failed(failure),
-                   service.receiving?.state != .failed(failure) {
-                    Text(text(failure.displayKey)).foregroundStyle(.orange)
-                }
-                if ready {
-                    nearby
-                    composer.disabled(service.sending?.state.active == true)
-                }
-                if let latest = service.inbox.results.first {
-                    TransferCard(transfer: latest, outgoing: false)
-                    if service.inbox.results.count > 1 {
-                        DisclosureGroup(text(.received)) {
-                            ForEach(service.inbox.results.dropFirst()) { result in
-                                TransferCard(transfer: result, outgoing: false)
-                            }
-                        }
-                    }
-                }
+                LocalSendDeviceLabel(device: service.devices.first { $0.id == recipient.id } ?? recipient.device)
+                if !service.devices.contains(where: { $0.id == recipient.id }) { Text(text(.offline)).foregroundStyle(.orange) }
+                outgoing
+                composer.disabled(!ready || destination == nil || service.sending?.state.active == true)
             } else {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(text(.subtitle)).foregroundStyle(.secondary)
-                    Button(text(.enabled)) {
-                        enabled = true
-                        service.syncWithPreferences()
-                    }.buttonStyle(.borderedProminent)
-                }.panelCard()
+                panelContent
             }
         }
         .font(.caption).controlSize(.small)
+        .alert(item: $confirmation) { prompt in
+            let address = prompt.device.addresses.first?.label ?? ""
+            return Alert(title: Text(text(.confirmHTTP)),
+                         message: Text(verbatim: "\(prompt.device.alias) · \(address)\n\n\(text(.httpWarning))"),
+                         primaryButton: .destructive(Text(text(.sendUnencrypted))) {
+                             service.resolveHTTP(prompt, approved: true)
+                         }, secondaryButton: .cancel(Text(text(.cancel))) {
+                             awaitingTextFinish = false
+                             service.resolveHTTP(prompt, approved: false)
+                         })
+        }
         .onAppear {
-            applyDraft()
+            if let recipient { composerMode = recipient.textMode ? .text : .files }
+            else { applyDraft() }
             syncTarget()
-            if ready { service.refresh() }
+        }
+        .onChange(of: ready, initial: true) { _, ready in
+            if ready && recipient == nil { service.refresh() }
         }
         .onDisappear {
+            if let confirmation { service.resolveHTTP(confirmation, approved: false) }
             dropID = UUID()
             awaitingTextFinish = false
             if let displayedDraftID, service.draft?.id == displayedDraftID,
@@ -219,6 +279,7 @@ struct PanelLocalSendView: View {
         }
         .onChange(of: service.devices) { _, _ in syncTarget() }
         .onChange(of: service.draft?.id) { _, _ in
+            if recipient != nil && service.draft?.external == true { onClose(); return }
             applyDraft()
             syncTarget()
         }
@@ -236,44 +297,81 @@ struct PanelLocalSendView: View {
         }
     }
 
+    @ViewBuilder private var panelContent: some View {
+        HStack(spacing: 8) {
+            Label(text(.title), systemImage: AppFeature.localSend.symbolName).font(.headline)
+            Spacer()
+            Button(text(.settings), systemImage: "gearshape") { openSettings() }
+                .labelStyle(.iconOnly).help(text(.settings))
+            Button(text(.close), systemImage: "xmark.circle.fill") {
+                service.stage(nil)
+                onClose()
+            }.labelStyle(.iconOnly).help(text(.close))
+        }
+        .buttonStyle(.plain)
+        LocalSendStatusBadge()
+        if enabled {
+            Text(localAlias).foregroundStyle(.secondary).lineLimit(1)
+            if let offer = service.pending {
+                LocalSendOfferCard(offer: offer).panelCard()
+            }
+            if let transfer = service.receiving, transfer.state != .finished, service.pending == nil {
+                TransferCard(transfer: transfer, outgoing: false)
+            }
+            outgoing
+            if ready {
+                nearby
+                composer.disabled(service.sending?.state.active == true)
+            }
+            if let latest = service.inbox.results.first {
+                TransferCard(transfer: latest, outgoing: false)
+                if service.inbox.results.count > 1 {
+                    DisclosureGroup(text(.received)) {
+                        ForEach(service.inbox.results.dropFirst()) { result in
+                            TransferCard(transfer: result, outgoing: false)
+                        }
+                    }
+                }
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(text(.subtitle)).foregroundStyle(.secondary)
+                Button(text(.enabled)) {
+                    enabled = true
+                    service.syncWithPreferences()
+                }.buttonStyle(.borderedProminent)
+            }.panelCard()
+        }
+    }
+
+    @ViewBuilder private var outgoing: some View {
+        if let transfer = service.sending, recipient == nil || recipient?.id == transfer.targetID {
+            TransferCard(transfer: transfer, outgoing: true, confirmHTTP: { confirmation = $0 })
+                .id(transfer.id)
+                .disabled(!ready && transfer.state != .finished && !transfer.state.active)
+        }
+        if let failure = service.failure, service.sending?.state != .failed(failure),
+           service.receiving?.state != .failed(failure) {
+            Text(text(failure.displayKey)).foregroundStyle(.orange)
+        }
+    }
+
     private var nearby: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(text(.nearby)).bold()
-            if service.devices.isEmpty {
-                Text(text(.noDevices))
+            LocalSendSearchControls()
+            if !service.devices.contains(where: \.online), case .finished = service.search {
                 Text(text(.troubleshooting)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button(text(.manualDevices)) { openSettings() }
             }
             ForEach(service.devices) { device in
                 let selected = target == device.id
-                let addressSummary = device.addresses.map(\.label).joined(separator: ", ")
-                let detail = [device.deviceModel.flatMap { $0 == device.alias ? nil : $0 },
-                              addressSummary.isEmpty ? nil : addressSummary]
-                    .compactMap { $0 }.joined(separator: " · ")
                 Button {
                     target = device.id
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: symbol(device.deviceType)).frame(width: 18)
-                        VStack(alignment: .leading, spacing: 1) {
-                            HStack(spacing: 4) {
-                                Text(device.alias).lineLimit(1)
-                                if !service.useHTTP, service.trusted.contains(where: { $0.fingerprint == device.fingerprint }) {
-                                    Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)
-                                        .accessibilityLabel(text(.trusted))
-                                }
-                            }
-                            if !detail.isEmpty {
-                                Text(detail).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                            }
-                        }
-                        Spacer()
-                        HStack(spacing: 4) {
-                            Circle()
-                                .fill(device.online ? Color.green : Color.secondary.opacity(0.4))
-                                .frame(width: 6, height: 6)
-                            Text(text(device.online ? .online : .offline)).foregroundStyle(.secondary)
-                        }
+                        LocalSendDeviceLabel(device: device, compact: true,
+                                             trusted: service.trusted.contains { $0.id == device.id })
                         Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(selected ? Color.accentColor : Color.secondary)
                     }
@@ -284,17 +382,6 @@ struct PanelLocalSendView: View {
                 }.buttonStyle(.plain).disabled(!device.online).help(device.fingerprint)
             }
         }.panelCard()
-    }
-
-    private func symbol(_ type: String?) -> String {
-        switch type {
-        case "mobile": "iphone"
-        case "desktop": "desktopcomputer"
-        case "web": "globe"
-        case "headless": "terminal"
-        case "server": "server.rack"
-        default: "network"
-        }
     }
 
     private func dropFiles(_ providers: [NSItemProvider]) -> Bool {
@@ -321,10 +408,17 @@ struct PanelLocalSendView: View {
         return true
     }
 
+    private var hasFiles: Bool {
+        switch service.draft?.payload {
+        case .files, .screenshot: true
+        case .text, nil: false
+        }
+    }
+
     private var composer: some View {
         VStack(alignment: .leading, spacing: 8) {
             Picker("", selection: $composerMode) {
-                Text(text(.fileCount)).tag(ComposerMode.files)
+                Text(text(.files)).tag(ComposerMode.files)
                 Text(text(.message)).tag(ComposerMode.text)
             }
             .pickerStyle(.segmented)
@@ -390,10 +484,10 @@ struct PanelLocalSendView: View {
                     if service.draft != nil { Button(text(.clear)) { service.stage(nil) } }
                     Spacer()
                     Button(text(.sendFiles)) {
-                        if let destination { service.send(to: destination.id) }
+                        if let destination { confirmation = service.send(to: destination.id) }
                     }
                     .buttonStyle(.borderedProminent)
-                    .disabled(destination == nil || service.draft?.payload == nil)
+                    .disabled(destination == nil || !hasFiles)
                 }
             } else {
                 TextField(text(.enterText), text: $message, axis: .vertical).lineLimit(2...5)
@@ -403,7 +497,7 @@ struct PanelLocalSendView: View {
                     Button(text(.sendText)) {
                         guard let destination, !message.isEmpty else { return }
                         awaitingTextFinish = true
-                        service.send(to: destination.id, message: message)
+                        confirmation = service.send(to: destination.id, message: message)
                     }
                     .buttonStyle(.borderedProminent)
                     .keyboardShortcut(.return, modifiers: .command)
@@ -476,6 +570,7 @@ private struct TransferCard: View {
     @State private var pin = ""
     let transfer: LocalSendTransfer
     let outgoing: Bool
+    var confirmHTTP: ((LocalSendService.HTTPConfirmation) -> Void)?
 
     private func text(_ key: LocalSendStrings.Key) -> String {
         LocalSendStrings.text(key, language: l10n.language)
@@ -491,7 +586,7 @@ private struct TransferCard: View {
         case .cancelled: .cancelled
         case .rejected: .rejected
         case .timedOut: .timedOut
-        case .failed(.pinRequired) where service.useHTTP: .httpPINUnavailable
+        case .failed(.pinRequired) where transfer.transport == .http: .httpPINUnavailable
         case .failed(let failure): failure.displayKey
         }
     }
@@ -535,11 +630,13 @@ private struct TransferCard: View {
                     if stateKey == .pinRequired {
                         SecureField(text(.pin), text: $pin)
                         Button(text(.retry)) {
-                            service.retry(pin: pin)
+                            if let prompt = service.retry(pin: pin) { confirmHTTP?(prompt) }
                             pin = ""
                         }.disabled(pin.isEmpty)
                     } else {
-                        Button(text(.retry)) { service.retry() }
+                        Button(text(.retry)) {
+                            if let prompt = service.retry() { confirmHTTP?(prompt) }
+                        }
                     }
                 }
             }
