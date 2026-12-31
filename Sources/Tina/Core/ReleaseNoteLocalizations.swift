@@ -52,6 +52,10 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.26.3
+        "In LocalSend, turn on Trust and auto-save for a device to save its files and accept its text automatically over HTTP or HTTPS. For HTTP, a change of IP address requires confirmation again.": "在 LocalSend 中为某台设备开启「信任并自动保存」后，Tina 会自动保存它发来的文件、接收文字，HTTP 和 HTTPS 均支持。使用 HTTP 时，设备 IP 地址变化后需要重新确认。",
+        "LocalSend now sends and retries without an extra confirmation for HTTP. You can still see which devices use an unencrypted connection in the device list.": "LocalSend 通过 HTTP 发送或重试时不再弹出明文确认框。设备列表仍会标明哪些设备使用未加密连接。",
+        "Fixed a LocalSend issue that could cause a phone or another Mac to report that Tina declined a transfer before you had a chance to accept it.": "修复了手机或另一台 Mac 通过 LocalSend 发送文件时，Tina 还没显示接收请求，对方就提示被拒绝的问题。",
         // 3.26.2
         "In LocalSend, click the question mark next to Encrypt incoming transfers to learn why some HTTP devices may have trouble finding your Mac.": "LocalSend 新增了加密接收说明。点击「加密接收」旁的问号，了解部分 HTTP 设备为何可能找不到这台 Mac。",
         "LocalSend settings now put file and text actions on the same row as each nearby device. Switches let you control encryption and automatic acceptance. Your existing settings are preserved.": "LocalSend 设置页中，每台附近设备只占一行，可直接发文件或发文字。二选一的设置改用开关，升级后保留原有选择。",
@@ -421,6 +425,10 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.26.3
+        "In LocalSend, turn on Trust and auto-save for a device to save its files and accept its text automatically over HTTP or HTTPS. For HTTP, a change of IP address requires confirmation again.": "在 LocalSend 中為某台裝置開啟「信任並自動儲存」後，Tina 會自動儲存它傳來的檔案、接收文字，HTTP 和 HTTPS 均支援。使用 HTTP 時，裝置 IP 位址變更後需要重新確認。",
+        "LocalSend now sends and retries without an extra confirmation for HTTP. You can still see which devices use an unencrypted connection in the device list.": "LocalSend 透過 HTTP 傳送或重試時不再顯示明文確認視窗。裝置列表仍會標示哪些裝置使用未加密連線。",
+        "Fixed a LocalSend issue that could cause a phone or another Mac to report that Tina declined a transfer before you had a chance to accept it.": "修正了手機或另一台 Mac 透過 LocalSend 傳送檔案時，Tina 還沒顯示接收要求，對方就提示遭拒的問題。",
         // 3.26.2
         "In LocalSend, click the question mark next to Encrypt incoming transfers to learn why some HTTP devices may have trouble finding your Mac.": "LocalSend 新增了加密接收說明。點一下「加密接收」旁的問號，瞭解部分 HTTP 裝置為何可能找不到這台 Mac。",
         "LocalSend settings now put file and text actions on the same row as each nearby device. Switches let you control encryption and automatic acceptance. Your existing settings are preserved.": "LocalSend 設定頁中，每台附近裝置只佔一行，可直接傳送檔案或文字。二選一的設定改用開關，升級後保留原有選擇。",

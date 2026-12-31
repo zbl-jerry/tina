@@ -11,6 +11,17 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.26.3] - 2026-12-31
+
+### Added
+- In LocalSend, turn on Trust and auto-save for a device to save its files and accept its text automatically over HTTP or HTTPS. For HTTP, a change of IP address requires confirmation again.
+
+### Changed
+- LocalSend now sends and retries without an extra confirmation for HTTP. You can still see which devices use an unencrypted connection in the device list.
+
+### Fixed
+- Fixed a LocalSend issue that could cause a phone or another Mac to report that Tina declined a transfer before you had a chance to accept it.
+
 ## [3.26.2] - 2026-12-31
 
 ### Added
