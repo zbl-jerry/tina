@@ -11,6 +11,18 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.26.4] - 2027-01-01
+
+### Added
+- LocalSend settings now show recent transfers. Filter by direction, reveal files in Finder or copy short messages. History stays in memory only.
+- Click Send files or Send text next to a nearby device to prefill a draft with matching text, images, files or folders from the clipboard. You can edit or remove items before sending.
+
+### Changed
+- The LocalSend file picker and drop area now make it clear that you can send entire folders.
+
+### Fixed
+- When you select both files and folders, LocalSend no longer shows the size of just the individual files as the total.
+
 ## [3.26.3] - 2026-12-31
 
 ### Added

@@ -52,6 +52,11 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.26.4
+        "LocalSend settings now show recent transfers. Filter by direction, reveal files in Finder or copy short messages. History stays in memory only.": "在 LocalSend 设置页查看「传输历史」，可按发送或接收筛选、在访达中显示文件，或复制短消息。历史记录仅保存在内存中。",
+        "Click Send files or Send text next to a nearby device to prefill a draft with matching text, images, files or folders from the clipboard. You can edit or remove items before sending.": "点击附近设备旁的「发文件」或「发文字」，Tina 会从剪贴板预填匹配的文字、图片、文件或文件夹。发送前可修改文字或移除项目。",
+        "The LocalSend file picker and drop area now make it clear that you can send entire folders.": "LocalSend 的文件选择按钮和拖放区域现在会明确提示可以发送整个文件夹。",
+        "When you select both files and folders, LocalSend no longer shows the size of just the individual files as the total.": "修复了同时选择文件和文件夹时，LocalSend 将单独选中的文件大小误显示为总大小的问题。",
         // 3.26.3
         "In LocalSend, turn on Trust and auto-save for a device to save its files and accept its text automatically over HTTP or HTTPS. For HTTP, a change of IP address requires confirmation again.": "在 LocalSend 中为某台设备开启「信任并自动保存」后，Tina 会自动保存它发来的文件、接收文字，HTTP 和 HTTPS 均支持。使用 HTTP 时，设备 IP 地址变化后需要重新确认。",
         "LocalSend now sends and retries without an extra confirmation for HTTP. You can still see which devices use an unencrypted connection in the device list.": "LocalSend 通过 HTTP 发送或重试时不再弹出明文确认框。设备列表仍会标明哪些设备使用未加密连接。",
@@ -425,6 +430,11 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.26.4
+        "LocalSend settings now show recent transfers. Filter by direction, reveal files in Finder or copy short messages. History stays in memory only.": "在 LocalSend 設定頁查看「傳輸記錄」，可按傳送或接收篩選、在 Finder 中顯示檔案，或複製短訊息。記錄僅保存在記憶體中。",
+        "Click Send files or Send text next to a nearby device to prefill a draft with matching text, images, files or folders from the clipboard. You can edit or remove items before sending.": "按一下附近裝置旁的「傳送檔案」或「傳送文字」，Tina 會從剪貼簿預填相符的文字、圖片、檔案或資料夾。傳送前可修改文字或移除項目。",
+        "The LocalSend file picker and drop area now make it clear that you can send entire folders.": "LocalSend 的檔案選擇按鈕和拖放區域現在會明確提示可以傳送整個資料夾。",
+        "When you select both files and folders, LocalSend no longer shows the size of just the individual files as the total.": "修正了同時選擇檔案和資料夾時，LocalSend 將單獨選取的檔案大小誤顯示為總大小的問題。",
         // 3.26.3
         "In LocalSend, turn on Trust and auto-save for a device to save its files and accept its text automatically over HTTP or HTTPS. For HTTP, a change of IP address requires confirmation again.": "在 LocalSend 中為某台裝置開啟「信任並自動儲存」後，Tina 會自動儲存它傳來的檔案、接收文字，HTTP 和 HTTPS 均支援。使用 HTTP 時，裝置 IP 位址變更後需要重新確認。",
         "LocalSend now sends and retries without an extra confirmation for HTTP. You can still see which devices use an unencrypted connection in the device list.": "LocalSend 透過 HTTP 傳送或重試時不再顯示明文確認視窗。裝置列表仍會標示哪些裝置使用未加密連線。",
