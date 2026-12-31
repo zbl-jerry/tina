@@ -12,7 +12,7 @@ enum LocalSendStrings {
         case searchDevices, searching, foundDevices, noInterfaces, multicastFailed, noListener
         case encrypted, unencrypted, files
         case autoSaveEnabled
-        case chooseFiles, dropFiles, enterText, sendText, sendFiles, send
+        case chooseFiles, dropFiles, fromClipboard, enterText, sendText, sendFiles, send
         case cancel, copy, reveal, accept, reject, received
         case sent, failed, receiveRequest, fileCount
         case preparing, waiting, uploading, receiving, cancelled, timedOut
@@ -28,6 +28,8 @@ enum LocalSendStrings {
         case fingerprint, close, settings, seconds, clear, message
         case pin, invalidPIN, selected, online, transfer, receiveFailed
         case sendFailed, sendComplete, receiveComplete
+        case history, historyEmpty, historyAll, historyIncoming, historyOutgoing
+        case historyHelp, clearHistory, showAllHistory, collapseHistory
     }
 
     static func text(_ key: Key, language: AppLanguage = L10n.shared.language) -> String {
@@ -98,8 +100,9 @@ enum LocalSendStrings {
         case .unencrypted: return "Unencrypted"
         case .files: return "Files"
         case .autoSaveEnabled: return "Auto-save is on"
-        case .chooseFiles: return "Choose files…"
-        case .dropFiles: return "Drop files here"
+        case .chooseFiles: return "Choose files or folders…"
+        case .dropFiles: return "Drop files or folders here"
+        case .fromClipboard: return "From clipboard"
         case .enterText: return "Enter text"
         case .sendText: return "Send text"
         case .sendFiles: return "Send files"
@@ -172,6 +175,15 @@ enum LocalSendStrings {
         case .sendFailed: return "Couldn’t send"
         case .sendComplete: return "Sending complete"
         case .receiveComplete: return "Receiving complete"
+        case .history: return "Transfer history"
+        case .historyEmpty: return "No transfers yet"
+        case .historyAll: return "All"
+        case .historyIncoming: return "Incoming"
+        case .historyOutgoing: return "Outgoing"
+        case .historyHelp: return "History includes only recent transfers from this session. It clears when you turn off LocalSend, change the receiving protocol, or quit Tina, and when your Mac goes to sleep. Clearing history leaves files intact."
+        case .clearHistory: return "Clear transfer history"
+        case .showAllHistory: return "Show all"
+        case .collapseHistory: return "Collapse"
         }
     }
 
@@ -220,8 +232,9 @@ enum LocalSendStrings {
         case .unencrypted: return "Onversleuteld"
         case .files: return "Bestanden"
         case .autoSaveEnabled: return "Automatisch opslaan staat aan"
-        case .chooseFiles: return "Kies bestanden…"
-        case .dropFiles: return "Zet bestanden hier neer"
+        case .chooseFiles: return "Kies bestanden of mappen…"
+        case .dropFiles: return "Zet bestanden of mappen hier neer"
+        case .fromClipboard: return "Van klembord"
         case .enterText: return "Voer tekst in"
         case .sendText: return "Stuur tekst"
         case .sendFiles: return "Stuur bestanden"
@@ -294,6 +307,15 @@ enum LocalSendStrings {
         case .sendFailed: return "Versturen mislukt"
         case .sendComplete: return "Versturen voltooid"
         case .receiveComplete: return "Ontvangst voltooid"
+        case .history: return "Overdrachtsgeschiedenis"
+        case .historyEmpty: return "Nog geen overdrachten"
+        case .historyAll: return "Alle"
+        case .historyIncoming: return "Inkomend"
+        case .historyOutgoing: return "Uitgaand"
+        case .historyHelp: return "Alleen recente overdrachten uit deze sessie worden bewaard. De geschiedenis wordt gewist als je LocalSend uitschakelt, het ontvangstprotocol wijzigt, je Mac in de sluimerstand gaat of je Tina afsluit. Je bestanden blijven behouden."
+        case .clearHistory: return "Overdrachtsgeschiedenis wissen"
+        case .showAllHistory: return "Toon alles"
+        case .collapseHistory: return "Klap in"
         }
     }
 
@@ -342,8 +364,9 @@ enum LocalSendStrings {
         case .unencrypted: return "Sem criptografia"
         case .files: return "Arquivos"
         case .autoSaveEnabled: return "Salvamento automático ativado"
-        case .chooseFiles: return "Escolher arquivos…"
-        case .dropFiles: return "Solte os arquivos aqui"
+        case .chooseFiles: return "Escolher arquivos ou pastas…"
+        case .dropFiles: return "Solte arquivos ou pastas aqui"
+        case .fromClipboard: return "Da área de transferência"
         case .enterText: return "Digite o texto"
         case .sendText: return "Enviar texto"
         case .sendFiles: return "Enviar arquivos"
@@ -416,6 +439,15 @@ enum LocalSendStrings {
         case .sendFailed: return "Falha ao enviar"
         case .sendComplete: return "Envio concluído"
         case .receiveComplete: return "Recebimento concluído"
+        case .history: return "Histórico de transferências"
+        case .historyEmpty: return "Nenhuma transferência ainda"
+        case .historyAll: return "Todas"
+        case .historyIncoming: return "Recebidas"
+        case .historyOutgoing: return "Enviadas"
+        case .historyHelp: return "Só as transferências recentes desta sessão ficam no histórico. Ele é limpo quando você desativa o LocalSend, muda o protocolo de recebimento, coloca o Mac em repouso ou encerra a Tina. Os arquivos são mantidos."
+        case .clearHistory: return "Limpar histórico de transferências"
+        case .showAllHistory: return "Mostrar tudo"
+        case .collapseHistory: return "Recolher"
         }
     }
 
@@ -464,8 +496,9 @@ enum LocalSendStrings {
         case .unencrypted: return "Şifresiz"
         case .files: return "Dosyalar"
         case .autoSaveEnabled: return "Otomatik kaydetme açık"
-        case .chooseFiles: return "Dosya seç…"
-        case .dropFiles: return "Dosyaları buraya bırakın"
+        case .chooseFiles: return "Dosya veya klasör seç…"
+        case .dropFiles: return "Dosya veya klasörleri buraya bırakın"
+        case .fromClipboard: return "Panodan"
         case .enterText: return "Metin girin"
         case .sendText: return "Metin gönder"
         case .sendFiles: return "Dosya gönder"
@@ -538,6 +571,15 @@ enum LocalSendStrings {
         case .sendFailed: return "Gönderilemedi"
         case .sendComplete: return "Gönderim tamamlandı"
         case .receiveComplete: return "Alım tamamlandı"
+        case .history: return "Aktarım geçmişi"
+        case .historyEmpty: return "Henüz aktarım yok"
+        case .historyAll: return "Tümü"
+        case .historyIncoming: return "Gelen"
+        case .historyOutgoing: return "Giden"
+        case .historyHelp: return "Yalnızca bu oturumdaki son aktarımlar kaydedilir. LocalSend kapatıldığında, alma protokolü değiştiğinde, Mac uykuya geçtiğinde veya Tina’dan çıkıldığında geçmiş temizlenir. Dosyalar silinmez."
+        case .clearHistory: return "Aktarım geçmişini temizle"
+        case .showAllHistory: return "Tümünü göster"
+        case .collapseHistory: return "Daralt"
         }
     }
 
@@ -586,8 +628,9 @@ enum LocalSendStrings {
         case .unencrypted: return "Без шифрования"
         case .files: return "Файлы"
         case .autoSaveEnabled: return "Автосохранение включено"
-        case .chooseFiles: return "Выбрать файлы…"
-        case .dropFiles: return "Перетащите файлы сюда"
+        case .chooseFiles: return "Выбрать файлы или папки…"
+        case .dropFiles: return "Перетащите файлы или папки сюда"
+        case .fromClipboard: return "Из буфера обмена"
         case .enterText: return "Введите текст"
         case .sendText: return "Отправить текст"
         case .sendFiles: return "Отправить файлы"
@@ -660,6 +703,15 @@ enum LocalSendStrings {
         case .sendFailed: return "Не удалось отправить данные"
         case .sendComplete: return "Отправка завершена"
         case .receiveComplete: return "Получение завершено"
+        case .history: return "История передач"
+        case .historyEmpty: return "Передач пока нет"
+        case .historyAll: return "Все"
+        case .historyIncoming: return "Входящие"
+        case .historyOutgoing: return "Исходящие"
+        case .historyHelp: return "В истории остаются только последние передачи текущего сеанса. История очищается при отключении LocalSend, смене протокола приёма, переходе Mac в режим сна или выходе из Tina. Файлы не удаляются."
+        case .clearHistory: return "Очистить историю передач"
+        case .showAllHistory: return "Показать все"
+        case .collapseHistory: return "Свернуть"
         }
     }
 
@@ -708,8 +760,9 @@ enum LocalSendStrings {
         case .unencrypted: return "Sin cifrar"
         case .files: return "Archivos"
         case .autoSaveEnabled: return "Guardado automático activado"
-        case .chooseFiles: return "Elegir archivos…"
-        case .dropFiles: return "Suelta archivos aquí"
+        case .chooseFiles: return "Elegir archivos o carpetas…"
+        case .dropFiles: return "Suelta archivos o carpetas aquí"
+        case .fromClipboard: return "Del portapapeles"
         case .enterText: return "Escribe texto"
         case .sendText: return "Enviar texto"
         case .sendFiles: return "Enviar archivos"
@@ -782,6 +835,15 @@ enum LocalSendStrings {
         case .sendFailed: return "Error de envío"
         case .sendComplete: return "Envío completado"
         case .receiveComplete: return "Recepción completada"
+        case .history: return "Historial de transferencias"
+        case .historyEmpty: return "Aún no hay transferencias"
+        case .historyAll: return "Todas"
+        case .historyIncoming: return "Entrantes"
+        case .historyOutgoing: return "Salientes"
+        case .historyHelp: return "Solo se guardan las transferencias recientes de esta sesión. El historial se borra al desactivar LocalSend, cambiar el protocolo de recepción, poner el Mac en reposo o salir de Tina. Los archivos se conservan."
+        case .clearHistory: return "Borrar historial de transferencias"
+        case .showAllHistory: return "Mostrar todo"
+        case .collapseHistory: return "Contraer"
         }
     }
 
@@ -830,8 +892,9 @@ enum LocalSendStrings {
         case .unencrypted: return "Nešifrované"
         case .files: return "Súbory"
         case .autoSaveEnabled: return "Automatické ukladanie je zapnuté"
-        case .chooseFiles: return "Vybrať súbory…"
-        case .dropFiles: return "Sem presuňte súbory"
+        case .chooseFiles: return "Vybrať súbory alebo priečinky…"
+        case .dropFiles: return "Sem presuňte súbory alebo priečinky"
+        case .fromClipboard: return "Zo schránky"
         case .enterText: return "Zadajte text"
         case .sendText: return "Odoslať text"
         case .sendFiles: return "Odoslať súbory"
@@ -904,6 +967,15 @@ enum LocalSendStrings {
         case .sendFailed: return "Odoslanie zlyhalo"
         case .sendComplete: return "Odosielanie dokončené"
         case .receiveComplete: return "Príjem dokončený"
+        case .history: return "História prenosov"
+        case .historyEmpty: return "Zatiaľ žiadne prenosy"
+        case .historyAll: return "Všetky"
+        case .historyIncoming: return "Prichádzajúce"
+        case .historyOutgoing: return "Odchádzajúce"
+        case .historyHelp: return "V histórii sa uchovávajú iba posledné prenosy z tejto relácie. História sa vymaže pri vypnutí LocalSend, zmene protokolu príjmu, prechode Macu do režimu spánku alebo ukončení aplikácie Tina. Súbory sa nevymažú."
+        case .clearHistory: return "Vymazať históriu prenosov"
+        case .showAllHistory: return "Zobraziť všetko"
+        case .collapseHistory: return "Zbaliť"
         }
     }
 
@@ -952,8 +1024,9 @@ enum LocalSendStrings {
         case .unencrypted: return "Nešifrováno"
         case .files: return "Soubory"
         case .autoSaveEnabled: return "Automatické ukládání je zapnuté"
-        case .chooseFiles: return "Vybrat soubory…"
-        case .dropFiles: return "Sem přetáhněte soubory"
+        case .chooseFiles: return "Vybrat soubory nebo složky…"
+        case .dropFiles: return "Sem přetáhněte soubory nebo složky"
+        case .fromClipboard: return "Ze schránky"
         case .enterText: return "Zadejte text"
         case .sendText: return "Odeslat text"
         case .sendFiles: return "Odeslat soubory"
@@ -1026,6 +1099,15 @@ enum LocalSendStrings {
         case .sendFailed: return "Odeslání se nezdařilo"
         case .sendComplete: return "Odesílání dokončeno"
         case .receiveComplete: return "Příjem dokončen"
+        case .history: return "Historie přenosů"
+        case .historyEmpty: return "Zatím žádné přenosy"
+        case .historyAll: return "Všechny"
+        case .historyIncoming: return "Příchozí"
+        case .historyOutgoing: return "Odchozí"
+        case .historyHelp: return "V historii se uchovávají jen poslední přenosy z této relace. Historie se smaže při vypnutí LocalSend, změně protokolu příjmu, uspání Macu nebo ukončení aplikace Tina. Soubory se nesmažou."
+        case .clearHistory: return "Smazat historii přenosů"
+        case .showAllHistory: return "Zobrazit vše"
+        case .collapseHistory: return "Sbalit"
         }
     }
 
@@ -1074,8 +1156,9 @@ enum LocalSendStrings {
         case .unencrypted: return "Unverschlüsselt"
         case .files: return "Dateien"
         case .autoSaveEnabled: return "Automatisches Sichern ist aktiviert"
-        case .chooseFiles: return "Dateien auswählen…"
-        case .dropFiles: return "Dateien hier ablegen"
+        case .chooseFiles: return "Dateien oder Ordner auswählen…"
+        case .dropFiles: return "Dateien oder Ordner hier ablegen"
+        case .fromClipboard: return "Aus der Zwischenablage"
         case .enterText: return "Text eingeben"
         case .sendText: return "Text senden"
         case .sendFiles: return "Dateien senden"
@@ -1148,6 +1231,15 @@ enum LocalSendStrings {
         case .sendFailed: return "Senden fehlgeschlagen"
         case .sendComplete: return "Senden abgeschlossen"
         case .receiveComplete: return "Empfang abgeschlossen"
+        case .history: return "Übertragungsverlauf"
+        case .historyEmpty: return "Noch keine Übertragungen"
+        case .historyAll: return "Alle"
+        case .historyIncoming: return "Eingehend"
+        case .historyOutgoing: return "Ausgehend"
+        case .historyHelp: return "Nur die letzten Übertragungen dieser Sitzung werden gespeichert. Der Verlauf wird gelöscht, wenn du LocalSend deaktivierst, das Empfangsprotokoll wechselst, dein Mac in den Ruhezustand wechselt oder du Tina beendest. Die Dateien bleiben erhalten."
+        case .clearHistory: return "Übertragungsverlauf löschen"
+        case .showAllHistory: return "Alle anzeigen"
+        case .collapseHistory: return "Einklappen"
         }
     }
 
@@ -1196,8 +1288,9 @@ enum LocalSendStrings {
         case .unencrypted: return "Non chiffré"
         case .files: return "Fichiers"
         case .autoSaveEnabled: return "Enregistrement automatique activé"
-        case .chooseFiles: return "Choisir des fichiers…"
-        case .dropFiles: return "Déposez les fichiers ici"
+        case .chooseFiles: return "Choisir des fichiers ou dossiers…"
+        case .dropFiles: return "Déposez ici des fichiers ou dossiers"
+        case .fromClipboard: return "Du presse-papiers"
         case .enterText: return "Saisissez du texte"
         case .sendText: return "Envoyer du texte"
         case .sendFiles: return "Envoyer des fichiers"
@@ -1270,6 +1363,15 @@ enum LocalSendStrings {
         case .sendFailed: return "Échec de l’envoi"
         case .sendComplete: return "Envoi terminé"
         case .receiveComplete: return "Réception terminée"
+        case .history: return "Historique des transferts"
+        case .historyEmpty: return "Aucun transfert pour le moment"
+        case .historyAll: return "Tous"
+        case .historyIncoming: return "Entrants"
+        case .historyOutgoing: return "Sortants"
+        case .historyHelp: return "Seuls les derniers transferts de cette session sont conservés. L’historique s’efface à la désactivation de LocalSend, au changement de protocole de réception, à la mise en veille du Mac ou à la fermeture de Tina. Les fichiers sont conservés."
+        case .clearHistory: return "Effacer l’historique des transferts"
+        case .showAllHistory: return "Tout afficher"
+        case .collapseHistory: return "Réduire"
         }
     }
 
@@ -1318,8 +1420,9 @@ enum LocalSendStrings {
         case .unencrypted: return "Non cifrato"
         case .files: return "File"
         case .autoSaveEnabled: return "Salvataggio automatico attivo"
-        case .chooseFiles: return "Scegli file…"
-        case .dropFiles: return "Rilascia qui i file"
+        case .chooseFiles: return "Scegli file o cartelle…"
+        case .dropFiles: return "Rilascia qui file o cartelle"
+        case .fromClipboard: return "Dagli appunti"
         case .enterText: return "Inserisci testo"
         case .sendText: return "Invia testo"
         case .sendFiles: return "Invia file"
@@ -1392,6 +1495,15 @@ enum LocalSendStrings {
         case .sendFailed: return "Invio non riuscito"
         case .sendComplete: return "Invio completato"
         case .receiveComplete: return "Ricezione completata"
+        case .history: return "Cronologia dei trasferimenti"
+        case .historyEmpty: return "Ancora nessun trasferimento"
+        case .historyAll: return "Tutti"
+        case .historyIncoming: return "In entrata"
+        case .historyOutgoing: return "In uscita"
+        case .historyHelp: return "La cronologia conserva solo gli ultimi trasferimenti di questa sessione. Si cancella quando disattivi LocalSend, cambi il protocollo di ricezione, il Mac va in stop o esci da Tina. I file restano intatti."
+        case .clearHistory: return "Cancella cronologia dei trasferimenti"
+        case .showAllHistory: return "Mostra tutto"
+        case .collapseHistory: return "Comprimi"
         }
     }
 
@@ -1440,8 +1552,9 @@ enum LocalSendStrings {
         case .unencrypted: return "暗号化なし"
         case .files: return "ファイル"
         case .autoSaveEnabled: return "自動保存はオンです"
-        case .chooseFiles: return "ファイルを選択…"
-        case .dropFiles: return "ここにファイルをドロップ"
+        case .chooseFiles: return "ファイルまたはフォルダを選択…"
+        case .dropFiles: return "ここにファイルまたはフォルダをドロップ"
+        case .fromClipboard: return "クリップボードから"
         case .enterText: return "テキストを入力"
         case .sendText: return "テキストを送信"
         case .sendFiles: return "ファイルを送信"
@@ -1514,6 +1627,15 @@ enum LocalSendStrings {
         case .sendFailed: return "送信に失敗しました"
         case .sendComplete: return "送信完了"
         case .receiveComplete: return "受信完了"
+        case .history: return "転送履歴"
+        case .historyEmpty: return "転送履歴はありません"
+        case .historyAll: return "すべて"
+        case .historyIncoming: return "受信"
+        case .historyOutgoing: return "送信"
+        case .historyHelp: return "このセッションでの最近の送受信履歴のみを保持します。LocalSend をオフにしたとき、受信プロトコルを変更したとき、Mac がスリープしたとき、または Tina を終了したときに履歴が消去されます。履歴を消去してもファイルは削除されません。"
+        case .clearHistory: return "転送履歴を消去"
+        case .showAllHistory: return "すべて表示"
+        case .collapseHistory: return "折りたたむ"
         }
     }
 
@@ -1562,8 +1684,9 @@ enum LocalSendStrings {
         case .unencrypted: return "암호화되지 않음"
         case .files: return "파일"
         case .autoSaveEnabled: return "자동 저장 켜짐"
-        case .chooseFiles: return "파일 선택…"
-        case .dropFiles: return "여기에 파일 놓기"
+        case .chooseFiles: return "파일 또는 폴더 선택…"
+        case .dropFiles: return "여기에 파일 또는 폴더 놓기"
+        case .fromClipboard: return "클립보드에서"
         case .enterText: return "텍스트 입력"
         case .sendText: return "텍스트 보내기"
         case .sendFiles: return "파일 보내기"
@@ -1636,6 +1759,15 @@ enum LocalSendStrings {
         case .sendFailed: return "보내기 실패"
         case .sendComplete: return "보내기 완료"
         case .receiveComplete: return "수신 완료"
+        case .history: return "전송 기록"
+        case .historyEmpty: return "아직 전송 기록이 없습니다"
+        case .historyAll: return "전체"
+        case .historyIncoming: return "수신"
+        case .historyOutgoing: return "발신"
+        case .historyHelp: return "현재 세션의 최근 송수신 기록만 보관합니다. LocalSend를 끄거나 수신 프로토콜을 변경하거나 Mac이 잠자기 모드로 전환되거나 Tina를 종료하면 기록이 지워집니다. 기록을 지워도 파일은 삭제되지 않습니다."
+        case .clearHistory: return "전송 기록 지우기"
+        case .showAllHistory: return "모두 보기"
+        case .collapseHistory: return "접기"
         }
     }
 
@@ -1684,8 +1816,9 @@ enum LocalSendStrings {
         case .unencrypted: return "Без шифрування"
         case .files: return "Файли"
         case .autoSaveEnabled: return "Автозбереження ввімкнено"
-        case .chooseFiles: return "Вибрати файли…"
-        case .dropFiles: return "Перетягніть файли сюди"
+        case .chooseFiles: return "Вибрати файли або папки…"
+        case .dropFiles: return "Перетягніть файли або папки сюди"
+        case .fromClipboard: return "З буфера обміну"
         case .enterText: return "Введіть текст"
         case .sendText: return "Надіслати текст"
         case .sendFiles: return "Надіслати файли"
@@ -1758,6 +1891,15 @@ enum LocalSendStrings {
         case .sendFailed: return "Не вдалося надіслати дані"
         case .sendComplete: return "Надсилання завершено"
         case .receiveComplete: return "Отримання завершено"
+        case .history: return "Історія передавань"
+        case .historyEmpty: return "Передавань ще немає"
+        case .historyAll: return "Усі"
+        case .historyIncoming: return "Вхідні"
+        case .historyOutgoing: return "Вихідні"
+        case .historyHelp: return "В історії зберігаються лише останні передавання поточного сеансу. Історія очищується після вимкнення LocalSend, зміни протоколу приймання, переходу Mac у режим сну або виходу з Tina. Файли не видаляються."
+        case .clearHistory: return "Очистити історію передавань"
+        case .showAllHistory: return "Показати всі"
+        case .collapseHistory: return "Згорнути"
         }
     }
 
@@ -1806,8 +1948,9 @@ enum LocalSendStrings {
         case .unencrypted: return "未加密"
         case .files: return "文件"
         case .autoSaveEnabled: return "已开启自动保存"
-        case .chooseFiles: return "选择文件…"
-        case .dropFiles: return "将文件拖到这里"
+        case .chooseFiles: return "选择文件或文件夹…"
+        case .dropFiles: return "将文件或文件夹拖到这里"
+        case .fromClipboard: return "来自剪贴板"
         case .enterText: return "输入文本"
         case .sendText: return "发文字"
         case .sendFiles: return "发文件"
@@ -1880,6 +2023,15 @@ enum LocalSendStrings {
         case .sendFailed: return "发送失败"
         case .sendComplete: return "发送完成"
         case .receiveComplete: return "接收完成"
+        case .history: return "传输历史"
+        case .historyEmpty: return "暂无传输记录"
+        case .historyAll: return "全部"
+        case .historyIncoming: return "接收"
+        case .historyOutgoing: return "发送"
+        case .historyHelp: return "仅在本次会话中保留最近的收发记录。停用、切换接收协议、Mac 睡眠或退出时清空。清除记录不会删除文件。"
+        case .clearHistory: return "清空传输历史"
+        case .showAllHistory: return "显示全部"
+        case .collapseHistory: return "收起"
         }
     }
 
@@ -1928,8 +2080,9 @@ enum LocalSendStrings {
         case .unencrypted: return "未加密"
         case .files: return "檔案"
         case .autoSaveEnabled: return "已開啟自動儲存"
-        case .chooseFiles: return "選擇檔案…"
-        case .dropFiles: return "將檔案拖放至此"
+        case .chooseFiles: return "選擇檔案或檔案夾…"
+        case .dropFiles: return "將檔案或檔案夾拖放至此"
+        case .fromClipboard: return "來自剪貼板"
         case .enterText: return "輸入文字"
         case .sendText: return "傳送文字"
         case .sendFiles: return "傳送檔案"
@@ -2002,6 +2155,15 @@ enum LocalSendStrings {
         case .sendFailed: return "傳送失敗"
         case .sendComplete: return "傳送完成"
         case .receiveComplete: return "接收完成"
+        case .history: return "傳輸記錄"
+        case .historyEmpty: return "尚無傳輸記錄"
+        case .historyAll: return "全部"
+        case .historyIncoming: return "接收"
+        case .historyOutgoing: return "傳送"
+        case .historyHelp: return "僅保留本次工作階段中最近的收發記錄。停用 LocalSend、切換接收通訊協定、Mac 進入睡眠或結束 Tina 時會清除記錄。清除記錄不會刪除檔案。"
+        case .clearHistory: return "清除傳輸記錄"
+        case .showAllHistory: return "顯示全部"
+        case .collapseHistory: return "收合"
         }
     }
 
@@ -2050,8 +2212,9 @@ enum LocalSendStrings {
         case .unencrypted: return "未加密"
         case .files: return "檔案"
         case .autoSaveEnabled: return "已開啟自動儲存"
-        case .chooseFiles: return "選擇檔案…"
-        case .dropFiles: return "將檔案拖放至此"
+        case .chooseFiles: return "選擇檔案或資料夾…"
+        case .dropFiles: return "將檔案或資料夾拖放至此"
+        case .fromClipboard: return "來自剪貼板"
         case .enterText: return "輸入文字"
         case .sendText: return "傳送文字"
         case .sendFiles: return "傳送檔案"
@@ -2124,6 +2287,15 @@ enum LocalSendStrings {
         case .sendFailed: return "傳送失敗"
         case .sendComplete: return "傳送完成"
         case .receiveComplete: return "接收完成"
+        case .history: return "傳輸記錄"
+        case .historyEmpty: return "暫無傳輸記錄"
+        case .historyAll: return "全部"
+        case .historyIncoming: return "接收"
+        case .historyOutgoing: return "傳送"
+        case .historyHelp: return "只保留本次工作階段內最近的收發記錄。停用 LocalSend、切換接收通訊協定、Mac 進入睡眠狀態或結束 Tina 時會清除記錄。清除記錄不會刪除檔案。"
+        case .clearHistory: return "清除傳輸記錄"
+        case .showAllHistory: return "顯示全部"
+        case .collapseHistory: return "收起"
         }
     }
 
@@ -2172,8 +2344,9 @@ enum LocalSendStrings {
         case .unencrypted: return "Sense xifrar"
         case .files: return "Fitxers"
         case .autoSaveEnabled: return "Desament automàtic activat"
-        case .chooseFiles: return "Tria fitxers…"
-        case .dropFiles: return "Deixa anar els fitxers aquí"
+        case .chooseFiles: return "Tria fitxers o carpetes…"
+        case .dropFiles: return "Deixa anar fitxers o carpetes aquí"
+        case .fromClipboard: return "Del porta-retalls"
         case .enterText: return "Escriu text"
         case .sendText: return "Envia text"
         case .sendFiles: return "Envia fitxers"
@@ -2246,6 +2419,15 @@ enum LocalSendStrings {
         case .sendFailed: return "Error d’enviament"
         case .sendComplete: return "Enviament completat"
         case .receiveComplete: return "Recepció completada"
+        case .history: return "Historial de transferències"
+        case .historyEmpty: return "Encara no hi ha transferències"
+        case .historyAll: return "Totes"
+        case .historyIncoming: return "Entrants"
+        case .historyOutgoing: return "Sortints"
+        case .historyHelp: return "Només es conserven les últimes transferències d’aquesta sessió. L’historial s’esborra quan desactives el LocalSend, canvies el protocol de recepció, el Mac entra en repòs o surts de la Tina. Els fitxers es conserven."
+        case .clearHistory: return "Esborra l’historial de transferències"
+        case .showAllHistory: return "Mostra-ho tot"
+        case .collapseHistory: return "Replega"
         }
     }
 }

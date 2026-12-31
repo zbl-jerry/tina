@@ -32,7 +32,11 @@ final class LocalSendSender: @unchecked Sendable {
     func send(_ payload: LocalSendPayload, pin: String?) {
         guard info.protocol == client.transport, target.transport == client.transport else { fail(.invalid); return }
         guard pin == nil || client.transport == .https else { fail(.httpPINUnavailable); return }
-        if case .files(let sources) = payload { transfer.urls = sources.map(\.url) }
+        switch payload {
+        case .files(let sources): transfer.urls = sources.map(\.url)
+        case .screenshot(_, let name): transfer.name = name
+        case .text: transfer.isText = true
+        }
         update?(transfer)
         preparation = Task.detached(priority: .utility) { [weak self, queue] in
             var previous = 0.0
@@ -105,6 +109,7 @@ final class LocalSendSender: @unchecked Sendable {
                 self.session = accepted
                 self.transfer.skipped = self.files.count - accepted.files.count
                 self.files.removeAll { accepted.files[$0.dto.id] == nil }
+                if self.transfer.skipped > 0 { self.transfer.urls = self.files.compactMap(\.url) }
                 self.total = self.files.reduce(0) { $0 + $1.dto.size }
                 self.start = ProcessInfo.processInfo.systemUptime
                 self.transition(.uploading)
@@ -147,6 +152,8 @@ final class LocalSendSender: @unchecked Sendable {
     private func transition(_ state: LocalSendTransferState) {
         guard transfer.state.advance(to: state) else { return }
         transfer.progress = state == .finished ? 1 : 0
+        // Only retain a successfully delivered, size-limited inline preview.
+        if state == .finished, transfer.isText { transfer.message = files.first?.dto.preview }
         if !state.active { files.removeAll() }
         update?(transfer)
     }

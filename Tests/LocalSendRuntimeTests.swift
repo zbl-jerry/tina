@@ -79,7 +79,9 @@ func testLocalSendRuntime(_ suite: TestSuite) throws {
         }
     }
     suite.expect(try send(.text("hello")) == .failed(.pinRequired), "sender prompts for receiver PIN")
+    suite.expect(queue.sync { result?.message == nil }, "an unsuccessful send leaves no text in the result")
     suite.expect(try send(.text("你好"), pin: "0123") == .finished, "correct PIN completes after confirmation")
+    suite.expect(queue.sync { result?.message == "你好" }, "outgoing history has the accepted inline text after a 204 response")
     suite.expect(queue.sync { prompts == 1 && pending == nil && message == "你好" }, "untrusted peer required approval")
     queue.sync { onOffer = nil }
     suite.expect(try send(.text("PIN")) == .failed(.pinRequired), "trust does not bypass the receiver PIN")

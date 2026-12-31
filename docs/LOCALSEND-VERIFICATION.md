@@ -4,6 +4,23 @@
 
 2026-12-31 在 Apple Silicon、macOS 15.7.7 上验证，使用 Xcode 26.3、Swift 6.2.4 和系统 LibreSSL 3.3.6。范围对应[系统设计](LOCALSEND-SYSTEM-DESIGN.md) 的 LocalSend v2.2 Upload API。已验证本机收发、生命周期和回归测试，跨平台真机验收仍有缺口。
 
+## 发送窗口的剪贴板预填与文件夹（3.26.3 后的开发构建）
+
+2026-12-31 至 2027-01-01 在 `1ca328d52` 加本地未提交改动上验证。Mac16,1，macOS 15.7.7。使用 cua-driver 操作 530 点宽的原生设置页，测试进程使用独立偏好、独立剪贴板、临时目录和 `lo0` 上的两个接收端。未操作用户的系统剪贴板，未向实体手机发送。
+
+- 修改前，测试剪贴板有文字或文件与文件夹时，点击对应设备按钮仍显示空白草稿。修改后，两种入口都显示匹配的内容和「来自剪贴板」。清空文字、切换标签再返回仍为空，手动输入与编辑均可用。带保密标记的文字不预填。剪贴板类型不匹配时保持空白，已有文件草稿不被覆盖。打开和关闭窗口不发送内容。
+- 点击发送后，HTTPS 测试端收到一致的短文字。HTTP 测试端先收到文件夹内的 `说明.txt` 和 `子目录/照片.bin`，逐字节一致，已移除的 `备忘.txt` 未发送。再次从剪贴板发送 PNG 后，接收端文件与原图字节一致。从传输历史复制文字后再点击「发文字」，输入框显示原文。
+- `./build.sh --test-suite=localsend --test-suite=command-bar --test-suite=clipboard --test-suite=localization` 通过 26,350 项，其中 LocalSend 213 项，含 TIFF 转换、文件名和图片附带链接的类型判断、保密标记和嵌套目录检查。`./build.sh --test` 全量通过 156,060 项。`./build.sh --dev`、`'build/stage.noindex/Tina (Developer).app/Contents/MacOS/TinaDeveloper' --selftest` 和 `codesign --verify --deep --strict 'build/stage.noindex/Tina (Developer).app'` 均通过。
+
+## 传输历史（3.26.3 后的开发构建）
+
+在 `1ca328d52` 加本地未提交改动上验证。Mac16,1，macOS 15.7.7。原生设置页测试使用独立偏好、临时目录和 `lo0` 上的测试设备，未向实体手机发送数据。
+
+- **回归测试**。修复前 `./build.sh --test-suite=localsend` 有 1 项失败。对端返回 204 后，发送成功的短文字在发送结果中丢失。修复后 `./build.sh --test-suite=localsend --test-suite=localization --test-suite=settings` 通过 24,411 项，其中 LocalSend 194 项。覆盖未成功发送的文字、记录去重、保留上限和点击通知后的排序。`./build.sh --test` 全量通过 156,040 项检查。
+- **原生交互**。使用 cua-driver 检查「设置 → LocalSend → 传输历史」。6 次回环传输默认展示最新 2 条，展开后可见 2 次接收和 4 次发送，包括一次被拒绝及随后成功的重试。切换方向及收起均符合预期。通过独立剪贴板核对收发的两段原文，拦截访达调用核对两份文件的定位目标，未实际打开访达。
+- **清空与停用**。取消清空后 6 条记录仍在。确认清空后列表和面板接收结果均为空，已保存文件内容不变。再次自动接收后出现新记录，停用并重新启用 LocalSend 后恢复空列表，清空按钮禁用。
+- **开发构建**。`./build.sh --dev`、`'build/stage.noindex/Tina (Developer).app/Contents/MacOS/TinaDeveloper' --selftest` 和 `codesign --verify --deep --strict 'build/stage.noindex/Tina (Developer).app'` 均通过。
+
 ## 明文直发与按设备自动保存（3.26.2 后的开发构建）
 
 - **发送和重试**。在隔离的原生设置页用 cua-driver 选择 HTTP 设备，点「发文字」后对端收到请求。让对端拒绝一次，点「重试」后收到原文。点「发文件」后对端收到 128,014 字节，逐字节一致。三次操作均未出现明文确认框。回环测试另行验证了 PNG、目标身份变化时中止和 HTTPS 失败时不降级。
@@ -47,7 +64,7 @@
 - 客户端和服务端都使用 Network.framework。HTTPS 客户端通过 `NWConnection` 等待服务器证书指纹校验及客户端证书挑战完成，再发送请求行、PIN、令牌或正文。原型使用 `URLSession` 时无法在发出请求前确认对端要求客户端证书。仅提供单向 TLS 的对端会被拒绝。
 - 用系统 `openssl` 生成 RSA-2048 自签名证书。`SecIdentityCreate` 在内存中组合证书和私钥，无需 PKCS#12 导入。实测身份目录权限为 `0700`，两个 PEM 文件均为 `0600`。没有执行登录钥匙串导入或前后对比。存储和备份边界见[隐私说明](PRIVACY.md#localsend)。
 - 首版只连接私有、链路本地及回环 IPv4 地址。手动输入支持这些 IP、`localhost` 和 `.local` 主机名，解析后再次校验地址。不会扫描子网。
-- 最近 10 次成功接收的结果仅保留在运行期内存中。后续拒绝或取消不会覆盖已收文本。停用、睡眠或退出时清空。默认关闭自动复制。接收确认界面提供整批接受或拒绝，协议层支持只接受部分文件。
+- 菜单栏面板展示最近 10 次成功接收的结果，仅保留在运行期内存中。后续拒绝或取消不会覆盖已收文本。停用、睡眠或退出时清空。默认关闭自动复制。接收确认界面提供整批接受或拒绝，协议层支持只接受部分文件。
 
 ## 快捷发送与灵动岛
 

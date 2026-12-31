@@ -27,7 +27,7 @@ final class LocalSendService: ObservableObject {
     @Published private(set) var candidate: LocalSendManual?
     @Published private(set) var probeFailure: LocalSendFailure?
     @Published private(set) var pending: LocalSendOffer?
-    @Published private(set) var inbox = LocalSendInbox()
+    @Published private(set) var history = LocalSendHistory()
     @Published private(set) var sending: LocalSendTransfer?
     @Published private(set) var receiving: LocalSendTransfer?
     @Published private(set) var fingerprint = ""
@@ -168,7 +168,7 @@ final class LocalSendService: ObservableObject {
         pending = nil
         sending = nil
         receiving = nil
-        inbox = LocalSendInbox()
+        history = LocalSendHistory()
         lastSend = nil
         submitting = false
         failure = nil
@@ -234,7 +234,6 @@ final class LocalSendService: ObservableObject {
             if transfer.state == .pendingConfirmation || transfer.state == .receiving || transfer.state == .finished {
                 failure = nil
             }
-            if transfer.state == .finished { inbox.record(transfer) }
             receiving = transfer
             if transfer.state == .finished, let text = transfer.message,
                UserDefaults.standard.bool(forKey: DefaultsKey.localSendTextAutoCopy) { copy(text, feedback: false) }
@@ -242,6 +241,7 @@ final class LocalSendService: ObservableObject {
     }
 
     private func report(_ transfer: LocalSendTransfer, outgoing: Bool) {
+        if !transfer.state.active { history.record(transfer, direction: outgoing ? .outgoing : .incoming) }
         AppLog.info(.localSend, "outgoing=\(outgoing) state=\(transfer.state) files=\(transfer.urls.count)",
                     rateLimitKey: "transfer-\(transfer.state)", interval: 2)
         let action: String
@@ -265,8 +265,8 @@ final class LocalSendService: ObservableObject {
             LocalSendReceivePrompt.shared.show(pending)
             return false
         }
-        if let result = inbox.results.first(where: { identifier == "localsend.received.\($0.id)" }) {
-            inbox.select(result.id)
+        if let result = history.received.first(where: { identifier == "localsend.received.\($0.id)" }) {
+            history.selectReceived(result.id)
             if !result.urls.isEmpty { reveal(result); return false }
         }
         return true
@@ -379,7 +379,7 @@ final class LocalSendService: ObservableObject {
         draft = payload.map { Draft(payload: $0, external: external) }
     }
 
-    func stageFiles(_ urls: [URL], appending: Bool = false, external: Bool = false) {
+    func stageFiles(_ urls: [URL], appending: Bool = false, external: Bool = false, fromClipboard: Bool = false) {
         guard enabled, !sleeping else { return }
         guard !appending || !bindingFiles else { return }
         var previous: [LocalSendSource] = []
@@ -395,7 +395,8 @@ final class LocalSendService: ObservableObject {
                 case .success(let payload): self.draft?.payload = payload
                 case .failure(let error):
                     self.draft = nil
-                    self.failure = error as? LocalSendFailure ?? .storage
+                    // A stale copied URL is not an error in a user-selected draft.
+                    if !fromClipboard { self.failure = error as? LocalSendFailure ?? .storage }
                 }
             }
         }
@@ -448,8 +449,18 @@ final class LocalSendService: ObservableObject {
         }
     }
 
+    func clearHistory() {
+        guard enabled else { return }
+        history = LocalSendHistory()
+        if let transfer = sending, !transfer.state.active {
+            sending = nil
+            lastSend = nil
+        }
+        if receiving?.state.active == false { receiving = nil }
+    }
+
     func reveal(_ transfer: LocalSendTransfer) {
-        guard enabled, inbox.results.contains(where: { $0.id == transfer.id }) || transfer.id == sending?.id else { return }
+        guard enabled, history.entries.contains(where: { $0.id == transfer.id }) || transfer.id == sending?.id else { return }
         let existing = transfer.urls.filter { $0.isFileURL && FileManager.default.fileExists(atPath: $0.path) }
         let targets = LocalSendSupport.revealTargets(urls: existing, folder: transfer.folder)
             .filter { FileManager.default.fileExists(atPath: $0.path) }
@@ -458,10 +469,14 @@ final class LocalSendService: ObservableObject {
 
     func copy(_ message: String, feedback: Bool = true) {
         guard enabled else { return }
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(message, forType: .string)
-        if feedback {
+        GeneralPasteboardAccess.shared.async(timeout: 2, { _ -> Bool? in
+            guard LocalSendEntry.isEnabled else { return nil }
+            let board = NSPasteboard.general
+            board.clearContents()
+            return board.setString(message, forType: .string)
+        }, then: { copied in
+            guard feedback, copied == true else { return }
             QuickToolHUD.show(icon: "doc.on.doc", message: L10n.shared.s.copiedToClipboard)
-        }
+        })
     }
 }

@@ -227,22 +227,50 @@ struct LocalSendTransfer: Identifiable, Sendable {
     var skipped = 0
     var urls: [URL] = []
     var folder: URL?
+    var isText = false
     var message: String?
 }
 
-/// Completed offers survive subsequent declines and disconnects. Keep a bounded
-/// set of results only in memory, so notifications can select their own result.
-struct LocalSendInbox {
-    private(set) var results: [LocalSendTransfer] = []
+/// Session-only history. Failed attempts cannot displace successful transfers,
+/// and opening a notification changes only the panel's selected result.
+struct LocalSendHistory {
+    enum Direction: Hashable { case incoming, outgoing }
 
-    mutating func record(_ transfer: LocalSendTransfer) {
-        guard transfer.state == .finished else { return }
-        results.removeAll { $0.id == transfer.id }
-        results.insert(transfer, at: 0)
-        if results.count > 10 { results.removeLast() }
+    struct Entry: Identifiable {
+        let transfer: LocalSendTransfer
+        let direction: Direction
+        let date: Date
+        var id: String { transfer.id }
+        fileprivate var retentionGroup: Direction? { transfer.state == .finished ? direction : nil }
     }
 
-    mutating func select(_ id: String) {
-        if let selected = results.first(where: { $0.id == id }) { record(selected) }
+    private(set) var entries: [Entry] = []
+    private var selectedID: String?
+
+    func entries(for direction: Direction?) -> [Entry] {
+        guard let direction else { return entries }
+        return entries.filter { $0.direction == direction }
+    }
+
+    mutating func record(_ transfer: LocalSendTransfer, direction: Direction, at date: Date = Date()) {
+        guard !transfer.state.active, !entries.contains(where: { $0.id == transfer.id }) else { return }
+        let entry = Entry(transfer: transfer, direction: direction, date: date)
+        if entry.retentionGroup == .incoming { selectedID = nil }
+        let group = entries.indices.filter { entries[$0].retentionGroup == entry.retentionGroup }
+        if group.count >= 10, let oldest = group.last { entries.remove(at: oldest) }
+        entries.insert(entry, at: 0)
+    }
+
+    var received: [LocalSendTransfer] {
+        var results = entries.compactMap { $0.retentionGroup == .incoming ? $0.transfer : nil }
+        if let selectedID, let index = results.firstIndex(where: { $0.id == selectedID }) {
+            let selected = results.remove(at: index)
+            results.insert(selected, at: 0)
+        }
+        return results
+    }
+
+    mutating func selectReceived(_ id: String) {
+        if received.contains(where: { $0.id == id }) { selectedID = id }
     }
 }

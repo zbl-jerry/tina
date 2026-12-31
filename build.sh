@@ -524,6 +524,7 @@ if (( TEST )); then
         Sources/Tina/Services/LocalSend/LocalSendStorage.swift
         Sources/Tina/Services/LocalSend/LocalSendDiscovery.swift
         Sources/Tina/Services/LocalSend/LocalSendOutgoing.swift
+        Sources/Tina/Services/LocalSend/LocalSendClipboard.swift
         Sources/Tina/Services/LocalSend/LocalSendSender.swift
         Sources/Tina/Services/LocalSend/LocalSendRuntime.swift
         Sources/Tina/Services/Recorder/RecorderTakeStore.swift

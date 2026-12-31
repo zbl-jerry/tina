@@ -211,6 +211,7 @@ struct LocalSendSearchControls: View {
 
 struct PanelLocalSendView: View {
     private enum ComposerMode: Hashable { case files, text }
+    private enum Prefill: Equatable { case idle, reading, text, files(UUID), done }
 
     @ObservedObject private var service = LocalSendService.shared
     @ObservedObject private var l10n = L10n.shared
@@ -218,6 +219,7 @@ struct PanelLocalSendView: View {
     @AppStorage(DefaultsKey.localSendDeviceName) private var configuredName = ""
     @State private var target: String?
     @State private var message = ""
+    @State private var prefill: Prefill = .idle
     @State private var composerMode: ComposerMode = .files
     @State private var awaitingTextFinish = false
     @State private var targeted = false
@@ -265,6 +267,44 @@ struct PanelLocalSendView: View {
         }
     }
 
+    // Only the two explicit device actions request a suggestion. Reading can
+    // finish after a user has already edited the draft or dismissed the sheet.
+    private func prefillIfNeeded(_ recipient: LocalSendDestination) {
+        guard prefill == .idle, ready, recipient.device.online, service.sending?.state.active != true,
+              message.isEmpty, recipient.textMode || service.draft == nil else { return }
+        prefill = .reading
+        LocalSendClipboard.load(recipient.textMode ? .text : .files) { value in
+            guard prefill == .reading else { return }
+            prefill = .done
+            guard ready, service.devices.contains(where: { $0.online && $0.id == recipient.id }),
+                  service.sending?.state.active != true,
+                  message.isEmpty, recipient.textMode || service.draft == nil else { return }
+            switch value {
+            case .text(let text):
+                message = text
+                prefill = .text
+                return
+            case .files(let urls): service.stageFiles(urls, fromClipboard: true)
+            case .png(let data):
+                guard let capture = LocalSendPayload.capture(data) else { return }
+                service.stage(capture)
+            case nil: return
+            }
+            if let id = service.draft?.id {
+                displayedDraftID = id
+                prefill = .files(id)
+            }
+        }
+    }
+
+    private var showsClipboardLabel: Bool {
+        switch prefill {
+        case .text: composerMode == .text && !message.isEmpty
+        case .files(let id): composerMode == .files && service.draft?.id == id && !service.bindingFiles
+        default: false
+        }
+    }
+
     private var ready: Bool { service.ready }
 
     private var destination: LocalSendDevice? {
@@ -293,11 +333,16 @@ struct PanelLocalSendView: View {
             if let recipient { composerMode = recipient.textMode ? .text : .files }
             else { applyDraft() }
             syncTarget()
+            if let recipient { prefillIfNeeded(recipient) }
+        }
+        .onChange(of: composerMode) { _, mode in
+            if prefill == .reading, (mode == .text) != recipient?.textMode { prefill = .done }
         }
         .onChange(of: ready, initial: true) { _, ready in
             if ready && recipient == nil { service.refresh() }
         }
         .onDisappear {
+            prefill = .done
             dropID = UUID()
             awaitingTextFinish = false
             if let displayedDraftID, service.draft?.id == displayedDraftID,
@@ -309,6 +354,7 @@ struct PanelLocalSendView: View {
         }
         .onChange(of: service.devices) { _, _ in syncTarget() }
         .onChange(of: service.draft?.id) { _, _ in
+            if prefill == .reading { prefill = .done }
             if recipient != nil && service.draft?.external == true { onClose(); return }
             applyDraft()
             syncTarget()
@@ -354,11 +400,12 @@ struct PanelLocalSendView: View {
                 nearby
                 composer.disabled(service.sending?.state.active == true)
             }
-            if let latest = service.inbox.results.first {
+            let received = service.history.received
+            if let latest = received.first {
                 TransferCard(transfer: latest, outgoing: false)
-                if service.inbox.results.count > 1 {
+                if received.count > 1 {
                     DisclosureGroup(text(.received)) {
-                        ForEach(service.inbox.results.dropFirst()) { result in
+                        ForEach(received.dropFirst()) { result in
                             TransferCard(transfer: result, outgoing: false)
                         }
                     }
@@ -417,6 +464,7 @@ struct PanelLocalSendView: View {
 
     private func dropFiles(_ providers: [NSItemProvider]) -> Bool {
         guard ready, !service.bindingFiles, (1...1000).contains(providers.count) else { return false }
+        if prefill == .reading { prefill = .done }
         let draftID = service.draft?.id
         let token = UUID()
         dropID = token
@@ -448,12 +496,18 @@ struct PanelLocalSendView: View {
 
     private var composer: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Picker("", selection: $composerMode) {
-                Text(text(.files)).tag(ComposerMode.files)
-                Text(text(.message)).tag(ComposerMode.text)
+            HStack {
+                Picker("", selection: $composerMode) {
+                    Text(text(.files)).tag(ComposerMode.files)
+                    Text(text(.message)).tag(ComposerMode.text)
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                if showsClipboardLabel {
+                    Label(text(.fromClipboard), systemImage: "doc.on.clipboard")
+                        .foregroundStyle(.secondary).fixedSize()
+                }
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
             if composerMode == .files {
                 Label(text(.dropFiles), systemImage: "arrow.down.doc")
                     .frame(maxWidth: .infinity).padding(8)
@@ -465,7 +519,7 @@ struct PanelLocalSendView: View {
                     case .files(let sources):
                         let totalBytes = sources.reduce(Int64(0)) { $0 + $1.size }
                         let hasFolders = sources.contains(where: \.isDirectory)
-                        let summary = !hasFolders || totalBytes > 0
+                        let summary = !hasFolders
                             ? "\(text(.selected)) · \(sources.count) · \(ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file))"
                             : "\(text(.selected)) · \(sources.count)"
                         Text(summary).bold()
@@ -502,7 +556,9 @@ struct PanelLocalSendView: View {
                 }
                 HStack {
                     Button(text(.chooseFiles)) {
+                        if prefill == .reading { prefill = .done }
                         let picker = NSOpenPanel()
+                        picker.canChooseFiles = true
                         picker.canChooseDirectories = true
                         picker.allowsMultipleSelection = true
                         NSApp.activate(ignoringOtherApps: true)
@@ -521,9 +577,15 @@ struct PanelLocalSendView: View {
                     .disabled(destination == nil || !hasFiles)
                 }
             } else {
-                TextField(text(.enterText), text: $message, axis: .vertical).lineLimit(2...5)
+                let input = Binding(get: { message }, set: { value in
+                    // The native editor echoes its initial empty value when the sheet opens.
+                    guard value != message else { return }
+                    if prefill == .reading || prefill == .text { prefill = .done }
+                    message = value
+                })
+                TextField(text(.enterText), text: input, axis: .vertical).lineLimit(2...5)
                 HStack {
-                    if !message.isEmpty { Button(text(.clear)) { message = "" } }
+                    if !message.isEmpty { Button(text(.clear)) { input.wrappedValue = "" } }
                     Spacer()
                     Button(text(.sendText)) {
                         guard let destination, !message.isEmpty else { return }
@@ -595,6 +657,23 @@ final class LocalSendStandalonePanel: NSPanel {
     }
 }
 
+extension LocalSendTransfer {
+    func stateKey(outgoing: Bool) -> LocalSendStrings.Key {
+        switch state {
+        case .preparing: .preparing
+        case .pendingConfirmation, .waiting: .waiting
+        case .uploading: .uploading
+        case .receiving: .receiving
+        case .finished: outgoing ? .sendComplete : .receiveComplete
+        case .cancelled: .cancelled
+        case .rejected: .rejected
+        case .timedOut: .timedOut
+        case .failed(.pinRequired) where transport == .http: .httpPINUnavailable
+        case .failed(let failure): failure.displayKey
+        }
+    }
+}
+
 private struct TransferCard: View {
     @ObservedObject private var service = LocalSendService.shared
     @ObservedObject private var l10n = L10n.shared
@@ -606,20 +685,7 @@ private struct TransferCard: View {
         LocalSendStrings.text(key, language: l10n.language)
     }
 
-    private var stateKey: LocalSendStrings.Key {
-        switch transfer.state {
-        case .preparing: .preparing
-        case .pendingConfirmation, .waiting: .waiting
-        case .uploading: .uploading
-        case .receiving: .receiving
-        case .finished: outgoing ? .sendComplete : .receiveComplete
-        case .cancelled: .cancelled
-        case .rejected: .rejected
-        case .timedOut: .timedOut
-        case .failed(.pinRequired) where transfer.transport == .http: .httpPINUnavailable
-        case .failed(let failure): failure.displayKey
-        }
-    }
+    private var stateKey: LocalSendStrings.Key { transfer.stateKey(outgoing: outgoing) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -648,7 +714,7 @@ private struct TransferCard: View {
                     }
                 }
             } else if transfer.state == .finished {
-                if let message = transfer.message {
+                if !outgoing, let message = transfer.message {
                     Text(verbatim: message).lineLimit(5).textSelection(.enabled)
                     Button(text(.copy)) { service.copy(message) }
                 }

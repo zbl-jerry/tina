@@ -90,6 +90,8 @@ Check the device row before sending. **HTTP** in the panel or **Unencrypted** in
 
 Use HTTP only on a trusted local network. To receive from a sender that only supports HTTP, turn off **Require PIN to receive** if enabled, then turn off **Encrypt incoming transfers** in LocalSend settings. Tina never sends a PIN over HTTP.
 
+When you click **Send text** or **Send files** next to a nearby device in Settings, Tina checks the clipboard once to prefill your draft. It suggests text or links for a message, and copied files, folders or images for a file transfer. It skips items marked as concealed, transient or automatically generated, and filters out text that looks like a credential. You can edit or remove suggestions before sending. Only clicking Send in the draft starts a transfer. Sending a folder includes files in its subfolders.
+
 Dragging files onto the Tina icon or choosing Send via LocalSend in Finder, the Shelf or a screenshot preview opens a draft. The Finder extension passes the selected paths directly to Tina for this action. It does not store them in the shared menu preferences. Sending an edited screenshot uses an in-memory PNG. To send the draft, choose a device and click **Send files**. The Dynamic Island shows transfer directions and percentages without filenames, peer names or message content.
 
 Tina asks you to approve each incoming transfer by default. To enable **Trust and auto-save** for one device, open **Settings → LocalSend → Nearby devices** and select **⋯** next to its name. You can also turn it on when accepting a request. To revoke access, open **Trusted devices → Manage…** and select **Stop trusting**. Other devices still need your approval.
@@ -102,6 +104,8 @@ On both HTTPS and HTTP, Tina automatically saves files from authorized devices t
 Tina keeps trusted device records and auto-save permissions only on this Mac in `trusted-devices.json`. Each record includes a name, the date you added the device, a certificate fingerprint or device ID, and, when available, the source IP address used for HTTP matching. Tina stores its certificate in `identity/cert.pem`, private key in `identity/key.pem` and salted PIN digest in `pin.json`. Only your account can access these files under `~/Library/Application Support/<bundle id>/LocalSend/`.
 
 The first time Tina loads older trust records, it saves the previous automatic acceptance setting as on or off for each device. This carries over HTTPS access only. HTTP auto-save requires your explicit approval. Restoring a settings backup after this migration leaves each device’s permissions unchanged.
+
+**Settings → LocalSend → Transfer history** shows recent transfers on this Mac. Tina keeps the direction, device name, time, result, file names and paths, and successfully exchanged short messages in memory only. The history holds up to 10 successful transfers in each direction and 10 unsuccessful attempts in total. Settings backups exclude this history. Clearing it leaves your files intact. Tina also clears it when you turn off LocalSend, change the receiving protocol, reset your device identity, quit Tina or put your Mac to sleep.
 
 Settings backups exclude these files, the receiving protocol, the HTTP device ID, the PIN switch, both lists of manually added devices, the save folder and the last listening port. Your device name, legacy receive policy, automatic copying preference and feature and tile switches travel with your settings.
 

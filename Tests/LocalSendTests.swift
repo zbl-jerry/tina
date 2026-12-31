@@ -61,19 +61,53 @@ enum LocalSendTests {
                 suite.expect(LocalSendFailure(status: status) == failure, "status \(status)")
             }
             suite.expect((try? LocalSendIdentity.load(root: nil)) == nil, "no container fails closed")
-            var inbox = LocalSendInbox()
-            for index in 0...10 {
-                inbox.record(.init(id: String(index), alias: "test", state: .finished, message: "text-\(index)"))
-            }
-            inbox.record(.init(id: "declined", alias: "peer", state: .rejected))
-            suite.expect(inbox.results.count == 10 && inbox.results.first?.message == "text-10", "bounded accepted results survive refusal")
-            inbox.select("3")
-            suite.expect(inbox.results.first?.message == "text-3" && inbox.results.count == 10, "notification selects original result")
+            testLocalSendHistory(suite)
+            try testLocalSendClipboard(suite)
             try testLocalSendDiscovery(suite)
             try testLocalSendLoopback(suite)
             try testLocalSendRuntime(suite)
         } catch { suite.expect(false, "LocalSend protocol test failed \(error)") }
     }
+}
+
+private func testLocalSendHistory(_ suite: TestSuite) {
+    var history = LocalSendHistory()
+    for state in [LocalSendTransferState.preparing, .waiting, .receiving, .uploading, .pendingConfirmation] {
+        history.record(.init(id: "live", alias: "peer", state: state), direction: .incoming)
+    }
+    suite.expect(history.entries.isEmpty, "progress and pending offers do not create history")
+    for index in 0...10 {
+        history.record(.init(id: String(index), alias: "test", state: .finished, message: "text-\(index)"), direction: .incoming)
+    }
+    let time = Date()
+    let file = URL(fileURLWithPath: "/tmp/example.txt")
+    let sent = LocalSendTransfer(id: "out", alias: "Mac", state: .finished, transport: .http, urls: [file])
+    history.record(sent, direction: .outgoing, at: time)
+    history.record(.init(id: "declined", alias: "peer", state: .rejected), direction: .incoming)
+    history.record(sent, direction: .outgoing)
+    suite.expect(history.entries(for: nil).prefix(3).map(\.id) == ["declined", "out", "10"],
+                 "both directions are newest first and duplicate callbacks do not reorder history")
+    let outgoing = history.entries(for: .outgoing)
+    suite.expect(outgoing.count == 1 && outgoing.first?.date == time && outgoing.first?.transfer.urls == [file]
+                 && outgoing.first?.transfer.transport == .http, "sent history retains the original time, transport and Finder target")
+    suite.expect(history.entries(for: .incoming).count == 11 && history.received.count == 10
+                 && history.received.first?.message == "text-10", "bounded accepted results survive refusal")
+    history.selectReceived("3")
+    suite.expect(history.received.first?.message == "text-3" && history.entries.first?.id == "declined",
+                 "notification selects its original result without rewriting chronology")
+    for index in 0...10 {
+        history.record(.init(id: "send-\(index)", alias: "Mac", state: .finished), direction: .outgoing)
+        history.record(.init(id: "error-\(index)", alias: "Mac", state: .failed(.network)), direction: .outgoing)
+    }
+    history.record(.init(id: "cancel", alias: "phone", state: .cancelled), direction: .incoming)
+    history.record(.init(id: "timeout", alias: "phone", state: .timedOut), direction: .incoming)
+    suite.expect(history.entries.count == 30 && history.entries.first?.transfer.state == .timedOut
+                 && !history.entries.contains(where: { $0.id == "out" }) && history.received.first?.id == "3",
+                 "sends and failed attempts are bounded independently and cannot evict accepted content")
+    history.record(.init(id: "new", alias: "phone", state: .finished), direction: .incoming)
+    suite.expect(history.received.first?.id == "new", "next successful receive restores latest-first panel order")
+    history = LocalSendHistory()
+    suite.expect(history.entries.isEmpty && history.received.isEmpty, "reset drops both history and notification targets")
 }
 
 // Reproduce another app owning the wildcard port without contacting any LAN peer.

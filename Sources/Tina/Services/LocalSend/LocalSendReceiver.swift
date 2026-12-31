@@ -36,7 +36,7 @@ final class LocalSendReceiver {
             peerTransport = payload.info.protocol
             files = payload.files
             transfer = LocalSendTransfer(id: offer.id, alias: offer.alias, state: .pendingConfirmation,
-                                         transport: request.transport, folder: offer.folder)
+                                         transport: request.transport, folder: offer.folder, isText: offer.message != nil)
         }
 
         func matches(_ request: LocalSendHTTPRequest) -> Bool {

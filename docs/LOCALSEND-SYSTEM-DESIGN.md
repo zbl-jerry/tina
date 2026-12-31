@@ -58,6 +58,7 @@
 | `LocalSendDiscovery.swift` | POSIX UDP 组播套接字（`SO_REUSEADDR`/`SO_REUSEPORT`、`IP_MULTICAST_LOOP=1`、按活动 IPv4 组播接口分别加入 224.0.0.167 与发送公告）、公告监听（含 `announce: false` 兜底发现）、设备表维护、过期与离线判定、手动设备探活。 |
 | `LocalSendHTTPServer.swift` | 主端口按接收设置启动，另一协议的回调端口拒绝上传。处理 `register`、`info`、`prepare-upload`、`upload` 和 `cancel`，支持流式上传、`100 Continue`、等待确认与断连回收。 |
 | `LocalSendHTTPClient.swift` | 使用 `NWConnection` 连接局域网地址，按目标设备的协议使用双向 TLS 或普通 TCP。处理请求超时、文件流和响应解析。 |
+| `LocalSendClipboard.swift` | 从系统剪贴板读取本次发送可用的内容，区分发文字、发文件和命令栏显式发送剪贴板的入口。 |
 | `LocalSendService.swift` | 单例编排：`syncWithPreferences()`、服务启停、发现与设备表发布、发送/接收会话状态机、待确认请求队列、UI 动作（接受/拒绝/取消/重试/标记可信/手动添加设备/重置身份）。 |
 
 其它文件：
@@ -66,7 +67,7 @@
 | --- | --- |
 | `Sources/Tina/Core/LocalSendStrings.swift` | 按 `HostsProfilesStrings` 模式提供 18 种 `AppLanguage` 文案（功能标题、设置页、面板、确认卡、错误与通知）。 |
 | `Sources/Tina/UI/MenuPanel/PanelLocalSendView.swift` | 面板内的设备列表、发送区、传输进度与接收确认卡。 |
-| `Sources/Tina/UI/Settings/LocalSendSettings.swift` | 设置页标题、附近设备与发送入口、接收和显示设置。 |
+| `Sources/Tina/UI/Settings/LocalSendSettings.swift` | 设置页标题、附近设备与发送入口、传输历史、接收和显示设置。 |
 | `Sources/Tina/UI/Settings/LocalSendSettingsTools.swift` | 本机信息、重置身份、设置 PIN、管理可信设备和手动添加设备。 |
 | `Sources/Tina/App/...`、`Core/...` | 按 §4 修改功能目录、运行时绑定、偏好、备份、权限、面板与设置注册；不新增独立进程或扩展。 |
 | `Tests/LocalSendTests.swift`（及可选 `Tests/LocalSendLoopbackTests.swift`） | 单元与回环测试，登记到 `Tests/MetricsTests.swift` 并在 `build.sh` 的 `TEST_SOURCES` 中声明（见 `Tests/AGENTS.md`）。 |
@@ -162,7 +163,7 @@ flowchart LR
 - `~/Library/Application Support/<bundle id>/LocalSend/identity/cert.pem`、`key.pem`（若按 Spike B 改为钥匙串存储，则为本机不可同步钥匙串项；文件存储走 `PrivateFileStore`，`0700`/`0600`）。
 - `LocalSend/trusted-devices.json` 保存设备别名、添加时间、证书指纹或设备 ID、自动保存授权和用于匹配 HTTP 请求的来源 IP。
 - `LocalSend/pin.json`：PIN 的 PBKDF2-HMAC-SHA256 摘要（`algorithm`、`iterations`、`salt`、`hash`）与创建时间。
-- `LocalSend/recent-sessions.json`（如实现最近会话持久化；首版可仅保留内存）。
+- `LocalSendHistory` 仅保存在本次会话的内存中，不写入磁盘或设置备份。
 
 `SettingsBackupSupport` 通过 `machineStateKeys` 排除本机状态。导入时去掉设备名中的换行和首尾空白，最多保留 64 个字符。旧接收策略的未知值回退到 `"confirm"`。
 
@@ -388,9 +389,22 @@ enum LocalSendTransferState: Equatable {
 - 每台设备占一行，显示名称、「已加密」或「未加密」。点「发文件」或「发文字」向该设备发送。点在线设备旁的「⋯」，在详情中核对设备并开启「信任并自动保存」。其他设备仍默认逐次确认。
 - 点「手动添加…」查看已添加的设备。填写「IP 地址或主机名」和「端口」，点「测试连接」，成功后核对设备再点「添加」。连接失败时，原因只显示在手动添加窗口。手动探测只用本机接收协议，HTTP 和 HTTPS 分别保存列表。
 
+**发送草稿**
+
+- 在「附近设备」点「发文字」或「发文件」时，发送窗口通过 `GeneralPasteboardAccess` 异步读取一次剪贴板，匹配的内容标为「来自剪贴板」。仅打开设置页、刷新设备和切换窗口内的标签都不会触发预填。最终点击发送按钮后才传输。
+- 「发文字」保留文字和链接的原始内容，支持直接编辑或清空。不会填入访达复制的文件名、图片附带的网址、空白文字或识别出的敏感文字。「发文件」接受复制的本机文件、文件夹或 PNG、TIFF 图片，图片以 PNG 预览和传输。普通路径字符串不会自动转换成待发文件。
+- 已有文件草稿优先，文件可逐项移除、清空、拖入，或点「选择文件或文件夹…」继续添加。发送文件夹时保留其中普通文件的相对路径，跳过符号链接，不单独传输空目录。每批最多 1,000 个文件。
+- 自动预填跳过标有保密、临时或自动生成的内容。类型不匹配或读取超时则保留原输入。已编辑、切换类型或关闭窗口后，迟到的读取结果作废。剪贴板预填不新增偏好或持久化数据。
+
+**传输历史**
+
+- 「附近设备」下方按结束时间倒序显示最近两条记录，可切换「全部」「接收」「发送」，点「显示全部」展开当前筛选结果。每行显示方向、文件名或文字摘要、设备名、时间和结果。可复制成功收发的短文字，也可在访达中定位本机文件。
+- 同一次传输只记一条。成功接收、成功发送各保留最近 10 条，拒绝、取消、超时和其他失败合计保留最近 10 条。未成功收发的文字不在历史中保留正文。菜单栏面板只从历史中提取成功接收的记录，点击通知不会改变设置页的排序。
+- 点垃圾桶并确认可清空所有方向的历史和面板中的最近结果，已保存的文件和进行中的传输不受影响。停用 LocalSend、切换接收协议、重置身份、Mac 睡眠或退出 Tina 时清空历史。
+
 **接收和显示设置**
 
-「附近设备」下方直接列出各项设置。点击「加密接收」「可信设备」或 PIN 旁的问号，分别查看协议兼容性、确认规则或 PIN 要求。
+「传输历史」下方直接列出各项设置。点击「加密接收」「可信设备」或 PIN 旁的问号，分别查看协议兼容性、确认规则或 PIN 要求。
 
 | 设置 | 默认值与操作 |
 | --- | --- |

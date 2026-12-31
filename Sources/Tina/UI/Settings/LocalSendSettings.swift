@@ -44,6 +44,7 @@ struct LocalSendSettings: View {
                     }
                     if service.trustWriteFailed { LocalSendTrustWriteError() }
                     nearbyDevices
+                    LocalSendHistoryCard()
                     preferences
                 }
             }
@@ -313,5 +314,117 @@ private struct LocalSendNearbyRow: View {
             Button(text(.sendText), systemImage: "text.bubble") { recipient = LocalSendDestination(device: device, textMode: true) }
                 .help(text(.sendText))
         }
+    }
+}
+
+private struct LocalSendHistoryCard: View {
+    @ObservedObject private var service = LocalSendService.shared
+    @ObservedObject private var l10n = L10n.shared
+    @State private var direction: LocalSendHistory.Direction?
+    @State private var expanded = false
+    @State private var confirmingClear = false
+
+    private func text(_ key: LocalSendStrings.Key) -> String {
+        LocalSendStrings.text(key, language: l10n.language)
+    }
+
+    var body: some View {
+        let entries = service.history.entries(for: direction)
+        SettingsCard {
+            VStack(alignment: .leading, spacing: 8) {
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        title.fixedSize()
+                        Spacer(minLength: 6)
+                        controls
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        title
+                        controls
+                    }
+                }
+                if entries.isEmpty {
+                    Text(text(.historyEmpty)).font(.callout).foregroundStyle(.secondary)
+                } else {
+                    ForEach(entries.prefix(expanded ? entries.count : 2)) { entry in
+                        Divider()
+                        row(entry)
+                    }
+                    if entries.count > 2 {
+                        Button(expanded ? text(.collapseHistory) : "\(text(.showAllHistory)) (\(entries.count))") {
+                            expanded.toggle()
+                        }.buttonStyle(.link).font(.callout)
+                    }
+                }
+            }
+        }
+        .onChange(of: direction) { _, _ in expanded = false }
+        .onChange(of: service.history.entries.isEmpty) { _, empty in
+            if empty { direction = nil; expanded = false; confirmingClear = false }
+        }
+        .alert(text(.clearHistory), isPresented: $confirmingClear) {
+            Button(text(.cancel), role: .cancel) {}
+            Button(text(.clearHistory), role: .destructive) { service.clearHistory() }
+        } message: { Text(text(.historyHelp)) }
+    }
+
+    private var title: some View {
+        HStack(spacing: 6) {
+            Text(text(.history)).font(.headline)
+            LocalSendHelp(message: text(.historyHelp))
+        }
+    }
+
+    private var controls: some View {
+        HStack(spacing: 10) {
+            Picker(text(.history), selection: $direction) {
+                Text(text(.historyAll)).tag(LocalSendHistory.Direction?.none)
+                Text(text(.historyIncoming)).tag(Optional(LocalSendHistory.Direction.incoming))
+                Text(text(.historyOutgoing)).tag(Optional(LocalSendHistory.Direction.outgoing))
+            }.labelsHidden().pickerStyle(.segmented).controlSize(.small).fixedSize()
+            Button(text(.clearHistory), systemImage: "trash") { confirmingClear = true }
+                .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+                .help(text(.clearHistory)).disabled(service.history.entries.isEmpty)
+        }
+    }
+
+    private func row(_ entry: LocalSendHistory.Entry) -> some View {
+        let transfer = entry.transfer
+        let outgoing = entry.direction == .outgoing
+        let success = transfer.state == .finished
+        let status = transfer.skipped > 0 && success ? "\(text(.partial)) · \(transfer.skipped)"
+            : text(transfer.stateKey(outgoing: outgoing))
+        let detail = summary(transfer)
+        return HStack(spacing: 9) {
+            Image(systemName: outgoing ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
+                .font(.title3).foregroundStyle(outgoing ? Color.accentColor : Color.green)
+                .accessibilityLabel(text(outgoing ? .historyOutgoing : .historyIncoming))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: detail).fontWeight(.medium).lineLimit(1).truncationMode(.middle)
+                HStack(spacing: 5) {
+                    Text(verbatim: transfer.alias).lineLimit(1).help(transfer.alias)
+                    Text(entry.date, style: .time).monospacedDigit().fixedSize()
+                        .help(entry.date.formatted(date: .abbreviated, time: .standard))
+                }.font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 2)
+            Text(status).font(.caption).lineLimit(1).help(status)
+                .foregroundStyle(success && transfer.skipped == 0 ? Color.secondary : .orange)
+            if let message = transfer.message {
+                Button(text(.copy), systemImage: "doc.on.doc") { service.copy(message) }.help(text(.copy))
+            } else if !transfer.urls.isEmpty {
+                Button(text(.reveal), systemImage: "magnifyingglass") { service.reveal(transfer) }.help(text(.reveal))
+            }
+        }.buttonStyle(.borderless).labelStyle(.iconOnly)
+    }
+
+    private func summary(_ transfer: LocalSendTransfer) -> String {
+        if let message = transfer.message, !message.isEmpty { return message }
+        if transfer.isText { return text(.message) }
+        if let url = transfer.urls.first {
+            let count = transfer.urls.count
+            return count == 1 ? url.lastPathComponent : "\(url.lastPathComponent) +\(count - 1)"
+        }
+        return transfer.name.isEmpty ? text(.files) : transfer.name
     }
 }

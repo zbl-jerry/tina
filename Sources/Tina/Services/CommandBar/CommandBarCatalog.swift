@@ -1964,42 +1964,18 @@ enum CommandBarCatalog {
     }
 
     private static func sendClipboardViaLocalSend() {
-        enum ClipboardDraft {
-            case files([URL])
-            case png(Data)
-            case text(String)
-            case empty
-        }
-        GeneralPasteboardAccess.shared.async({
-            let board = NSPasteboard.general
-            if let urls = board.readObjects(forClasses: [NSURL.self],
-                                            options: [.urlReadingFileURLsOnly: true]) as? [URL],
-               !urls.isEmpty {
-                return ClipboardDraft.files(urls)
-            }
-            if let png = board.data(forType: .png), !png.isEmpty {
-                return .png(png)
-            }
-            if let tiff = board.data(forType: .tiff),
-               let rep = NSBitmapImageRep(data: tiff),
-               let png = rep.representation(using: .png, properties: [:]) {
-                return .png(png)
-            }
-            if let text = board.string(forType: .string), !text.isEmpty {
-                return .text(text)
-            }
-            return .empty
-        }, then: { draft in
+        guard LocalSendEntry.isEnabled else { return }
+        LocalSendClipboard.load(.commandBar) { draft in
             let opened: Bool = MainActor.assumeIsolated {
                 switch draft {
                 case .files(let urls): return LocalSendEntry.present(files: urls)
                 case .png(let data): return LocalSendEntry.present(png: data)
                 case .text(let text): return LocalSendEntry.present(text: text)
-                case .empty: return false
+                case nil: return false
                 }
             }
             if !opened { NSSound.beep() }
-        })
+        }
     }
 
     /// Reads through the shared lane like every other clipboard row: a direct
