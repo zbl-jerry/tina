@@ -1444,6 +1444,41 @@ final class ShelfService: ObservableObject {
         return alert.runModal() == .alertSecondButtonReturn
     }
 
+    @MainActor static var canSendViaLocalSend: Bool {
+        AppFeature.shelf.isAvailable && UserDefaults.standard.bool(forKey: DefaultsKey.shelfEnabled)
+            && LocalSendEntry.isEnabled
+    }
+
+    @MainActor func presentLocalSend(from origin: ShelfActionOrigin, tile: (id: UUID, files: ShelfMenuFiles)? = nil) {
+        guard Self.canSendViaLocalSend, origin.isCurrent else { return }
+        let leaves = tile.map { dragItemsForTile($0.id) } ?? dragItems(for: selectionOrEverything)
+        let candidates = Self.resolutionCandidates(leaves)
+        guard !candidates.isEmpty else { return }
+        let references = tile?.files.currentReferences
+        let tileID = tile?.id
+        let request = ShelfActionRequest(presentation: .localSend, leaves: Self.actionLeaves(leaves),
+                                         origin: origin, selection: selection)
+        guard pendingFileActions.begin(request) else { return }
+        let work = DispatchWorkItem { [weak self] in
+            // Menu tracking already bound each file. Only the footer needs a new walk.
+            let result = references == nil ? ShelfFileResolution.resolve(candidates, bindMenuFiles: true) : nil
+            let bound = references ?? result?.living.compactMap(\.reference) ?? []
+            let sources = ShelfMenuFiles.localSendSources(from: bound, expectedCount: candidates.count)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.pendingFileActions.finish(request)
+                guard !sources.isEmpty, Self.canSendViaLocalSend, origin.isCurrent,
+                      self.selection == request.selection else { return }
+                let current = tileID.map { self.dragItemsForTile($0) } ?? self.dragItems(for: self.selectionOrEverything)
+                // Closing a menu can heal paths before this callback runs.
+                guard current.map(\.id) == leaves.map(\.id) else { return }
+                if let result { self.applyHealedFiles(result, to: leaves) }
+                LocalSendEntry.presentPanel(.files(sources))
+            }
+        }
+        Self.fileResolutionQueue.async(execute: work)
+    }
+
     /// Only toolbar actions consume path URLs for the current selection.
     func resolveActionFiles(_ presentation: ShelfActionPresentation, from origin: ShelfActionOrigin,
                             completion: @escaping ([URL]) -> Void) {

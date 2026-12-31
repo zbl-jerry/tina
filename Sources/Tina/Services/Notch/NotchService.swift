@@ -6,6 +6,11 @@ import Combine
 import IOKit.ps
 import SwiftUI
 
+/// Progress ticks redraw only the strip. The host resizes when the number of directions changes.
+final class NotchLocalSendActivity: ObservableObject {
+    @Published var progress = NotchLocalSendProgress()
+}
+
 struct NotchNotice: Equatable {
     let event: NotchEvent
     let title: String
@@ -624,6 +629,9 @@ final class NotchService: ObservableObject {
         NotchKeepAwakeSupport.showsActivity() && KeepAwakeManager.shared.isActive
     }
 
+    let localSendActivity = NotchLocalSendActivity()
+    var hasLocalSendActivity: Bool { localSendActivity.progress.count > 0 }
+
     var hasPasteStackActivity: Bool { pasteStackCount > 0 }
 
     /// The cards a running paste stack has left.
@@ -638,7 +646,7 @@ final class NotchService: ObservableObject {
         NotchSupport.compactActivities(timer: hasTimerActivity, watch: hasWatchActivity, downloads: hasDownloadActivity,
                                       agents: hasAgentActivity, calendar: hasCalendarActivity,
                                       music: hasMusicActivity, keepAwake: hasKeepAwakeActivity,
-                                      pasteStack: hasPasteStackActivity)
+                                      pasteStack: hasPasteStackActivity, localSend: hasLocalSendActivity)
     }
 
     var showsCompactActivityPicker: Bool {
@@ -763,6 +771,7 @@ final class NotchService: ObservableObject {
             let showsJoin = calendarStripShowsJoin
             let wing = calendarStripWing(for: companion, in: geometry, showsJoin: showsJoin)
             return geometry.compactCalendarGeometry(wing: wing, paired: companion != nil, showsJoin: showsJoin)
+        case .localSend: return geometry.compactDownloadGeometry(wing: 64)
         // Its reading is a countdown like the timer's, so it takes the timer's wings.
         case .keepAwake: return geometry.compactTimerGeometry(showsDownloads: false, wing: keepAwakeStripWing(in: geometry))
         case .pasteStack:
@@ -1228,6 +1237,10 @@ final class NotchService: ObservableObject {
                 NotchKeepAwakeSupport.compactText(until: $0, now: Date(), locale: Locale(identifier: language.rawValue))
             }
             return layout.keepAwakeSurface(reading: reading, geometry: geometry)
+        case .localSend:
+            let reading = layout.symbolWidth + layout.markSpacing + layout.downloadPercentWidth(language)
+            let width = localSendActivity.progress.count == 2 ? 2 * reading + layout.groupSpacing : reading
+            return layout.surface(content: width, maximum: layout.Maximum.activity, geometry: geometry)
         case .pasteStack:
             return layout.pasteStackSurface(count: pasteStackCount, geometry: geometry)
         }
@@ -1321,6 +1334,7 @@ final class NotchService: ObservableObject {
         let signature = NotchEvent.allCases.map { String(NotchSupport.routes($0)) }.joined()
             + NotchSupport.idleContent().rawValue + String(NotchSupport.watchesMusicActivity())
             + String(NotchKeepAwakeSupport.showsActivity())
+            + String(showsLocalSend)
             + modules.map(\.rawValue).joined()
             + String(AppFeature.fanControl.isAvailable)
             + String(NotchSupport.routesShelf()) + String(NotchSupport.revealsShelfDrag())
@@ -1458,6 +1472,7 @@ final class NotchService: ObservableObject {
         heldMusic = nil
         awaitsTrackNotice = false
         subscriptions.removeAll()
+        localSendActivity.progress = .init()
         stopPower()
         NotchMusicService.shared.stop()
         NotchAudioLevelService.shared.stop()
@@ -1517,24 +1532,27 @@ final class NotchService: ObservableObject {
     /// Opening without a page shows what the closed island is already
     /// presenting: a mirrored banner, or an activity unless the user turned
     /// that off. Otherwise the reopening preference decides.
-    var reopeningDestination: (module: NotchModule, appPanel: Bool, sections: Bool) {
+    var reopeningDestination: (module: NotchModule, appPanel: Bool, sections: Bool, localSend: Bool) {
         if !expanded {
             let opensActivity = UserDefaults.standard.object(forKey: DefaultsKey.notchOpensActivity) as? Bool ?? true
+            if opensActivity, notice?.notificationID == nil, compactActivity == .localSend {
+                return (modules.contains(.controls) ? .controls : modules.first ?? .controls, true, false, true)
+            }
             let activity = notice?.notificationID != nil ? NotchModule.notifications
                 : opensActivity ? compactActivity?.module : nil
-            if let activity, modules.contains(activity) { return (activity, false, false) }
+            if let activity, modules.contains(activity) { return (activity, false, false, false) }
             if UserDefaults.standard.bool(forKey: DefaultsKey.notchReturnHome) {
                 let saved = UserDefaults.standard.string(forKey: DefaultsKey.notchHomeModule) ?? ""
                 switch NotchReopeningDestination(rawValue: saved) {
-                case .appPanel: return (modules.contains(.controls) ? .controls : modules.first ?? .controls, true, false)
-                case .explore: return (selected, false, true)
+                case .appPanel: return (modules.contains(.controls) ? .controls : modules.first ?? .controls, true, false, false)
+                case .explore: return (selected, false, true, false)
                 case nil:
                     let home = NotchModule(rawValue: saved) ?? .controls
-                    return (modules.contains(home) ? home : modules.first ?? .controls, false, false)
+                    return (modules.contains(home) ? home : modules.first ?? .controls, false, false, false)
                 }
             }
         }
-        return (selected, false, false)
+        return (selected, false, false, false)
     }
 
     var reopeningModule: NotchModule {
@@ -1544,9 +1562,16 @@ final class NotchService: ObservableObject {
     /// A compact strip opens its activity's page, as opening the island does:
     /// unless the user turned off opening the visible activity, in which case
     /// the reopening choice decides here too.
-    func openActivity(_ module: NotchModule) {
+    func openActivity(_ module: NotchModule?) {
         let opensActivity = UserDefaults.standard.object(forKey: DefaultsKey.notchOpensActivity) as? Bool ?? true
         if opensActivity { open(module) } else { open() }
+    }
+
+    func openLocalSend() {
+        guard running, !suspended, hasLocalSendActivity, showsLocalSend, NotchSupport.isEnabled() else { return }
+        if UserDefaults.standard.object(forKey: DefaultsKey.notchOpensActivity) as? Bool ?? true {
+            MainActor.assumeIsolated { _ = LocalSendEntry.presentPanel() }
+        } else { open() }
     }
 
     /// Opens the Calendar page scrolled to the countdown's event.
@@ -1594,7 +1619,10 @@ final class NotchService: ObservableObject {
         let destination = module.flatMap { modules.contains($0) ? $0 : nil } ?? reopening.module
         let appPanel = appPanel || (useReopeningSurface && reopening.appPanel)
         let sections = sections || (useReopeningSurface && reopening.sections)
-        if useReopeningSurface && reopening.appPanel { MenuPanelFocus.shared.showNormalPanel() }
+        if useReopeningSurface && reopening.appPanel {
+            if reopening.localSend { MenuPanelFocus.shared.showLocalSend() }
+            else { MenuPanelFocus.shared.showNormalPanel() }
+        }
         if useReopeningSurface && reopening.sections {
             sectionQuery = ""
             sectionRow = 0
@@ -3049,6 +3077,7 @@ final class NotchService: ObservableObject {
                 else if self.geometry.floats, self.musicStripShowsControl { self.toggleMusicStripSong() }
                 // Same overlay covers Join: a rest on the icon joins in place.
                 else if self.geometry.floats, self.calendarStripJoinsOnActivate { self.joinCountdownMeeting() }
+                else if !self.expanded, self.compactActivity == .localSend { self.openLocalSend() }
                 else if !self.expanded, self.compactActivity == .calendar {
                     self.openCountdownEvent()
                 } else { self.toggle() }
@@ -3658,7 +3687,8 @@ final class NotchService: ObservableObject {
             guard let self, self.running, !self.suspended, self.canFollowPointer,
                   let screen = NSScreen.screens.first(where: { $0.notchDisplayID == id }) else { return }
             self.move(to: screen)
-            if self.compactActivity == .calendar { self.openCountdownEvent() } else { self.open() }
+            if self.compactActivity == .localSend { self.openLocalSend() }
+            else if self.compactActivity == .calendar { self.openCountdownEvent() } else { self.open() }
         }
     }
 
@@ -3744,6 +3774,7 @@ final class NotchService: ObservableObject {
                       windowHost?.containsDestination(point) == true else { return }
             }
             if let original = press.notice { activateNotice(original, fromEdgePress: true) }
+            else if compactActivity == .localSend { openLocalSend() }
             else if compactActivity == .calendar { openCountdownEvent() } else { open() }
         case .leftMouseDragged:
             // A press at the screen's edge reports a drag at once, often without
@@ -4828,8 +4859,36 @@ final class NotchService: ObservableObject {
         appDelegate()?.showUpdatePreview()
     }
 
+    private var showsLocalSend: Bool {
+        LocalSendEntry.isEnabled && !NotchSupport.hidesNoticesUntilHover()
+    }
+
+    private func bindLocalSend() {
+        guard showsLocalSend else {
+            if hasLocalSendActivity { localSendActivity.progress = .init() }
+            return
+        }
+        let service = LocalSendService.shared
+        let sending = service.$sending.map { NotchLocalSendProgress.percent($0, during: .uploading) }
+        let receiving = service.$receiving.map { NotchLocalSendProgress.percent($0, during: .receiving) }
+        sending.combineLatest(receiving, NotchLocalSendProgress.init(sending:receiving:))
+            .removeDuplicates()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] progress in
+                guard let self, self.running else { return }
+                let previous = self.localSendActivity.progress
+                guard previous != progress else { return }
+                self.localSendActivity.progress = progress
+                guard previous.count != progress.count else { return }
+                self.syncMenuSpaceMonitoring()
+                self.objectWillChange.send()
+                self.refreshPresentation()
+            }.store(in: &subscriptions)
+    }
+
     private func bindEvents() {
         subscriptions.removeAll()
+        bindLocalSend()
         if modules.contains(.timer) {
             NotchTimerService.shared.$session.removeDuplicates().receive(on: DispatchQueue.main)
                 .sink { [weak self] _ in

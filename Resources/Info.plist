@@ -87,21 +87,23 @@
 	<key>NSCameraUseContinuityCameraDeviceType</key>
 	<true/>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>Tina organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
+	<string>Tina organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here. LocalSend saves received files here when this is your chosen destination.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>Tina organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
+	<string>Tina organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here. LocalSend saves received files here when this is your chosen destination.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>Tina checks local metadata in Downloads to review, organize or trash only confirmed WhatsApp files you choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
+	<string>Tina checks local metadata in Downloads to review, organize or trash only confirmed WhatsApp files you choose. The Cleaner also looks for forgotten screenshots when you save screenshots here. LocalSend saves received files here when this is your chosen destination.</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 Tina</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Tina uses your microphone when you select it for live captions, audio-only recording or screen recording. You choose whether to share the recording. Creating a temporary link uploads the video with the audio you keep.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Tina uses LocalSend to discover nearby devices and transfer files and text over your local network without connecting to the internet.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
-	<string>Tina organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
+	<string>Tina organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here. LocalSend saves received files here when this is your chosen destination.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>Tina organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here.</string>
+	<string>Tina organizes confirmed WhatsApp downloads in a destination folder you explicitly choose. The Cleaner also looks for forgotten screenshots when you save screenshots here. LocalSend saves received files here when this is your chosen destination.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
 	<string>Tina uses on-device speech recognition to turn the sound your Mac is playing into live captions. Audio and transcripts stay on this Mac.</string>
 	<key>UTExportedTypeDeclarations</key>

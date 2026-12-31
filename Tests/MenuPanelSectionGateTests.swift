@@ -19,6 +19,11 @@ enum MenuPanelSectionGateContract {
                      "installed Kill Process has a menu bar utility row")
         suite.expect(PanelSectionID.utilities.featureGate.contains(.killProcess),
                      "Kill Process alone keeps the Utilities tab available")
+        let utilityOrder = UtilityPanelItem.allCases.map(\.rawValue)
+        let oldOrder = utilityOrder.dropLast().reversed()
+        suite.expect(UtilityPanelItem.allCases.last?.feature == .localSend
+                     && Defaults.sanitizedPanelItemOrder(oldOrder.joined(separator: ","), defaultOrder: utilityOrder)
+                        == Array(oldOrder) + ["localSend"], "LocalSend appends to saved utility orders")
         let savedOrder = ControlPanelItem.allCases.filter { $0 != .smoothScroll }.map(\.rawValue)
         let restoredOrder = Defaults.sanitizedPanelItemOrder(savedOrder.joined(separator: ","),
                                                            defaultOrder: ControlPanelItem.allCases.map(\.rawValue))

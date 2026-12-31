@@ -264,3 +264,25 @@ final class FinderNewFileIO {
         pending.wait()
     }
 }
+
+extension FinderLocalSendRequest {
+    /// Host-only metadata check. Finder Sync's sandbox may not read the selection.
+    func localSources() -> [LocalSendSource]? {
+        guard isValid() else { return nil }
+        var sources: [LocalSendSource] = []
+        for file in files {
+            guard let path = try? LocalSendSupport.fileSystemPath(file) else { return nil }
+            let fd = open(path, O_EVTONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
+            guard fd >= 0 else { return nil }
+            defer { close(fd) }
+            var info = stat()
+            var volume = statfs()
+            guard fstat(fd, &info) == 0, fstatfs(fd, &volume) == 0,
+                  volume.f_flags & UInt32(MNT_LOCAL) != 0,
+                  let source = try? LocalSendSource(file),
+                  source.device == info.st_dev, source.inode == info.st_ino else { return nil }
+            sources.append(source)
+        }
+        return sources
+    }
+}

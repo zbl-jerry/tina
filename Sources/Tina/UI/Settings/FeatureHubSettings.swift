@@ -877,9 +877,10 @@ private struct FeatureHubRow: View {
 
     /// Use a readable label instead of a row of tiny, unexplained symbols.
     private var metadata: some View {
-        let explanation = (feature.permissions.map { $0.name(hub) } + [energyLabel])
+        let permissions = feature.permissions.filter(\.isSupported)
+        let explanation = (permissions.map { $0.name(hub) } + [energyLabel])
             .joined(separator: "\n")
-        return Button(feature.permissions.isEmpty ? energyLabel : hub.tabPermissions) {
+        return Button(permissions.isEmpty ? energyLabel : hub.tabPermissions) {
             showingMetadata.toggle()
         }
         .buttonStyle(.plain)
@@ -890,7 +891,7 @@ private struct FeatureHubRow: View {
         .popover(isPresented: $showingMetadata) {
             // Symbols differ in width, so a centered icon column keeps the texts aligned.
             Grid(alignment: .leading, horizontalSpacing: 8, verticalSpacing: 8) {
-                ForEach(feature.permissions, id: \.self) { permission in
+                ForEach(permissions, id: \.self) { permission in
                     GridRow {
                         Image(systemName: permission.symbolName)
                             .gridColumnAlignment(.center)
@@ -972,7 +973,7 @@ struct PermissionsPortalSections: View {
     init(hub: FeatureHubStrings,
          visiblePermissions: [AppPermission] = AppPermission.allCases) {
         self.hub = hub
-        self.visiblePermissions = visiblePermissions
+        self.visiblePermissions = visiblePermissions.filter(\.isSupported)
     }
 
     var body: some View {
@@ -1019,6 +1020,13 @@ struct PermissionsPortalSections: View {
             if permissions.fullDiskAccessIsLimited { return .partial }
             if permissions.diskAccessIsUnknown { return .unknown }
             return permissions.fullDiskAccess ? .granted : .missing
+        case .localNetwork:
+            guard AppFeature.localSend.isAvailable else { return .unknown }
+            switch LocalSendService.shared.networkStatus {
+            case .unknown: return .unknown
+            case .available: return .granted
+            case .likelyDenied: return .missing
+            }
         case .filesAndFolders:
             guard AppFeature.cleaner.isAvailable,
                   WhatsAppDownloadSupport.isEnabled else {
@@ -1179,6 +1187,13 @@ private struct PermissionPortalRow: View {
     }
 
     private var chipText: String {
+        if permission == .localNetwork {
+            switch status {
+            case .granted: return LocalSendStrings.text(.networkAvailable, language: l10n.language)
+            case .missing: return LocalSendStrings.text(.networkDenied, language: l10n.language)
+            case .unknown, .partial: return LocalSendStrings.text(.networkUnknown, language: l10n.language)
+            }
+        }
         switch status {
         case .granted: return hub.statusGranted
         case .partial: return guide.partial
@@ -1211,7 +1226,7 @@ private struct PermissionPortalRow: View {
         case .camera: return Permissions.shared.camera == .undetermined
         case .microphone: return Permissions.shared.microphone == .undetermined
         case .speechRecognition: return Permissions.shared.speechRecognition == .undetermined
-        case .filesAndFolders, .automationFinder, .automationPlayback, .audioCapture,
+        case .localNetwork, .filesAndFolders, .automationFinder, .automationPlayback, .audioCapture,
              .appManagement: return false
         }
     }
@@ -1230,7 +1245,7 @@ private struct PermissionPortalRow: View {
         case .camera: Permissions.shared.requestCamera()
         case .microphone: Permissions.shared.requestMicrophone()
         case .speechRecognition: Permissions.shared.requestSpeechRecognition()
-        case .filesAndFolders, .automationFinder, .automationPlayback, .audioCapture,
+        case .localNetwork, .filesAndFolders, .automationFinder, .automationPlayback, .audioCapture,
              .appManagement:
             break
         }
@@ -1241,6 +1256,7 @@ private struct PermissionPortalRow: View {
         case .accessibility: Permissions.shared.openAccessibilitySettings()
         case .screenRecording: Permissions.shared.openScreenRecordingSettings()
         case .fullDiskAccess: Permissions.shared.openFullDiskAccessSettings()
+        case .localNetwork: Permissions.shared.openLocalNetworkSettings()
         case .filesAndFolders: Permissions.shared.openFilesAndFoldersSettings()
         case .notifications: Permissions.shared.openNotificationSettings()
         case .automationFinder, .automationPlayback: Permissions.shared.openAutomationSettings()
@@ -1352,6 +1368,7 @@ extension AppFeature {
         case .uninstaller: return s.uninstallerName
         case .killProcess: return FeatureStrings.killProcess(language).pageTitle
         case .portManager: return FeatureStrings.portManager(language).title
+        case .localSend: return LocalSendStrings.text(.title, language: language)
         case .hostsProfiles: return FeatureStrings.hostsProfiles(language).title
         case .autoInputSource: return FeatureStrings.autoInputSource(language).title
         case .totpAuthenticator: return FeatureStrings.totpAuthenticator(language).title
@@ -1463,6 +1480,7 @@ extension AppFeature {
         case .uninstaller: return hub.descUninstaller
         case .killProcess: return FeatureStrings.killProcess(L10n.shared.language).hubDescription
         case .portManager: return FeatureStrings.portManager(L10n.shared.language).hubDescription
+        case .localSend: return LocalSendStrings.text(.subtitle, language: L10n.shared.language)
         case .hostsProfiles: return FeatureStrings.hostsProfiles(L10n.shared.language).hubDescription
         case .autoInputSource: return FeatureStrings.autoInputSource(L10n.shared.language).hubDescription
         case .totpAuthenticator:
@@ -1489,6 +1507,11 @@ extension AppFeature {
 }
 
 extension AppPermission {
+    fileprivate var isSupported: Bool {
+        if #available(macOS 15, *) { return true }
+        return self != .localNetwork
+    }
+
     func name(_ hub: FeatureHubStrings) -> String {
         switch self {
         case .accessibility:
@@ -1496,6 +1519,7 @@ extension AppPermission {
                 ? FeatureStrings.permissionGuide(L10n.shared.language).appControlTitle : hub.permAccessibility
         case .screenRecording: return hub.permScreenRecording
         case .fullDiskAccess: return hub.permFullDisk
+        case .localNetwork: return LocalSendStrings.text(.localNetwork, language: L10n.shared.language)
         case .filesAndFolders: return hub.permFilesAndFolders
         case .notifications: return hub.permNotifications
         case .automationFinder: return hub.permAutomationFinder
@@ -1514,6 +1538,7 @@ extension AppPermission {
         case .accessibility: return hub.explainAccessibility
         case .screenRecording: return hub.explainScreenRecording
         case .fullDiskAccess: return hub.explainFullDisk
+        case .localNetwork: return LocalSendStrings.text(.networkDescription, language: L10n.shared.language)
         case .filesAndFolders: return hub.explainFilesAndFolders
         case .notifications: return hub.explainNotifications
         case .automationFinder: return hub.explainAutomationFinder

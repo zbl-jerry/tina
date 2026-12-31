@@ -46,6 +46,8 @@ enum NotchDestinationContract {
         static let shared = Focus()
         final class Focus {
             var normalRequests = 0
+            var localSendRequests = 0
+            func showLocalSend() { localSendRequests += 1 }
             func showNormalPanel() { normalRequests += 1 }
         }
     }
@@ -743,6 +745,20 @@ enum NotchDestinationContract {
                        "with activities turned off, the page of \(activity) still opens when named")
                 defaults.set(true, forKey: DefaultsKey.notchOpensActivity)
             }
+            for opens in [true, false] {
+                defaults.set(opens, forKey: DefaultsKey.notchOpensActivity)
+                let service = Service()
+                service.compactActivity = .localSend
+                let before = MenuPanelFocus.shared.localSendRequests
+                service.open(takeFocus: false)
+                expect(service.showingAppPanel == opens && MenuPanelFocus.shared.localSendRequests - before == (opens ? 1 : 0),
+                       "LocalSend hover follows the open-activity setting")
+                service.expanded = false
+                service.toggle()
+                expect(service.showingAppPanel == opens && MenuPanelFocus.shared.localSendRequests - before == (opens ? 2 : 0),
+                       "LocalSend keyboard opening follows the open-activity setting")
+            }
+            defaults.set(true, forKey: DefaultsKey.notchOpensActivity)
             let hidden = Service()
             defaults.set("timer", forKey: DefaultsKey.notchHiddenModules)
             hidden.syncWithPreferences()

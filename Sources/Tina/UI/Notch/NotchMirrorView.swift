@@ -54,6 +54,9 @@ struct NotchMirrorView: View {
             case .calendar: NotchCapsuleCalendarStrip(service: service, size: size, displayGeometry: geometry)
             case .music: NotchCapsuleMusicStrip(service: service, size: size, displayGeometry: geometry)
             case .keepAwake: NotchCapsuleKeepAwakeStrip(service: service, size: size, displayGeometry: geometry)
+            case .localSend:
+                NotchLocalSendStrip(activity: service.localSendActivity, geometry: geometry, capsuleSize: size,
+                                    open: service.openLocalSend)
             case .pasteStack: NotchCapsulePasteStackStrip(service: service, size: size, displayGeometry: geometry)
             }
         } else {
@@ -65,6 +68,9 @@ struct NotchMirrorView: View {
             case .calendar: NotchCalendarStrip(service: service, displayGeometry: mirror.strip)
             case .music: NotchMusicStrip(service: service, displayGeometry: mirror.strip)
             case .keepAwake: NotchKeepAwakeStrip(service: service, displayGeometry: mirror.strip)
+            case .localSend:
+                NotchLocalSendStrip(activity: service.localSendActivity, geometry: mirror.strip,
+                                    open: service.openLocalSend)
             case .pasteStack: NotchPasteStackStrip(service: service, displayGeometry: mirror.strip)
             }
         }

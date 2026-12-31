@@ -426,6 +426,10 @@ final class Permissions: ObservableObject {
         open(pane: "Privacy_AllFiles")
     }
 
+    func openLocalNetworkSettings() {
+        if #available(macOS 15, *) { open(pane: "Privacy_LocalNetwork") }
+    }
+
     func openFilesAndFoldersSettings() {
         open(pane: "Privacy_FilesAndFolders")
     }

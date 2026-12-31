@@ -21,6 +21,9 @@ struct ShelfView: View {
     @ObservedObject private var l10n = L10n.shared
     @Environment(\.colorScheme) private var colorScheme
     @State private var clearButtonHovered = false
+    @AppStorage(DefaultsKey.localSendEnabled) private var localSendEnabled = false
+    @AppStorage(AppFeature.localSend.availabilityKey) private var localSendInstalled = false
+    @State private var localSendHovered = false
     @State private var shareButtonHovered = false
     /// The system share sheet points at a real view, which SwiftUI does not
     /// hand out; this invisible one sits behind the share button.
@@ -165,6 +168,20 @@ struct ShelfView: View {
                 .foregroundStyle(.tertiary)
                 .lineLimit(1)
             Spacer(minLength: 8)
+            if localSendInstalled, localSendEnabled, ShelfService.canSendViaLocalSend, shelf.hasFilesForActions {
+                let title = LocalSendStrings.text(.sendViaLocalSend, language: l10n.language)
+                Button {
+                    guard let origin = shareAnchor.origin else { return }
+                    shelf.presentLocalSend(from: origin)
+                } label: {
+                    footerButtonFace(systemImage: AppFeature.localSend.symbolName, tint: .accentColor, hovered: localSendHovered)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(localSendHovered ? Color.accentColor : Color.secondary)
+                .onHover { localSendHovered = $0 }
+                .help(title)
+                .accessibilityLabel(title)
+            }
             shareButton
             clearButton
         }
@@ -201,7 +218,7 @@ struct ShelfView: View {
         .help(shelf.selection.isEmpty ? l10n.s.shelfClearAll : l10n.s.shelfRemoveSelected)
     }
 
-    /// The shared face of the footer's two buttons.
+    /// The shared face of the footer buttons.
     private func footerButtonFace(systemImage: String, tint: Color, hovered: Bool) -> some View {
         Image(systemName: systemImage)
             .font(.system(size: 12, weight: .semibold))

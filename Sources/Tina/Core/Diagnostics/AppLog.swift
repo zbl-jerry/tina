@@ -87,6 +87,7 @@ enum AppLogCategory: String, CaseIterable, Sendable {
     case cleaner
     case uninstaller
     case finder
+    case localSend = "local-send"
     case notifications
     case totpHotkeys = "totp-hotkeys"
     case windowLayout = "window-layout"

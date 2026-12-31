@@ -373,6 +373,8 @@ enum NotchPresentationRefreshContract {
         func removeHiddenHoverMonitors() {}
         func toggle() { expanded.toggle() }
         var countdownOpenings = 0
+        var localSendOpenings = 0
+        func openLocalSend() { localSendOpenings += 1 }
         func openCountdownEvent() { countdownOpenings += 1; expanded = true }
         var meetingJoins = 0
         func joinCountdownMeeting() { meetingJoins += 1 }
@@ -1023,6 +1025,11 @@ enum NotchPresentationRefreshContract {
         suite.expect(countdown.countdownOpenings == 1 && countdown.expanded,
                      "clicking the camera beside an event countdown opens on its event")
         countdown.collapse()
+        countdown.compactActivity = .localSend
+        countdown.refreshPresentation(animated: false)
+        countdown.windowHost?.activate?()
+        suite.expect(countdown.localSendOpenings == 1 && !countdown.expanded,
+                     "the transfer opens its panel without expanding the island")
         countdown.compactActivity = .timer
         countdown.refreshPresentation(animated: false)
         countdown.windowHost?.activate?()

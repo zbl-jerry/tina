@@ -429,7 +429,7 @@ private struct NotchCapsuleCompanionMark: View {
                     NotchCapsuleCalendarStrip.clockMark(countdown, now: context.date)
                 }
             }
-        case .timer, .keepAwake, .watch, .pasteStack:
+        case .timer, .keepAwake, .watch, .pasteStack, .localSend:
             EmptyView()
         }
     }
@@ -817,5 +817,77 @@ struct NotchCapsulePasteStackStrip: View {
         .accessibilityValue(String(format: FeatureStrings.clipboard(l10n.language).pasteStackRemainingFormat, count))
         .accessibilityHint(FeatureStrings.notch(l10n.language).open)
         .accessibilityIdentifier("notch.pasteStack")
+    }
+}
+
+/// One arrow per direction, with no peer, filename or message in the visual or spoken label.
+struct NotchLocalSendStrip: View {
+    @ObservedObject var activity: NotchLocalSendActivity
+    let geometry: NotchGeometry
+    var capsuleSize: CGSize? = nil
+    let open: () -> Void
+    @ObservedObject private var l10n = L10n.shared
+
+    var body: some View {
+        let progress = activity.progress
+        NotchStripHold(progress, shows: progress.count > 0) { value in
+            if let capsuleSize {
+                NotchCapsuleRow(size: capsuleSize, geometry: geometry) {
+                    HStack(spacing: CapsuleLayout.groupSpacing) {
+                        if let sending = value.sending { reading(sending, up: true) }
+                        if let receiving = value.receiving { reading(receiving, up: false) }
+                    }
+                }
+            } else {
+                Button(action: open) {
+                    wings(value).contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("notch.localSend")
+    }
+
+    private func wings(_ progress: NotchLocalSendProgress) -> some View {
+        let wing = geometry.compactActivityWingWidth
+        let inset = geometry.compactActivityEdgeInset(boxHeight: 12, radius: 0)
+        return HStack(spacing: 0) {
+            Group {
+                if let sending = progress.sending, progress.receiving != nil {
+                    reading(sending, up: true)
+                } else {
+                    arrow(up: progress.sending != nil).accessibilityHidden(true)
+                }
+            }
+            .padding(.leading, inset)
+            .frame(width: wing, alignment: .leading)
+            Color.clear.frame(width: geometry.compactActivityCameraGap)
+            reading(progress.receiving ?? progress.sending ?? 0, up: progress.receiving == nil,
+                    showArrow: progress.count == 2)
+                .padding(.trailing, inset)
+                .frame(width: wing, alignment: .trailing)
+        }
+        .frame(height: geometry.compactActivityContentHeight)
+        .padding(.horizontal, geometry.compactActivityHorizontalPadding)
+        .padding(.top, geometry.compactActivityTopPadding)
+    }
+
+    private func arrow(up: Bool) -> some View {
+        Image(systemName: up ? "arrow.up.circle.fill" : "arrow.down.circle.fill")
+            .font(.system(size: CapsuleLayout.symbolSize, weight: .medium))
+            .frame(width: CapsuleLayout.symbolWidth)
+            .foregroundStyle(up ? Color.blue : Color.mint)
+    }
+
+    private func reading(_ percent: Int, up: Bool, showArrow: Bool = true) -> some View {
+        let text = (Double(percent) / 100).formatted(NotchDownloadSupport.percentFormat(l10n.language))
+        return HStack(spacing: CapsuleLayout.markSpacing) {
+            if showArrow { arrow(up: up) }
+            Text(text).font(Font(CapsuleLayout.smallFont as CTFont)).monospacedDigit()
+                .foregroundStyle(.white).lineLimit(1).minimumScaleFactor(0.6)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(LocalSendStrings.text(.title) + ", " + LocalSendStrings.text(up ? .uploading : .receiving))
+        .accessibilityValue(text)
     }
 }

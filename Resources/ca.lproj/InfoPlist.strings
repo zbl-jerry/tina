@@ -14,12 +14,15 @@
 "NSCameraUsageDescription" = "El Tina mostra la càmera només a la finestra de previsualització que obres, perquè puguis comprovar com et veus abans d’una trucada. No es grava res i res no surt del Mac.";
 
 /* macOS Downloads folder permission prompt. */
-"NSDownloadsFolderUsageDescription" = "El Tina consulta les metadades locals de Descàrregues per revisar, organitzar o enviar a la paperera només els arxius confirmats del WhatsApp que tries. El Netejador també cerca captures oblidades si hi deses les captures.";
+"NSDownloadsFolderUsageDescription" = "El Tina consulta les metadades locals de Descàrregues per revisar, organitzar o enviar a la paperera només els arxius confirmats del WhatsApp que tries. El Netejador també cerca captures oblidades si hi deses les captures. Si tries aquesta carpeta, el LocalSend hi desa els fitxers rebuts.";
 
 /* macOS user-selected organizer destination prompts. */
-"NSDesktopFolderUsageDescription" = "El Tina organitza les descàrregues confirmades del WhatsApp a la carpeta de destinació que tries expressament. El Netejador també cerca captures oblidades si hi deses les captures.";
-"NSDocumentsFolderUsageDescription" = "El Tina organitza les descàrregues confirmades del WhatsApp a la carpeta de destinació que tries expressament. El Netejador també cerca captures oblidades si hi deses les captures.";
-"NSNetworkVolumesUsageDescription" = "El Tina organitza les descàrregues confirmades del WhatsApp a la carpeta de destinació que tries expressament. El Netejador també cerca captures oblidades si hi deses les captures.";
-"NSRemovableVolumesUsageDescription" = "El Tina organitza les descàrregues confirmades del WhatsApp a la carpeta de destinació que tries expressament. El Netejador també cerca captures oblidades si hi deses les captures.";
+"NSDesktopFolderUsageDescription" = "El Tina organitza les descàrregues confirmades del WhatsApp a la carpeta de destinació que tries expressament. El Netejador també cerca captures oblidades si hi deses les captures. Si tries aquesta carpeta, el LocalSend hi desa els fitxers rebuts.";
+"NSDocumentsFolderUsageDescription" = "El Tina organitza les descàrregues confirmades del WhatsApp a la carpeta de destinació que tries expressament. El Netejador també cerca captures oblidades si hi deses les captures. Si tries aquesta carpeta, el LocalSend hi desa els fitxers rebuts.";
+"NSNetworkVolumesUsageDescription" = "El Tina organitza les descàrregues confirmades del WhatsApp a la carpeta de destinació que tries expressament. El Netejador també cerca captures oblidades si hi deses les captures. Si tries aquesta carpeta, el LocalSend hi desa els fitxers rebuts.";
+"NSRemovableVolumesUsageDescription" = "El Tina organitza les descàrregues confirmades del WhatsApp a la carpeta de destinació que tries expressament. El Netejador també cerca captures oblidades si hi deses les captures. Si tries aquesta carpeta, el LocalSend hi desa els fitxers rebuts.";
 "NSCalendarsFullAccessUsageDescription" = "Mostra les cites properes a l’osca. Els esdeveniments del calendari es queden en aquest Mac.";
 "NSSpeechRecognitionUsageDescription" = "La Tina converteix el so del Mac en subtítols en directe amb el reconeixement de veu local. L’àudio i les transcripcions es queden en aquest Mac.";
+
+/* macOS Local Network permission prompt. */
+"NSLocalNetworkUsageDescription" = "La Tina cerca dispositius a la xarxa local i intercanvia fitxers i text sense connectar-se a internet.";

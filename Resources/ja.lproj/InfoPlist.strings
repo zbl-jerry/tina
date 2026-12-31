@@ -14,12 +14,15 @@
 "NSCameraUsageDescription" = "Tinaは、開いたプレビューウインドウにのみカメラを表示し、通話前に自分の映りを確認できるようにします。何も録画されず、Macの外に送信されることもありません。";
 
 /* macOS Downloads folder permission prompt. */
-"NSDownloadsFolderUsageDescription" = "Tinaは、ダウンロード内のローカルメタデータを確認し、選択した確認済みWhatsAppファイルだけを確認、整理、またはゴミ箱へ移動します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。";
+"NSDownloadsFolderUsageDescription" = "Tinaは、ダウンロード内のローカルメタデータを確認し、選択した確認済みWhatsAppファイルだけを確認、整理、またはゴミ箱へ移動します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。このフォルダを選ぶと、LocalSend は受信したファイルをここに保存します。";
 
 /* macOS user-selected organizer destination prompts. */
-"NSDesktopFolderUsageDescription" = "Tinaは、確認済みのWhatsAppダウンロードを、明示的に選択した保存先フォルダに整理します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。";
-"NSDocumentsFolderUsageDescription" = "Tinaは、確認済みのWhatsAppダウンロードを、明示的に選択した保存先フォルダに整理します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。";
-"NSNetworkVolumesUsageDescription" = "Tinaは、確認済みのWhatsAppダウンロードを、明示的に選択した保存先フォルダに整理します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。";
-"NSRemovableVolumesUsageDescription" = "Tinaは、確認済みのWhatsAppダウンロードを、明示的に選択した保存先フォルダに整理します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。";
+"NSDesktopFolderUsageDescription" = "Tinaは、確認済みのWhatsAppダウンロードを、明示的に選択した保存先フォルダに整理します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。このフォルダを選ぶと、LocalSend は受信したファイルをここに保存します。";
+"NSDocumentsFolderUsageDescription" = "Tinaは、確認済みのWhatsAppダウンロードを、明示的に選択した保存先フォルダに整理します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。このフォルダを選ぶと、LocalSend は受信したファイルをここに保存します。";
+"NSNetworkVolumesUsageDescription" = "Tinaは、確認済みのWhatsAppダウンロードを、明示的に選択した保存先フォルダに整理します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。このフォルダを選ぶと、LocalSend は受信したファイルをここに保存します。";
+"NSRemovableVolumesUsageDescription" = "Tinaは、確認済みのWhatsAppダウンロードを、明示的に選択した保存先フォルダに整理します。スクリーンショットをここに保存している場合、クリーンアップは忘れられたスクリーンショットも探します。このフォルダを選ぶと、LocalSend は受信したファイルをここに保存します。";
 "NSCalendarsFullAccessUsageDescription" = "画面上部に今後の予定を表示します。カレンダーの予定がこのMacの外に送信されることはありません。";
 "NSSpeechRecognitionUsageDescription" = "リアルタイム字幕が Mac の音をこの Mac 上でテキストに変換できるようにします。";
+
+/* macOS Local Network permission prompt. */
+"NSLocalNetworkUsageDescription" = "Tina はインターネットに接続せず、ローカルネットワークでデバイスを検出し、ファイルやテキストを送受信します。";

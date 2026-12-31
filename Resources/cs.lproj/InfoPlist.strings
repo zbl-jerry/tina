@@ -14,12 +14,15 @@
 "NSCameraUsageDescription" = "Tina zobrazuje vaši kameru jen v okně náhledu, které otevřete, abyste před hovorem viděli, jak vypadáte. Nic se nenahrává a nic neopustí váš Mac.";
 
 /* macOS Downloads folder permission prompt. */
-"NSDownloadsFolderUsageDescription" = "Tina kontroluje místní metadata ve složce Stažené soubory, aby prověřil, uspořádal nebo přesunul do Koše jen potvrzené soubory z WhatsAppu, které vyberete. Čištění také hledá zapomenuté snímky obrazovky, pokud je sem ukládáte.";
+"NSDownloadsFolderUsageDescription" = "Tina kontroluje místní metadata ve složce Stažené soubory, aby prověřil, uspořádal nebo přesunul do Koše jen potvrzené soubory z WhatsAppu, které vyberete. Čištění také hledá zapomenuté snímky obrazovky, pokud je sem ukládáte. Pokud vyberete tuto složku, LocalSend sem uloží přijaté soubory.";
 
 /* macOS user-selected organizer destination prompts. */
-"NSDesktopFolderUsageDescription" = "Tina uspořádává potvrzené stažené soubory z WhatsAppu do cílové složky, kterou výslovně vyberete. Čištění také hledá zapomenuté snímky obrazovky, pokud je sem ukládáte.";
-"NSDocumentsFolderUsageDescription" = "Tina uspořádává potvrzené stažené soubory z WhatsAppu do cílové složky, kterou výslovně vyberete. Čištění také hledá zapomenuté snímky obrazovky, pokud je sem ukládáte.";
-"NSNetworkVolumesUsageDescription" = "Tina uspořádává potvrzené stažené soubory z WhatsAppu do cílové složky, kterou výslovně vyberete. Čištění také hledá zapomenuté snímky obrazovky, pokud je sem ukládáte.";
-"NSRemovableVolumesUsageDescription" = "Tina uspořádává potvrzené stažené soubory z WhatsAppu do cílové složky, kterou výslovně vyberete. Čištění také hledá zapomenuté snímky obrazovky, pokud je sem ukládáte.";
+"NSDesktopFolderUsageDescription" = "Tina uspořádává potvrzené stažené soubory z WhatsAppu do cílové složky, kterou výslovně vyberete. Čištění také hledá zapomenuté snímky obrazovky, pokud je sem ukládáte. Pokud vyberete tuto složku, LocalSend sem uloží přijaté soubory.";
+"NSDocumentsFolderUsageDescription" = "Tina uspořádává potvrzené stažené soubory z WhatsAppu do cílové složky, kterou výslovně vyberete. Čištění také hledá zapomenuté snímky obrazovky, pokud je sem ukládáte. Pokud vyberete tuto složku, LocalSend sem uloží přijaté soubory.";
+"NSNetworkVolumesUsageDescription" = "Tina uspořádává potvrzené stažené soubory z WhatsAppu do cílové složky, kterou výslovně vyberete. Čištění také hledá zapomenuté snímky obrazovky, pokud je sem ukládáte. Pokud vyberete tuto složku, LocalSend sem uloží přijaté soubory.";
+"NSRemovableVolumesUsageDescription" = "Tina uspořádává potvrzené stažené soubory z WhatsAppu do cílové složky, kterou výslovně vyberete. Čištění také hledá zapomenuté snímky obrazovky, pokud je sem ukládáte. Pokud vyberete tuto složku, LocalSend sem uloží přijaté soubory.";
 "NSCalendarsFullAccessUsageDescription" = "Zobrazuje nadcházející schůzky ve výřezu obrazovky. Události kalendáře zůstávají na tomto Macu.";
 "NSSpeechRecognitionUsageDescription" = "Tina pomocí místního rozpoznávání řeči převádí zvuk Macu na živé titulky. Zvuk i přepisy zůstávají na tomto Macu.";
+
+/* macOS Local Network permission prompt. */
+"NSLocalNetworkUsageDescription" = "Tina vyhledává zařízení v místní síti a vyměňuje si soubory a text bez připojení k internetu.";

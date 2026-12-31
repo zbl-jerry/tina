@@ -30,6 +30,10 @@ enum Notifier {
         post(title: title, body: body, categoryIdentifier: nil, userInfo: [:], completion: completion)
     }
 
+    static func postLocalSend(title: String, body: String, identifier: String) {
+        post(title: title, body: body, identifier: identifier, categoryIdentifier: nil, userInfo: [:])
+    }
+
     static func postWhatsAppOrganization(title: String,
                                          body: String,
                                          undoTitle: String,
@@ -57,6 +61,7 @@ enum Notifier {
 
     private static func post(title: String,
                              body: String,
+                             identifier: String = UUID().uuidString,
                              categoryIdentifier: String?,
                              userInfo: [AnyHashable: Any],
                              completion: ((Bool) -> Void)? = nil) {
@@ -81,7 +86,7 @@ enum Notifier {
             content.body = body
             if let categoryIdentifier { content.categoryIdentifier = categoryIdentifier }
             content.userInfo = userInfo
-            let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+            let request = UNNotificationRequest(identifier: identifier, content: content, trigger: nil)
             center.add(request) { error in
                 if let error {
                     AppLog.error(.notifications, "notification delivery failed: \(AppLog.errorSummary(error))")

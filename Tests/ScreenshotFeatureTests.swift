@@ -2943,6 +2943,11 @@ enum ScreenshotFeatureTests {
         let screenshotEditorViewSource = (try? String(
             contentsOfFile: "Sources/Tina/UI/Screenshot/ScreenshotEditorView.swift",
             encoding: .utf8)) ?? ""
+        let localSendEditor = screenshotEditorViewSource.components(separatedBy: "ScreenshotService.presentLocalSend {")
+            .dropFirst().first?.components(separatedBy: "}").first ?? ""
+        suite.expect(localSendEditor.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty } == ["commitEditingTextIfNeeded()", "return model.exportImage()"],
+               "LocalSend commits active text and renders the current editor without saving or marking it exported")
         suite.expect(screenshotEditorViewSource.contains("isHovered || isActive ? 0.9 : 0.55"),
                "tool shortcut labels stay visible on idle rail buttons")
         suite.expect(screenshotEditorViewSource.contains("Slider(value: spotlightDimValue, in: 0...1)\n"),

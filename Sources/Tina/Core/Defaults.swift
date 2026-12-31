@@ -974,6 +974,18 @@ enum DefaultsKey {
     static let panelUtilityScreenRecorder = "panelUtilityScreenRecorder"
     static let panelUtilityPortManager = "panelUtilityPortManager"
     static let panelUtilityKillProcess = "panelUtilityKillProcess"
+    static let localSendEnabled = "localSendEnabled"
+    static let localSendUseHTTP = "localSendUseHTTP"
+    static let localSendHTTPDeviceID = "localSendHTTPDeviceID"
+    static let localSendHTTPManualDevices = "localSendHTTPManualDevices"
+    static let localSendDeviceName = "localSendDeviceName"
+    static let localSendReceivePolicy = "localSendReceivePolicy"
+    static let localSendTextAutoCopy = "localSendTextAutoCopy"
+    static let localSendSaveFolderPath = "localSendSaveFolderPath"
+    static let localSendPINEnabled = "localSendPINEnabled"
+    static let localSendManualDevices = "localSendManualDevices"
+    static let localSendLastPort = "localSendLastPort"
+    static let panelUtilityLocalSend = "panelUtilityLocalSend"
     static let panelUtilityHostsProfiles = "panelUtilityHostsProfiles"
     static let panelUtilityAutoInputSource = "panelUtilityAutoInputSource"
     static let panelUtilityTOTP = "panelUtilityTOTP"
@@ -2301,6 +2313,18 @@ enum Defaults {
         DefaultsKey.panelUtilityScreenRecorder: true,
         DefaultsKey.panelUtilityPortManager: true,
         DefaultsKey.panelUtilityKillProcess: true,
+        DefaultsKey.localSendEnabled: false,
+        DefaultsKey.localSendUseHTTP: false,
+        DefaultsKey.localSendHTTPDeviceID: "",
+        DefaultsKey.localSendHTTPManualDevices: Data(),
+        DefaultsKey.localSendDeviceName: "",
+        DefaultsKey.localSendReceivePolicy: "confirm",
+        DefaultsKey.localSendTextAutoCopy: false,
+        DefaultsKey.localSendSaveFolderPath: "",
+        DefaultsKey.localSendPINEnabled: false,
+        DefaultsKey.localSendManualDevices: Data(),
+        DefaultsKey.localSendLastPort: 0,
+        DefaultsKey.panelUtilityLocalSend: true,
         DefaultsKey.panelUtilityHostsProfiles: true,
         DefaultsKey.hostsProfilesData: "",
         DefaultsKey.panelUtilityAutoInputSource: true,

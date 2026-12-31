@@ -546,6 +546,10 @@ struct FilesDomainSettings: View {
                                title: l10n.s.urlCleanerName,
                                caption: AppFeature.urlCleaner.hubDescription(hub),
                                features: [.urlCleaner]),
+            DomainSubPageEntry(page: .localSend, symbol: AppFeature.localSend.symbolName,
+                               title: LocalSendStrings.text(.title, language: l10n.language),
+                               caption: LocalSendStrings.text(.subtitle, language: l10n.language),
+                               features: [.localSend]),
         ]
         return all.filter { $0.features.contains(where: { features.isAvailable($0) }) }
     }
@@ -567,6 +571,7 @@ struct FilesDomainSettings: View {
         case .clipboard: ClipboardSettings()
         case .cutPaste: CutPasteSettings()
         case .shelf: ShelfSettings()
+        case .localSend: LocalSendSettings()
         case .urlCleaner: URLCleanerSettings()
         default: EmptyView()
         }

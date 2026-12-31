@@ -16,6 +16,7 @@ struct MenuPanelFocusRequest: Equatable {
 
 enum MenuPanelFocusTarget: Equatable {
     case normal
+    case localSend
     case section(PanelSectionID)
     case metric(MetricDetailKind)
 }
@@ -35,6 +36,12 @@ final class MenuPanelFocus: ObservableObject {
         serial += 1
         activeMetric = nil
         request = MenuPanelFocusRequest(target: .normal, serial: serial)
+    }
+
+    func showLocalSend() {
+        serial += 1
+        activeMetric = nil
+        request = MenuPanelFocusRequest(target: .localSend, serial: serial)
     }
 
     func focus(_ section: PanelSectionID) {
@@ -93,6 +100,7 @@ struct MenuPanelView: View {
     @State private var updateBannerHeight: CGFloat = 0
     @State private var selectedSection: PanelSectionID = PanelLayout.order.first ?? .keepAwake
     @State private var selectedMetric: MetricDetailKind?
+    @State private var showLocalSendPanel = false
     @State private var showsDirectOutput = false
     @FocusState private var focusedSection: PanelSectionID?
 
@@ -143,6 +151,16 @@ struct MenuPanelView: View {
         .onChange(of: panelFocus.request) { _, request in
             applyFocus(request)
         }
+        .onChange(of: panelFocus.popoverIsVisible) { _, visible in
+            // AppKit retains the popover host after Escape and outside clicks.
+            if notchSize == nil, !visible, !panelFocus.isSwitchingMetricAnchor { showLocalSendPanel = false }
+        }
+        .onChange(of: features.revision) { _, _ in
+            if !AppFeature.localSend.isAvailable { showLocalSendPanel = false }
+        }
+        .onChange(of: activeSection) { _, section in
+            if section != .utilities { showLocalSendPanel = false }
+        }
         .onChange(of: focusedSection) { _, section in
             if let section {
                 showsDirectOutput = false
@@ -175,6 +193,13 @@ struct MenuPanelView: View {
         case .normal:
             selectedMetric = nil
             showsDirectOutput = false
+        case .localSend:
+            guard AppFeature.localSend.isAvailable else { return }
+            selectedMetric = nil
+            showsDirectOutput = false
+            showLocalSendPanel = true
+            selectedSection = .utilities
+            focusedSection = .utilities
         case .section(let section):
             if section == .mixer, AppFeature.mixer.isAvailable, !isSectionVisible(section) {
                 // An explicit menu-bar click is independent of whether the
@@ -190,6 +215,7 @@ struct MenuPanelView: View {
             selectedSection = section
             focusedSection = section
         case .metric(let metric):
+            showLocalSendPanel = false
             showsDirectOutput = false
             focusedSection = nil
             selectedMetric = metric
@@ -373,7 +399,9 @@ struct MenuPanelView: View {
             if showFanControl, notchSize != nil || panelFocus.popoverIsVisible {
                 FanControlSection(collapsible: collapsible)
             }
-        case .utilities: UtilitiesSection(mediaHost: mediaHost, collapsible: collapsible, startCleaning: startCleaning)
+        case .utilities:
+            UtilitiesSection(mediaHost: mediaHost, showLocalSendPanel: $showLocalSendPanel,
+                             collapsible: collapsible, startCleaning: startCleaning)
         case .controls: QuickControlsSection(collapsible: collapsible)
         case .toggles: QuickTogglesSection(collapsible: collapsible)
         case .wallpaper: if showWallpaper { WallpaperSection(collapsible: collapsible) }
@@ -396,6 +424,8 @@ struct MenuPanelView: View {
         _ = (showKeepAwake, showBrightness, brightnessEnabled, showCaptions, showMixer, showSystem,
              showNetwork, showDisk, showPower, showFanControl, showUtilities, showControls, showToggles,
              showWallpaper)
+        // Notification clicks can temporarily reveal a hidden Utilities tab.
+        if id == .utilities, showLocalSendPanel, AppFeature.localSend.isAvailable { return true }
         return PanelLayout.isVisibleInPanel(id)
     }
 
@@ -589,7 +619,7 @@ private enum UtilityPanelItem: String, PanelOrderItem, Identifiable {
     case screenshot, quickLauncher, appUpdates, cleaner, homebrew, media, clipboard, windowLayout,
          windowPinning, uninstaller, cleanURL, cleaning, screenOCR, colorPicker, cameraPreview, scratchpad,
          commandBar, screenRecorder, portManager, hostsProfiles, autoInputSource,
-         totpAuthenticator, killProcess
+         totpAuthenticator, killProcess, localSend
 
     var id: String { rawValue }
 
@@ -616,6 +646,7 @@ private enum UtilityPanelItem: String, PanelOrderItem, Identifiable {
         case .scratchpad: return .scratchpad
         case .commandBar: return .commandBar
         case .portManager: return .portManager
+        case .localSend: return .localSend
         case .hostsProfiles: return .hostsProfiles
         case .autoInputSource: return .autoInputSource
         case .totpAuthenticator: return .totpAuthenticator
@@ -629,6 +660,7 @@ struct UtilitiesSection: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var permissions = Permissions.shared
     @ObservedObject private var features = FeatureRuntime.shared
+    @Binding var showLocalSendPanel: Bool
     @State private var showUninstaller = false
     @State private var showCleanerPanel = false
     @State private var showURLCleaner = false
@@ -662,6 +694,7 @@ struct UtilitiesSection: View {
     @AppStorage(DefaultsKey.panelUtilityCommandBar) private var showCommandBar = true
     @AppStorage(DefaultsKey.panelUtilityScreenRecorder) private var showScreenRecorder = true
     @AppStorage(DefaultsKey.panelUtilityPortManager) private var showPortManager = true
+    @AppStorage(DefaultsKey.panelUtilityLocalSend) private var showLocalSend = true
     @AppStorage(DefaultsKey.panelUtilityHostsProfiles) private var showHostsProfiles = true
     @AppStorage(DefaultsKey.panelUtilityAutoInputSource) private var showAutoInputSource = true
     @AppStorage(DefaultsKey.panelUtilityTOTP) private var showTOTP = true
@@ -678,7 +711,9 @@ struct UtilitiesSection: View {
                      supportsEditing: true,
                      editButtonVisible: !isHostingUtility,
                      resetAction: resetPanelDefaults) { editing in
-            if showUninstaller {
+            if showLocalSendPanel, AppFeature.localSend.isAvailable {
+                PanelLocalSendView(onClose: { showLocalSendPanel = false })
+            } else if showUninstaller {
                 PanelUninstallerView {
                     showUninstaller = false
                 }
@@ -756,10 +791,10 @@ struct UtilitiesSection: View {
                 }
             }
         }
-        .onChange(of: hostedUtilityKeepsPopoverOpen) { _, keepsOpen in
+        .onChange(of: hostedUtilityKeepsPopoverOpen, initial: true) { _, keepsOpen in
             PanelInteractionState.shared.viewKeepsPopoverOpen = keepsOpen
         }
-        .onChange(of: hostedSettingsPage) { _, page in
+        .onChange(of: hostedSettingsPage, initial: true) { _, page in
             PanelInteractionState.shared.hostedSettingsPage = page
         }
         .onDisappear {
@@ -775,6 +810,7 @@ struct UtilitiesSection: View {
     /// hosted tool is covered by the one list. Mirrored by the `onChange`
     /// beside it, and cleared only where this section leaves the screen.
     private var hostedSettingsPage: SettingsPage? {
+        if showLocalSendPanel, AppFeature.localSend.isAvailable { return .localSend }
         if showUninstaller { return .uninstaller }
         if showCleanerPanel { return .cleaner }
         if showURLCleaner { return .urlCleaner }
@@ -796,7 +832,7 @@ struct UtilitiesSection: View {
     /// list. A hosted tool turns the panel into a work surface, so clicks
     /// elsewhere in the app must not dismiss it.
     private var isHostingUtility: Bool {
-        showUninstaller || showCleanerPanel || showURLCleaner || showHomebrewPanel
+        showLocalSendPanel || showUninstaller || showCleanerPanel || showURLCleaner || showHomebrewPanel
             || showMediaPanel || showClipboardPanel || showRecentCapturesPanel
             || showWindowLayoutPanel || showAppUpdatesPanel || showPortManagerPanel
             || showHostsProfilesPanel || showAutoInputSourcePanel || showTOTPPanel
@@ -806,7 +842,7 @@ struct UtilitiesSection: View {
     /// Homebrew browsing behaves like an ordinary popover. Other hosted tools
     /// intentionally span interaction with apps and windows outside the panel.
     private var hostedUtilityKeepsPopoverOpen: Bool {
-        isHostingUtility && !showHomebrewPanel
+        isHostingUtility && hostedSettingsPage != .homebrew
     }
 
     private var cleaningNeedsAccessibility: Bool {
@@ -857,6 +893,7 @@ struct UtilitiesSection: View {
         case .screenshot: return showScreenshot
         case .screenRecorder: return showScreenRecorder
         case .portManager: return showPortManager
+        case .localSend: return showLocalSend
         case .hostsProfiles: return showHostsProfiles
         case .autoInputSource: return showAutoInputSource
         case .totpAuthenticator: return showTOTP
@@ -1122,6 +1159,14 @@ struct UtilitiesSection: View {
                                 showsDragHandle: true,
                                 visibility: $showPortManager,
                                 action: { showPortManagerPanel = true })
+        case .localSend:
+            UtilityActionButton(title: LocalSendStrings.text(.title, language: l10n.language),
+                                caption: LocalSendStrings.text(.subtitle, language: l10n.language),
+                                systemImage: AppFeature.localSend.symbolName,
+                                isEditing: editing,
+                                showsDragHandle: true,
+                                visibility: $showLocalSend,
+                                action: { showLocalSendPanel = true })
         case .hostsProfiles:
             UtilityActionButton(title: FeatureStrings.hostsProfiles(l10n.language).title,
                                 caption: FeatureStrings.hostsProfiles(l10n.language).panelCaption,
@@ -1232,6 +1277,7 @@ struct UtilitiesSection: View {
         showQuickLauncher = true
         showCommandBar = true
         showPortManager = true
+        showLocalSend = true
         showHostsProfiles = true
         showAutoInputSource = true
         showKillProcess = true

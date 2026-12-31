@@ -90,11 +90,11 @@ enum SettingsDomainCatalog {
 
     static let filesFeatures: [AppFeature] = [
         .clipboardHistory, .pastePlain, .finderCutPaste, .finderRename,
-        .finderNewFile, .shelf, .urlCleaner,
+        .finderNewFile, .shelf, .urlCleaner, .localSend,
     ]
 
     static let filesPages: [SettingsPage] = [
-        .clipboard, .cutPaste, .shelf, .urlCleaner,
+        .clipboard, .cutPaste, .shelf, .urlCleaner, .localSend,
     ]
 
     static let captureFeatures: [AppFeature] = [

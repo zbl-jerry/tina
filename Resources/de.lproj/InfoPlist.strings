@@ -14,12 +14,15 @@
 "NSCameraUsageDescription" = "Tina zeigt deine Kamera nur im Vorschaufenster, das du öffnest, damit du vor einem Anruf prüfen kannst, wie du aussiehst. Es wird nichts aufgezeichnet und nichts verlässt deinen Mac.";
 
 /* macOS Downloads folder permission prompt. */
-"NSDownloadsFolderUsageDescription" = "Tina prüft lokale Metadaten in Downloads, um nur ausgewählte bestätigte WhatsApp-Dateien zu prüfen, zu organisieren oder in den Papierkorb zu verschieben. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst.";
+"NSDownloadsFolderUsageDescription" = "Tina prüft lokale Metadaten in Downloads, um nur ausgewählte bestätigte WhatsApp-Dateien zu prüfen, zu organisieren oder in den Papierkorb zu verschieben. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Wenn du diesen Ordner auswählst, speichert LocalSend empfangene Dateien hier.";
 
 /* macOS user-selected organizer destination prompts. */
-"NSDesktopFolderUsageDescription" = "Tina organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst.";
-"NSDocumentsFolderUsageDescription" = "Tina organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst.";
-"NSNetworkVolumesUsageDescription" = "Tina organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst.";
-"NSRemovableVolumesUsageDescription" = "Tina organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst.";
+"NSDesktopFolderUsageDescription" = "Tina organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Wenn du diesen Ordner auswählst, speichert LocalSend empfangene Dateien hier.";
+"NSDocumentsFolderUsageDescription" = "Tina organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Wenn du diesen Ordner auswählst, speichert LocalSend empfangene Dateien hier.";
+"NSNetworkVolumesUsageDescription" = "Tina organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Wenn du diesen Ordner auswählst, speichert LocalSend empfangene Dateien hier.";
+"NSRemovableVolumesUsageDescription" = "Tina organisiert bestätigte WhatsApp-Downloads in einem Zielordner, den du ausdrücklich auswählst. Aufräumen sucht außerdem nach vergessenen Bildschirmfotos, wenn du sie hier speicherst. Wenn du diesen Ordner auswählst, speichert LocalSend empfangene Dateien hier.";
 "NSCalendarsFullAccessUsageDescription" = "Zeige deine anstehenden Termine im oberen Bildschirmbereich. Kalenderereignisse bleiben auf diesem Mac.";
 "NSSpeechRecognitionUsageDescription" = "Lässt Live-Untertitel den Ton deines Macs auf diesem Mac in Text umwandeln.";
+
+/* macOS Local Network permission prompt. */
+"NSLocalNetworkUsageDescription" = "Tina findet Geräte im lokalen Netzwerk und tauscht Dateien und Text ohne Internetverbindung aus.";

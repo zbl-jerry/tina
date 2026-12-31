@@ -486,7 +486,7 @@ enum ShelfFileResolution {
     }
 
     /// Keep the native reference intact from the identity check to NSWorkspace.
-    private static func fileReference(to url: URL) -> NSURL? {
+    fileprivate static func fileReference(to url: URL) -> NSURL? {
         guard isLocalFile(url) else { return nil }
         // The URL held by the tile can cache an earlier occupant's file ID.
         let fresh = URL(filePath: url.path, directoryHint: .inferFromPath)
@@ -766,6 +766,7 @@ enum ShelfActionPresentation: Hashable {
     case openFile(ShelfFileResolution.Candidate)
     case contextMenu
     case shareSheet
+    case localSend
     case mediaTools
 }
 
@@ -879,6 +880,22 @@ struct ShelfMenuFiles {
     }
 
     var currentReferences: [NSURL] { isCurrent() ? references : [] }
+
+    /// Resolve the bound identities on the file queue at handoff. A path
+    /// captured before menu tracking can now belong to another document.
+    static func localSendSources(from references: [NSURL], expectedCount: Int) -> [LocalSendSource] {
+        guard references.count == expectedCount, (1...1000).contains(expectedCount) else { return [] }
+        var sources: [LocalSendSource] = []
+        for reference in references {
+            guard reference.isFileReferenceURL(), let url = reference.filePathURL,
+                  ShelfFileResolution.isLocalFile(url),
+                  let source = try? LocalSendSource(url),
+                  (try? url.resourceValues(forKeys: [.isReadableKey]))?.isReadable == true,
+                  ShelfFileResolution.fileReference(to: url) == reference else { return [] }
+            sources.append(source)
+        }
+        return sources
+    }
 
     func open(using workspace: AnyObject, with application: URL? = nil) {
         guard isCurrent(), !references.isEmpty else { return }

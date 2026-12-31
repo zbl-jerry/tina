@@ -649,6 +649,13 @@ final class ShelfTileView: NSView, NSDraggingSource {
             menu.addItem(pin)
         }
 
+        if ShelfService.canSendViaLocalSend {
+            let send = NSMenuItem(title: LocalSendStrings.text(.sendViaLocalSend),
+                                  action: #selector(sendViaLocalSend), keyEquivalent: "")
+            send.target = self
+            send.image = NSImage(systemSymbolName: AppFeature.localSend.symbolName, accessibilityDescription: nil)
+            menu.addItem(send)
+        }
         menu.addItem(sharePresenter.shareMenuItem(for: files.currentReferences, title: strings.shelfActionShare))
         menu.addItem(.separator())
 
@@ -762,6 +769,11 @@ final class ShelfTileView: NSView, NSDraggingSource {
         guard let files = actionFiles, ShelfInteractionSupport.editableImage(in: files.urls) != nil,
               let reference = files.currentReferences.first else { return }
         ScreenshotService.shared.editImage(at: reference)
+    }
+
+    @objc private func sendViaLocalSend() {
+        guard let files = actionFiles, let origin = ShelfActionOrigin(self) else { return }
+        ShelfService.shared.presentLocalSend(from: origin, tile: (item.id, files))
     }
 
     @objc private func revealFiles() {

@@ -17,11 +17,44 @@ enum NotchActivityTests {
         compactTimerContracts(suite)
         compactMarginContracts(suite)
         compactDownloadContracts(suite)
+        localSendContracts(suite)
         keepAwakeContracts(suite)
         accessoryContracts(suite)
         NotchAccessoryConnectionTests.run(suite)
         PeripheralBatteryLifecycleTests.run(suite)
         gateContracts(suite)
+    }
+
+    private static func localSendContracts(_ suite: TestSuite) {
+        typealias Progress = NotchLocalSendProgress
+        var transfer = LocalSendTransfer(id: "id", alias: "private", state: .uploading, progress: 0.423)
+        suite.expect(Progress.percent(transfer, during: .uploading) == 42
+                     && Progress.percent(transfer, during: .receiving) == nil,
+                     "LocalSend reports only the matching transfer direction in whole percent")
+        transfer.state = .receiving
+        transfer.progress = 1.2
+        suite.expect(Progress.percent(transfer, during: .receiving) == 100
+                     && Progress(sending: 42, receiving: 100).count == 2,
+                     "a simultaneous receive keeps its own bounded reading")
+        transfer.progress = .nan
+        suite.expect(Progress.percent(transfer, during: .receiving) == nil, "invalid progress is never rendered")
+        transfer.progress = 0.4
+        for state in [LocalSendTransferState.preparing, .waiting, .pendingConfirmation, .cancelled, .finished,
+                      .rejected, .timedOut, .failed(.network)] {
+            transfer.state = state
+            suite.expect(Progress.percent(transfer, during: .uploading) == nil
+                         && Progress.percent(transfer, during: .receiving) == nil,
+                         "LocalSend hides inactive progress for \(state)")
+        }
+        suite.expect(Progress.percent(nil, during: .uploading) == nil && Progress().count == 0,
+                     "stopping clears both readings")
+        let available = NotchSupport.compactActivities(timer: true, downloads: false, agents: false,
+                                                       calendar: false, music: true, localSend: true)
+        var selection = NotchActivitySelection()
+        selection.select(.localSend, available: available)
+        suite.expect(available == [.timer, .localSend, .music] && selection.current(available: available) == .localSend
+                     && selection.current(available: [.timer, .music]) == .timer,
+                     "LocalSend needs no download monitoring and yields to other activities on completion")
     }
 
     /// Keep Awake as an activity: off until turned on, gated like the others,

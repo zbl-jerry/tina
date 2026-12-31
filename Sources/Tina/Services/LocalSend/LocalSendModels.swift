@@ -1,0 +1,225 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 Vorssaint
+
+import Foundation
+
+// The selected mode is fixed for the lifetime of a runtime. Peer announcements
+// and failed handshakes never select a different transport.
+enum LocalSendTransport: String, Codable, Sendable {
+    case https, http
+
+    var manualKey: String {
+        self == .http ? DefaultsKey.localSendHTTPManualDevices : DefaultsKey.localSendManualDevices
+    }
+
+    // Only a verified certificate allows merging several addresses into one target.
+    func deviceKey(_ id: String, at address: LocalSendAddress) -> String {
+        self == .http ? "\(address.label)/\(id)" : id
+    }
+
+    func identifier(_ value: String) -> String {
+        self == .https ? value.uppercased() : value
+    }
+}
+
+struct LocalSendDeviceInfo: Codable, Equatable, Sendable {
+    var alias: String
+    var version = "2.2"
+    var deviceModel: String? = "macOS"
+    var deviceType: String? = "desktop"
+    let fingerprint: String
+    var port: Int
+    var `protocol`: LocalSendTransport = .https
+    var download: Bool? = false
+    var announce: Bool?
+
+    var valid: Bool {
+        LocalSendRegisterResponse.valid(version: version, fingerprint: fingerprint, transport: `protocol`)
+            && (1...65535).contains(port)
+            && !LocalSendSupport.deviceName(alias).isEmpty
+    }
+}
+
+// /info and /register responses can omit the transport and port.
+struct LocalSendRegisterResponse: Codable, Equatable, Sendable {
+    let alias: String
+    let version: String
+    let deviceModel: String?
+    let deviceType: String?
+    let fingerprint: String
+    let download: Bool?
+
+    var `protocol`: LocalSendTransport?
+
+    static func valid(version: String, fingerprint: String, transport: LocalSendTransport = .https) -> Bool {
+        guard version.hasPrefix("2."), version.count > 2,
+              version.utf8.dropFirst(2).allSatisfy({ (48...57).contains($0) }) else { return false }
+        switch transport {
+        case .https: return fingerprint.utf8.count == 64 && fingerprint.allSatisfy(\.isHexDigit)
+        case .http: return (1...128).contains(fingerprint.utf8.count) && fingerprint.utf8.allSatisfy { (33...126).contains($0) }
+        }
+    }
+
+    // In HTTP mode the claimed ID is only a consistency check, never identity proof.
+    func verified(port: Int, fingerprint certificate: String?, transport: LocalSendTransport = .https,
+                  expected: String? = nil) -> LocalSendDeviceInfo? {
+        let id = transport.identifier(fingerprint)
+        guard `protocol` == nil || `protocol` == transport, expected == nil || expected == id else { return nil }
+        switch transport {
+        case .https: guard certificate == id else { return nil }
+        case .http: guard certificate == nil else { return nil }
+        }
+        let device = LocalSendDeviceInfo(alias: LocalSendSupport.deviceName(alias), version: version,
+                                         deviceModel: deviceModel, deviceType: deviceType,
+                                         fingerprint: id, port: port, protocol: transport, download: download)
+        return device.valid ? device : nil
+    }
+}
+
+struct LocalSendFileDto: Codable, Equatable, Sendable, Identifiable {
+    let id: String
+    let fileName: String
+    let size: Int64
+    let fileType: String
+    var sha256: String?
+    var preview: String?
+}
+
+struct LocalSendPrepareUploadRequest: Codable, Equatable, Sendable {
+    let info: LocalSendDeviceInfo
+    let files: [String: LocalSendFileDto]
+
+    var valid: Bool {
+        guard info.valid, (1...1000).contains(files.count) else { return false }
+        var remaining: Int64 = 100_000_000_000
+        for (key, file) in files {
+            guard !key.isEmpty, key.utf8.count <= 256, key == file.id,
+                  file.size >= 0, file.size <= remaining,
+                  LocalSendSupport.sanitizedRelativePath(file.fileName) != nil else { return false }
+            if let hash = file.sha256, hash.utf8.count != 64 || !hash.allSatisfy(\.isHexDigit) { return false }
+            remaining -= file.size
+        }
+        return true
+    }
+}
+
+struct LocalSendPrepareUploadResponse: Codable, Equatable, Sendable {
+    let sessionId: String
+    let files: [String: String]
+}
+
+enum LocalSendFailure: Error, Equatable, Sendable {
+    case invalid, storage, sourceChanged, checksum, cancelled, identityMismatch, timedOut, network
+    case pinRequired, httpPINUnavailable, rejected, busy, rateLimited
+
+    init(status: Int) {
+        switch status {
+        case 400: self = .invalid
+        case 401: self = .pinRequired
+        case 403: self = .rejected
+        case 409: self = .busy
+        case 422: self = .checksum
+        case 429: self = .rateLimited
+        case 500: self = .storage
+        default: self = .network
+        }
+    }
+}
+
+enum LocalSendTransferState: Equatable, Sendable {
+    case preparing, waiting, uploading, pendingConfirmation, receiving
+    case finished, cancelled, rejected, timedOut, failed(LocalSendFailure)
+
+    var active: Bool {
+        switch self {
+        case .preparing, .waiting, .uploading, .pendingConfirmation, .receiving: return true
+        default: return false
+        }
+    }
+
+    mutating func advance(to next: Self) -> Bool {
+        guard active else { return false }
+        switch (self, next) {
+        case (.preparing, .waiting), (.waiting, .uploading), (.pendingConfirmation, .receiving),
+             (.waiting, .finished), (.uploading, .finished), (.receiving, .finished),
+             (.pendingConfirmation, .finished), (.pendingConfirmation, .rejected), (.pendingConfirmation, .timedOut),
+             (_, .cancelled), (_, .failed):
+            self = next
+            return true
+        default: return false
+        }
+    }
+}
+
+struct LocalSendAddress: Codable, Equatable, Sendable {
+    let ip: String
+    let port: Int
+    var label: String { "\(ip):\(port)" }
+}
+
+struct LocalSendDevice: Identifiable, Equatable, Sendable {
+    let fingerprint: String
+    let alias: String
+    var deviceModel: String?
+    var deviceType: String?
+    var addresses: [LocalSendAddress] = []
+    var online = false
+    var lastSeen = Date()
+    var transport: LocalSendTransport = .https
+    var id: String { addresses.first.map { transport.deviceKey(fingerprint, at: $0) } ?? fingerprint }
+}
+
+struct LocalSendTrusted: Codable, Identifiable, Sendable {
+    let fingerprint: String
+    let alias: String
+    var addedAt = Date()
+    var id: String { fingerprint }
+}
+
+struct LocalSendManual: Codable, Identifiable, Sendable {
+    let fingerprint: String
+    let alias: String
+    let address: LocalSendAddress
+    var id: String { address.label }
+}
+
+struct LocalSendOffer: Identifiable, Sendable {
+    let id: String
+    let alias: String
+    let fingerprint: String
+    let files: [LocalSendFileDto]
+    let message: String?
+    let folder: URL
+    let deadline: Date
+}
+
+struct LocalSendTransfer: Identifiable, Sendable {
+    let id: String
+    let alias: String
+    var state: LocalSendTransferState
+    var name = ""
+    var progress = 0.0
+    var fileProgress = 0.0
+    var speed = 0.0
+    var skipped = 0
+    var urls: [URL] = []
+    var folder: URL?
+    var message: String?
+}
+
+/// Completed offers survive subsequent declines and disconnects. Keep a bounded
+/// set of results only in memory, so notifications can select their own result.
+struct LocalSendInbox {
+    private(set) var results: [LocalSendTransfer] = []
+
+    mutating func record(_ transfer: LocalSendTransfer) {
+        guard transfer.state == .finished else { return }
+        results.removeAll { $0.id == transfer.id }
+        results.insert(transfer, at: 0)
+        if results.count > 10 { results.removeLast() }
+    }
+
+    mutating func select(_ id: String) {
+        if let selected = results.first(where: { $0.id == id }) { record(selected) }
+    }
+}

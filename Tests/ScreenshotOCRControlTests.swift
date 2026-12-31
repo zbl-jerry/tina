@@ -8,11 +8,14 @@ import SwiftUI
 /// button. Only the feature store and unrelated sharing/QR dependencies are
 /// substituted; visibility, observation, labels and button actions are real.
 enum ScreenshotOCRControlTests {
-    enum AppFeature { case screenOCR }
+    enum AppFeature { case screenOCR, localSend }
     final class FeatureRuntime: ObservableObject {
         static let shared = FeatureRuntime()
         @Published var available = false
-        func isAvailable(_ feature: AppFeature) -> Bool { available }
+        @Published var localSendInstalled = false
+        func isAvailable(_ feature: AppFeature) -> Bool {
+            feature == .localSend ? localSendInstalled : available
+        }
     }
     enum BarcodeDetector { typealias Reading = String }
     struct L10n {
@@ -74,8 +77,10 @@ enum ScreenshotOCRControlTests {
                 let model = ScreenshotQuickPreviewModel()
                 model.qr = "test QR"
                 var presses = 0
+                var drafts = 0
                 let view = ScreenshotQuickPreviewView(
-                    image: image, strings: strings, model: model, perform: { _ in },
+                    image: image, strings: strings, model: model,
+                    perform: { if $0 == .localSend { drafts += 1 } },
                     dragItem: { NSItemProvider() }, share: { _ in }, systemShare: {},
                     shareAnchor: ShelfSharePickerAnchor.Anchor(), copySharedLink: {},
                     deleteSharedLink: {}, showQR: {}, copyText: { presses += 1 },
@@ -108,6 +113,26 @@ enum ScreenshotOCRControlTests {
                     suite.expect(buttons(host, label: strings.copyTextButton).isEmpty,
                                  "\(language.rawValue) embedded=\(embedded): disabling OCR removes the button from the same view")
                 }
+                // LocalSend stays on the image in both presentations, outside the link menu.
+                let preview = NSHostingView(rootView: view.defaultAppStorage(defaults))
+                window.contentView = preview
+                let label = LocalSendStrings.text(.sendViaLocalSend)
+                defaults.set(false, forKey: DefaultsKey.screenshotSharingEnabled)
+                defaults.set(true, forKey: DefaultsKey.localSendEnabled)
+                settle(preview)
+                suite.expect(buttons(preview, label: label).isEmpty, "Uninstalled LocalSend stays hidden")
+                FeatureRuntime.shared.localSendInstalled = true
+                settle(preview)
+                let send = buttons(preview, label: label)
+                suite.expect(send.count == 1 && drafts == 0, "Showing the thumbnail never opens a draft")
+                let pressed = send.first?.accessibilityPerformPress?() ?? false
+                settle(preview)
+                suite.expect(pressed && drafts == 1, "LocalSend works independently of link sharing")
+                defaults.set(false, forKey: DefaultsKey.localSendEnabled)
+                settle(preview)
+                suite.expect(buttons(preview, label: label).isEmpty, "Disabling LocalSend removes the action")
+                FeatureRuntime.shared.localSendInstalled = false
+                defaults.set(true, forKey: DefaultsKey.screenshotSharingEnabled)
                 // The island toolbar makes room for the button. The floating
                 // action row was already full in longer languages, so there
                 // the button rides on the thumbnail and the row keeps its width.

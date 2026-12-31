@@ -517,6 +517,33 @@ enum CommandBarCatalog {
                 trouble: enabled ? nil : .needsSetup(featureTitle: s.shelfName, page: .shelf),
                 run: { _ in afterBeat { ShelfService.shared.summon() } }))
         }
+        if AppFeature.localSend.isAvailable {
+            let enabled = UserDefaults.standard.bool(forKey: DefaultsKey.localSendEnabled)
+            let title = LocalSendStrings.text(.title, language: language)
+            let trouble: CommandBarEntry.Trouble? = enabled ? nil : .needsSetup(featureTitle: title, page: .localSend)
+            let keywords = LocalSendStrings.text(.keywords, language: language)
+            entries.append(CommandBarEntry(
+                id: "action.localSend",
+                title: title,
+                subtitle: area(.localSend, under: title),
+                keywords: keywords,
+                icon: .symbol(AppFeature.localSend.symbolName),
+                trouble: trouble,
+                run: { _ in
+                    afterBeat {
+                        MainActor.assumeIsolated { _ = LocalSendEntry.presentPanel() }
+                    }
+                }))
+            let clipboardTitle = FeatureStrings.clipboard(language).title
+            entries.append(CommandBarEntry(
+                id: "action.localSendClipboard",
+                title: LocalSendStrings.text(.sendViaLocalSend, language: language) + " · " + clipboardTitle,
+                subtitle: area(.localSend),
+                keywords: [keywords, clipboardTitle, ClipboardFeatureStrings.enUS.title].joined(separator: " "),
+                icon: .symbol("paperplane"),
+                trouble: trouble,
+                run: { _ in sendClipboardViaLocalSend() }))
+        }
         if AppFeature.pastePlain.isAvailable {
             entries.append(CommandBarEntry(
                 id: "action.pastePlain",
@@ -1670,6 +1697,19 @@ enum CommandBarCatalog {
             keepsBarOpen: true,
             run: { _ in useInSearch(text) }))
 
+        if AppFeature.localSend.isAvailable,
+           UserDefaults.standard.bool(forKey: DefaultsKey.localSendEnabled) {
+            let lang = L10n.shared.language
+            entries.append(CommandBarEntry(
+                id: "selection.localSend",
+                title: LocalSendStrings.text(.sendViaLocalSend, language: lang),
+                subtitle: kind,
+                keywords: [LocalSendStrings.text(.keywords, language: lang),
+                           LocalSendStrings.text(.sendViaLocalSend, language: .enUS)].joined(separator: " "),
+                icon: .symbol("paperplane"),
+                run: { _ in sendViaLocalSend(text) }))
+        }
+
         if AppFeature.urlCleaner.isAvailable,
            let cleaned = URLCleanerService.shared.clean(text), cleaned.url != text {
             entries.append(CommandBarEntry(
@@ -1915,6 +1955,51 @@ enum CommandBarCatalog {
         SettingsRouter.shared.request(destination, targetFeature: targetFeature,
                                       sidebarFeature: sidebarFeature)
         appDelegate()?.openSettingsWindow()
+    }
+
+    private static func sendViaLocalSend(_ text: String) {
+        afterBeat {
+            MainActor.assumeIsolated { _ = LocalSendEntry.present(text: text) }
+        }
+    }
+
+    private static func sendClipboardViaLocalSend() {
+        enum ClipboardDraft {
+            case files([URL])
+            case png(Data)
+            case text(String)
+            case empty
+        }
+        GeneralPasteboardAccess.shared.async({
+            let board = NSPasteboard.general
+            if let urls = board.readObjects(forClasses: [NSURL.self],
+                                            options: [.urlReadingFileURLsOnly: true]) as? [URL],
+               !urls.isEmpty {
+                return ClipboardDraft.files(urls)
+            }
+            if let png = board.data(forType: .png), !png.isEmpty {
+                return .png(png)
+            }
+            if let tiff = board.data(forType: .tiff),
+               let rep = NSBitmapImageRep(data: tiff),
+               let png = rep.representation(using: .png, properties: [:]) {
+                return .png(png)
+            }
+            if let text = board.string(forType: .string), !text.isEmpty {
+                return .text(text)
+            }
+            return .empty
+        }, then: { draft in
+            let opened: Bool = MainActor.assumeIsolated {
+                switch draft {
+                case .files(let urls): return LocalSendEntry.present(files: urls)
+                case .png(let data): return LocalSendEntry.present(png: data)
+                case .text(let text): return LocalSendEntry.present(text: text)
+                case .empty: return false
+                }
+            }
+            if !opened { NSSound.beep() }
+        })
     }
 
     /// Reads through the shared lane like every other clipboard row: a direct

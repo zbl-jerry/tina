@@ -616,6 +616,11 @@ final class ScreenshotService: ObservableObject {
                 case .edit:
                     self.editFromPreview(capture.rasterOnly, latestCapture: latestCapture)
                     return [.edit]
+                case .localSend:
+                    return MainActor.assumeIsolated {
+                        let opened = Self.presentLocalSend { self.flatten(capture) }
+                        return opened ? [.localSend] : []
+                    }
                 case .export:
                     guard let export = self.flatten(capture) else { return [] }
                     let saved = MainActor.assumeIsolated {
@@ -1266,6 +1271,19 @@ final class ScreenshotService: ObservableObject {
                 completion(nil)
             }
         }
+    }
+
+    /// Render only on an explicit request, after checking a potentially stale menu action.
+    @MainActor
+    @discardableResult
+    static func presentLocalSend(_ render: () -> ScreenshotRenderer.Export?) -> Bool {
+        guard AppFeature.screenshot.isAvailable, LocalSendEntry.isEnabled else { return false }
+        guard let export = render(),
+              let png = ScreenshotRenderer.pngData(from: export.image, scale: export.scale) else {
+            NSSound.beep()
+            return false
+        }
+        return LocalSendEntry.present(png: png)
     }
 
     @discardableResult

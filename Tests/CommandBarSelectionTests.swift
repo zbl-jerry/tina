@@ -21,7 +21,7 @@ enum CommandBarSelectionTests {
         let run: (Int?) -> Void
     }
     enum AppFeature {
-        case urlCleaner, shelf
+        case urlCleaner, shelf, localSend
         var isAvailable: Bool { false }
     }
     struct URLCleanerService {
@@ -33,6 +33,7 @@ enum CommandBarSelectionTests {
     typealias Strings = L10n.Strings
     struct L10n {
         static let shared = Self()
+        let language = AppLanguage.enUS
         let s = Strings()
         struct Strings {
             static let enUS = Self()
@@ -50,7 +51,10 @@ enum CommandBarSelectionTests {
         static let standard = Self()
         func bool(forKey key: String) -> Bool { false }
     }
-    enum DefaultsKey { static let shelfEnabled = "fixture" }
+    enum DefaultsKey {
+        static let shelfEnabled = "fixture"
+        static let localSendEnabled = "fixture.localSend"
+    }
     enum QuickToolHUD { static func show(icon: String, message: String) {} }
     class Fixture {
         static var typed: [String] = []
@@ -58,6 +62,7 @@ enum CommandBarSelectionTests {
         static func typeAtCursor(_ text: String) { typed.append(text) }
         static func copyAnswer(_ text: String) { copied.append(text) }
         static func keepOnShelf(_ text: String) {}
+        static func sendViaLocalSend(_ text: String) {}
     }
 
     static func run(_ suite: TestSuite) {

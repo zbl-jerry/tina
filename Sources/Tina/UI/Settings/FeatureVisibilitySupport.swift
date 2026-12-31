@@ -9,7 +9,7 @@ import Foundation
 enum SettingsPage: Hashable {
     case general, features, workspace, energy, sound, monitor
     case mouse, keyboard, windowsDock, files
-    case switcher, dock, keyDebounce, layoutFix, superKey, autoInputSource, cutPaste, autoQuit, quitProtection, cleaner, uninstaller, urlCleaner, homebrew, appUpdates, media, clipboard, windowLayout, windowPinning, shelf, quickTools, textSnippets, screenshot, radialMenu, commandBar, killProcess, portManager, hostsProfiles, totpAuthenticator, launchpad, macSettings, launchItems, inputRemapping, usageStats, appRepair, automation, notch, notchMascot
+    case switcher, dock, keyDebounce, layoutFix, superKey, autoInputSource, cutPaste, autoQuit, quitProtection, cleaner, uninstaller, urlCleaner, homebrew, appUpdates, media, clipboard, windowLayout, windowPinning, shelf, localSend, quickTools, textSnippets, screenshot, radialMenu, commandBar, killProcess, portManager, hostsProfiles, totpAuthenticator, launchpad, macSettings, launchItems, inputRemapping, usageStats, appRepair, automation, notch, notchMascot
     case shortcuts, advanced, about, releaseNotes, support
 
     /// Stable, non-localized identifier persisted in pinned items and backups.
@@ -43,6 +43,7 @@ enum SettingsPage: Hashable {
         case .clipboard: return "clipboard"
         case .windowLayout: return "windowLayout"
         case .windowPinning: return "windowPinning"
+        case .localSend: return "localSend"
         case .shelf: return "shelf"
         case .quickTools: return "quickTools"
         case .textSnippets: return "textSnippets"
@@ -100,6 +101,7 @@ enum SettingsPage: Hashable {
         case "clipboard": self = .clipboard
         case "windowLayout": self = .windowLayout
         case "windowPinning": self = .windowPinning
+        case "localSend": self = .localSend
         case "shelf": self = .shelf
         case "quickTools": self = .quickTools
         case "textSnippets": self = .textSnippets
@@ -504,6 +506,7 @@ extension AppFeature {
             return FeatureSettingsDestination(.cutPaste, sectionAnchor: .finderRename)
         case .finderNewFile:
             return FeatureSettingsDestination(.cutPaste, sectionAnchor: .finderNewFile)
+        case .localSend: return FeatureSettingsDestination(.localSend)
         case .shelf: return FeatureSettingsDestination(.shelf)
         case .urlCleaner: return FeatureSettingsDestination(.urlCleaner)
         case .diskImageInstaller: return FeatureSettingsDestination(.features)
@@ -636,6 +639,7 @@ enum FeatureVisibilitySupport {
         case .quitProtection: return [.quitWindowProtection]
         case .clipboard: return [.clipboardHistory, .pastePlain, .finderCutPaste]
         case .cutPaste: return [.finderCutPaste, .finderRename, .finderNewFile]
+        case .localSend: return [.localSend]
         case .shelf: return [.shelf]
         case .media: return [.mediaTools]
         case .quickTools: return [.quickLauncher, .quickToggles, .quitApps, .micMute,

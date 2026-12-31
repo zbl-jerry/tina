@@ -199,6 +199,7 @@ struct FinderNewFileSnapshot: Codable {
     let enabled: Bool
     let language: String
     let entries: [FinderNewFileMenuItem]
+    var localSendTitle: String?
 }
 
 /// A short-lived request identifies an item and either supplies Finder's
@@ -267,24 +268,74 @@ struct FinderNewFileRequest: Codable, Equatable {
     }
 
     var url: URL? {
-        guard isValid(), let data = try? JSONEncoder().encode(self),
+        guard isValid() else { return nil }
+        return Self.actionURL(host: "create", request: self)
+    }
+
+    static func actionURL(host: String, request: some Encodable) -> URL? {
+        guard let data = try? JSONEncoder().encode(request),
               data.count <= Self.maximumPayloadBytes else { return nil }
         var parts = URLComponents()
         parts.scheme = Self.scheme
-        parts.host = "create"
+        parts.host = host
         parts.queryItems = [URLQueryItem(name: "request", value: data.base64EncodedString())]
         guard let url = parts.url, url.absoluteString.utf8.count <= 32_768 else { return nil }
         return url
     }
 
     static func decode(_ url: URL, now: Date = Date()) -> Self? {
+        guard let data = payload(url, host: "create"),
+              let request = try? JSONDecoder().decode(Self.self, from: data),
+              request.isValid(now: now) else { return nil }
+        return request
+    }
+
+    static func payload(_ url: URL, host: String) -> Data? {
         guard url.absoluteString.utf8.count <= 32_768,
               let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              parts.scheme == scheme, parts.host == "create", parts.path.isEmpty,
+              parts.scheme == scheme, parts.host == host, parts.path.isEmpty,
               parts.fragment == nil, parts.user == nil, parts.password == nil, parts.port == nil,
               let query = parts.queryItems, query.count == 1, query[0].name == "request",
               let value = query[0].value, let data = Data(base64Encoded: value),
-              data.count <= maximumPayloadBytes,
+              data.count <= maximumPayloadBytes else { return nil }
+        return data
+    }
+}
+
+/// Carry the whole selection in one authenticated event. Never truncate or
+/// replace it with Finder's current selection when the action runs.
+struct FinderLocalSendRequest: Codable, Equatable {
+    let files: [URL]
+    var id = UUID()
+    var createdAt = Date()
+
+    func isValid(now: Date = Date()) -> Bool {
+        let age = now.timeIntervalSince(createdAt)
+        guard age >= -2, age <= FinderNewFileRequest.maximumAge,
+              (1...100).contains(files.count) else { return false }
+        var paths = Set<String>()
+        var remaining = FinderNewFileRequest.maximumPayloadBytes
+        for file in files {
+            remaining -= file.absoluteString.utf8.count
+            guard remaining >= 0, file.baseURL == nil, FinderNewFileRequest.isLocalDirectoryURL(file),
+                  let path = file.path(percentEncoded: true).removingPercentEncoding,
+                  !path.contains("\0"), path != "/", !path.contains("//"),
+                  !file.path(percentEncoded: true).lowercased().contains("%2f"),
+                  !path.utf8.split(separator: 47).contains(where: {
+                      $0.elementsEqual(".".utf8) || $0.elementsEqual("..".utf8)
+                  }),
+                  paths.insert(file.path).inserted else { return false }
+        }
+        return true
+    }
+
+    var url: URL? {
+        guard isValid() else { return nil }
+        return FinderNewFileRequest.actionURL(host: "localsend", request: self)
+    }
+
+    static func decode(_ url: URL, now: Date = Date()) -> Self? {
+        guard let data = FinderNewFileRequest.payload(url, host: "localsend"),
               let request = try? JSONDecoder().decode(Self.self, from: data),
               request.isValid(now: now) else { return nil }
         return request
@@ -368,9 +419,18 @@ struct FinderNewFileReplayGuard {
 
     mutating func accept(_ request: FinderNewFileRequest, now: Date = Date()) -> Bool {
         guard request.isValid(now: now) else { return false }
+        return register(request.id, createdAt: request.createdAt, now: now)
+    }
+
+    mutating func accept(_ request: FinderLocalSendRequest, now: Date = Date()) -> Bool {
+        guard request.isValid(now: now) else { return false }
+        return register(request.id, createdAt: request.createdAt, now: now)
+    }
+
+    private mutating func register(_ id: UUID, createdAt: Date, now: Date) -> Bool {
         seen = seen.filter { $0.value >= now }
-        guard seen[request.id] == nil, seen.count < 1_024 else { return false }
-        seen[request.id] = request.createdAt.addingTimeInterval(FinderNewFileRequest.maximumAge)
+        guard seen[id] == nil, seen.count < 1_024 else { return false }
+        seen[id] = createdAt.addingTimeInterval(FinderNewFileRequest.maximumAge)
         return true
     }
 }

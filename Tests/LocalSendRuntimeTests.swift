@@ -1,0 +1,353 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 Vorssaint
+
+import Foundation
+
+/// Two independent identities exercise the actual sender, preferences, trust and
+/// teardown without broadcasting or touching the user's settings or Downloads.
+func testLocalSendRuntime(_ suite: TestSuite) throws {
+    let manager = FileManager.default
+    let id = "com.tina.tests.localsend.\(UUID().uuidString)"
+    let root = manager.temporaryDirectory.appendingPathComponent(id, isDirectory: true)
+    let folder = root.appendingPathComponent("inbox", isDirectory: true)
+    try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? manager.removeItem(at: root) }
+    guard let defaults = UserDefaults(suiteName: id) else { throw LocalSendFailure.storage }
+    defer { defaults.removePersistentDomain(forName: id) }
+    defaults.set(folder.path, forKey: DefaultsKey.localSendSaveFolderPath)
+    defaults.set("trustedAutoAccept", forKey: DefaultsKey.localSendReceivePolicy)
+    defaults.set("Receiver", forKey: DefaultsKey.localSendDeviceName)
+    let preferences = LocalSendPreferences(defaults: defaults)
+    let host = try LocalSendIdentity.load(root: root)
+    let peer = try LocalSendIdentity.load(root: root.appendingPathComponent("sender"))
+    suite.expect(try LocalSendIdentity.load(root: root).fingerprint == host.fingerprint, "identity survives a restart")
+    let queue = DispatchQueue(label: "tina.tests.localsend.runtime")
+    let started = DispatchSemaphore(value: 0)
+    let terminal = DispatchSemaphore(value: 0)
+    var port: Int?
+    var pending: LocalSendOffer?
+    var message: String?
+    var onOffer: ((LocalSendOffer) -> Void)?
+    var result: LocalSendTransfer?
+    var prompts = 0
+    let runtime = LocalSendRuntime(queue: queue, root: root, credentials: .https(host), preferences: preferences, defaults: defaults) { event in
+        switch event {
+        case .ready(let value, _, _, _): port = value; started.signal()
+        case .receiving(let offer, let transfer):
+            pending = offer
+            if let offer { prompts += 1; onOffer?(offer) }
+            if transfer.state == .finished { message = transfer.message }
+        default: break
+        }
+    }
+    let client = LocalSendHTTPClient(queue: queue, credentials: .https(peer))
+    defer { queue.sync { runtime.stop(); client.stop() } }
+    let first = Int.random(in: 54500...59000)
+    queue.sync { runtime.start(ports: first...(first + 5), loopbackOnly: true) }
+    guard started.wait(timeout: .now() + 5) == .success, let port else { throw LocalSendFailure.network }
+    let endpoint = LocalSendAddress(ip: "127.0.0.1", port: port)
+    let target = LocalSendDevice(fingerprint: host.fingerprint, alias: "Receiver", addresses: [endpoint], online: true)
+    let local = LocalSendDeviceInfo(alias: "Sender", fingerprint: peer.fingerprint, port: port)
+    func send(_ payload: LocalSendPayload, pin: String? = nil) throws -> LocalSendTransferState {
+        let sender = LocalSendSender(queue: queue, client: client, info: local, target: target)
+        queue.sync {
+            result = nil
+            sender.update = { transfer in
+                if !transfer.state.active { result = transfer; terminal.signal() }
+            }
+            sender.send(payload, pin: pin)
+        }
+        defer { withExtendedLifetime(sender) {} }
+        guard terminal.wait(timeout: .now() + 8) == .success, let state = queue.sync(execute: { result?.state }) else {
+            throw LocalSendFailure.timedOut
+        }
+        return state
+    }
+    queue.sync {
+        runtime.setPIN("0123")
+        runtime.configure(preferences) // Queued before the PIN save completed.
+        onOffer = { [weak runtime] offer in
+            runtime?.setTrusted(offer.fingerprint, enabled: true)
+            runtime?.accept(offer.id)
+        }
+    }
+    suite.expect(try send(.text("hello")) == .failed(.pinRequired), "sender prompts for receiver PIN")
+    suite.expect(try send(.text("你好"), pin: "0123") == .finished, "correct PIN completes after confirmation")
+    suite.expect(queue.sync { prompts == 1 && pending == nil && message == "你好" }, "untrusted peer required approval")
+    queue.sync { onOffer = nil }
+    let source = root.appendingPathComponent("multi", isDirectory: true)
+    try manager.createDirectory(at: source, withIntermediateDirectories: true)
+    let bytes = Data(repeating: 7, count: 128 * 1024)
+    try bytes.write(to: source.appendingPathComponent("测试 🐾.bin"))
+    try Data().write(to: source.appendingPathComponent("empty.txt"))
+    suite.expect(try send(.bind([source]), pin: "0123") == .finished, "trusted folder transfer completes")
+    suite.expect(queue.sync { prompts == 1 }, "trusted fingerprint skips the second confirmation")
+    suite.expect(try Data(contentsOf: folder.appendingPathComponent("multi/测试 🐾.bin")) == bytes, "folder bytes intact")
+    suite.expect(try Data(contentsOf: folder.appendingPathComponent("multi/empty.txt")).isEmpty, "empty file sent")
+    guard let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="),
+          let capture = LocalSendPayload.capture(png), case .screenshot(_, let name) = capture else {
+        throw LocalSendFailure.invalid
+    }
+    suite.expect(try send(capture, pin: "0123") == .finished, "in-memory screenshot transfer completes")
+    suite.expect(try Data(contentsOf: folder.appendingPathComponent(name)) == png, "received PNG is byte-identical")
+    suite.expect(queue.sync { result?.urls.isEmpty == true && prompts == 1 }, "screenshot needs no local file or extra prompt")
+    queue.sync {
+        runtime.setTrusted(peer.fingerprint, enabled: false)
+        runtime.setPIN(nil)
+        runtime.configure(preferences)
+        onOffer = { [weak runtime] offer in runtime?.reject(offer.id) }
+    }
+    suite.expect(try send(.text("decline")) == .failed(.rejected), "revocation restores confirmation and reports rejection")
+    suite.expect(queue.sync { prompts == 2 }, "no silent approval after trust removal")
+    let pendingRequest = DispatchSemaphore(value: 0)
+    let cancelledRequest = DispatchSemaphore(value: 0)
+    let spec = LocalSendFileDto(id: "inline", fileName: "note.txt", size: 2, fileType: "text/plain", preview: "ok")
+    let body = try JSONEncoder().encode(LocalSendPrepareUploadRequest(info: local, files: [spec.id: spec]))
+    queue.sync {
+        onOffer = { _ in pendingRequest.signal() }
+        client.request(ip: endpoint.ip, port: port, expected: host.fingerprint, route: "prepare-upload", body: body) { _ in }
+    }
+    suite.expect(pendingRequest.wait(timeout: .now() + 5) == .success, "pending prepare awaits decision")
+    queue.sync {
+        _ = client.request(ip: endpoint.ip, port: port, expected: host.fingerprint, route: "cancel") { reply in
+            if case .success(let response) = reply, response.status == 200 { cancelledRequest.signal() }
+        }
+    }
+    suite.expect(cancelledRequest.wait(timeout: .now() + 5) == .success && queue.sync { pending == nil },
+                 "authenticated pending sender can cancel before it knows the session ID")
+    queue.sync { runtime.stop() }
+    suite.expect(try send(.text("offline")) == .failed(.network), "stopped runtime is unreachable")
+    defaults.set(Data("broken".utf8), forKey: DefaultsKey.localSendManualDevices)
+    suite.expect(LocalSendPreferences(defaults: defaults).invalidManualRecords, "manual pins fail closed on corruption")
+    let trust = root.appendingPathComponent("trusted-devices.json")
+    let corrupt = Data("broken".utf8)
+    try corrupt.write(to: trust)
+    var refused = false
+    queue.sync {
+        let broken = LocalSendRuntime(queue: queue, root: root, credentials: .https(host), preferences: preferences, defaults: defaults) {
+            if case .storageError = $0 { refused = true }
+        }
+        broken.start(ports: port...port, loopbackOnly: true)
+        broken.setTrusted(peer.fingerprint, enabled: false)
+        broken.stop()
+    }
+    suite.expect(try Data(contentsOf: trust) == corrupt && refused, "invalid trust store survives without starting a listener")
+    suite.expect(try LocalSendIdentity.load(root: root, reset: true).fingerprint != host.fingerprint, "reset rotates certificate")
+    try testLocalSendHTTPRuntime(suite, root: root.appendingPathComponent("http"), png: png)
+}
+
+private func testLocalSendHTTPRuntime(_ suite: TestSuite, root: URL, png: Data) throws {
+    let senderSuite = "com.tina.tests.localsend.sender.\(UUID().uuidString)"
+    let receiverSuite = "com.tina.tests.localsend.receiver.\(UUID().uuidString)"
+    guard let outgoing = UserDefaults(suiteName: senderSuite), let incoming = UserDefaults(suiteName: receiverSuite) else {
+        throw LocalSendFailure.storage
+    }
+    defer {
+        outgoing.removePersistentDomain(forName: senderSuite)
+        incoming.removePersistentDomain(forName: receiverSuite)
+    }
+    let folder = root.appendingPathComponent("inbox", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    outgoing.set(true, forKey: DefaultsKey.localSendUseHTTP)
+    incoming.set(true, forKey: DefaultsKey.localSendUseHTTP)
+    incoming.set(folder.path, forKey: DefaultsKey.localSendSaveFolderPath)
+    incoming.set("trustedAutoAccept", forKey: DefaultsKey.localSendReceivePolicy)
+    let queue = DispatchQueue(label: "tina.tests.localsend.http.runtime")
+    func start(_ name: String, _ defaults: UserDefaults, _ emit: @escaping (LocalSendRuntime.Event) -> Void) throws
+        -> (LocalSendRuntime, Int, String) {
+        let directory = root.appendingPathComponent(name)
+        let preferences = LocalSendPreferences(defaults: defaults)
+        let credentials = try LocalSendCredentials.load(for: preferences.transport, root: directory, defaults: defaults)
+        let ready = DispatchSemaphore(value: 0)
+        var endpoint: (Int, String)?
+        let runtime = LocalSendRuntime(queue: queue, root: directory, credentials: credentials,
+                                       preferences: preferences, defaults: defaults) { event in
+            if case .ready(let port, let id, _, _) = event {
+                if let port { endpoint = (port, id) }
+                ready.signal()
+            } else { emit(event) }
+        }
+        let first = Int.random(in: 55000...64000)
+        queue.sync { runtime.start(ports: first...(first + 5), loopbackOnly: true) }
+        guard ready.wait(timeout: .now() + 5) == .success, let (port, id) = endpoint else {
+            queue.sync { runtime.stop() }
+            throw LocalSendFailure.network
+        }
+        if defaults.bool(forKey: DefaultsKey.localSendUseHTTP) {
+            suite.expect(id == defaults.string(forKey: DefaultsKey.localSendHTTPDeviceID), "HTTP uses its own device ID")
+        } else {
+            suite.expect(id == credentials.deviceID && id != defaults.string(forKey: DefaultsKey.localSendHTTPDeviceID),
+                         "default HTTPS uses the certificate fingerprint")
+        }
+        return (runtime, port, id)
+    }
+
+    let probed = DispatchSemaphore(value: 0)
+    let published = DispatchSemaphore(value: 0)
+    let terminal = DispatchSemaphore(value: 0)
+    var candidate: Result<LocalSendManual, LocalSendFailure>?
+    var devices: [LocalSendDevice] = []
+    var result: LocalSendTransferState?
+    func observe(_ event: LocalSendRuntime.Event) {
+        switch event {
+        case .candidate(_, let value): candidate = value; probed.signal()
+        case .devices(let list): devices = list.filter(\.online); published.signal()
+        case .sending(let transfer) where !transfer.state.active: result = transfer.state; terminal.signal()
+        case .failure(let error): result = .failed(error); terminal.signal()
+        default: break
+        }
+    }
+    let (sender, _, senderID) = try start("sender", outgoing, observe)
+    defer { queue.sync { sender.stop() } }
+    // A pre-existing trust record must never authorize an unauthenticated HTTP offer.
+    let receiverRoot = root.appendingPathComponent("receiver")
+    try FileManager.default.createDirectory(at: receiverRoot, withIntermediateDirectories: true)
+    let damaged = receiverRoot.appendingPathComponent("identity")
+    try FileManager.default.createDirectory(at: damaged, withIntermediateDirectories: false)
+    suite.expect((try? LocalSendCredentials.load(for: .https, root: receiverRoot, defaults: incoming)) == nil,
+                 "broken TLS credentials remain a hard error for HTTPS")
+    let trust = [LocalSendTrusted(fingerprint: senderID, alias: "Sender")]
+    let trustData = try JSONEncoder().encode(trust)
+    try trustData.write(to: receiverRoot.appendingPathComponent("trusted-devices.json"))
+    var decide: ((LocalSendOffer) -> Void)?
+    var prompts = 0
+    var message: String?
+    let (receiver, port, receiverID) = try start("receiver", incoming) { event in
+        if case .receiving(let offer, let transfer) = event {
+            if let offer { prompts += 1; decide?(offer) }
+            if transfer.state == .finished { message = transfer.message }
+        }
+    }
+    defer { queue.sync { receiver.stop() } }
+    let address = LocalSendAddress(ip: "127.0.0.1", port: port)
+    func probe(_ runtime: LocalSendRuntime) throws -> Result<LocalSendManual, LocalSendFailure> {
+        queue.sync { candidate = nil; runtime.probe(address, manual: UUID()) }
+        guard probed.wait(timeout: .now() + 8) == .success, let candidate else { throw LocalSendFailure.timedOut }
+        return candidate
+    }
+    let manual = try probe(sender).get()
+    suite.expect(manual.fingerprint == receiverID && manual.address == address, "manual HTTP probe returns advertised ID and endpoint")
+    queue.sync { sender.probe(manual.address, expected: manual.fingerprint, register: true) }
+    guard published.wait(timeout: .now() + 8) == .success, let target = queue.sync(execute: { devices.first }) else {
+        throw LocalSendFailure.timedOut
+    }
+    suite.expect(target.fingerprint == receiverID && target.deviceModel == "macOS",
+                 "registered HTTP device keeps its advertised ID and device model")
+    let duplicateReady = DispatchSemaphore(value: 0)
+    var duplicatePort: Int?
+    var duplicateOnline = true
+    let info = Data("""
+    {"alias":"Other","version":"2.1","deviceType":"mobile","fingerprint":"\(receiverID)","download":false}
+    """.utf8)
+    let duplicate = LocalSendHTTPServer(queue: queue, credentials: .http(receiverID)) { request in
+        request.respond(request.route == "info" && duplicateOnline ? 200 : 503, body: info)
+    }
+    defer { queue.sync { duplicate.stop() } }
+    let first = Int.random(in: 55000...64000)
+    queue.sync {
+        duplicate.start(ports: first...(first + 5), loopbackOnly: true) { duplicatePort = $0; duplicateReady.signal() }
+    }
+    guard duplicateReady.wait(timeout: .now() + 5) == .success, let duplicatePort else { throw LocalSendFailure.network }
+    let other = LocalSendAddress(ip: "127.0.0.1", port: duplicatePort)
+    queue.sync { sender.probe(other, expected: receiverID) }
+    func waitForDevices(_ matches: () -> Bool) -> Bool {
+        let deadline = DispatchTime.now() + 5
+        while !queue.sync(execute: matches) {
+            if published.wait(timeout: deadline) != .success { return false }
+        }
+        return true
+    }
+    suite.expect(waitForDevices {
+        devices.count == 2 && devices.first { $0.id == target.id }?.addresses == [address]
+            && devices.first { $0.id != target.id }?.addresses == [other]
+    }, "a second endpoint claiming the same HTTP ID cannot redirect the selected transfer")
+    queue.sync { duplicateOnline = false; sender.expire(now: Date().addingTimeInterval(61)) }
+    suite.expect(waitForDevices {
+        devices.count == 1 && devices.first?.id == target.id && (devices.first?.lastSeen ?? .distantPast) > target.lastSeen
+    }, "periodic HTTP probes check the raw ID and mark only the unreachable address offline")
+    queue.sync { duplicateOnline = true; sender.refresh() }
+    suite.expect(waitForDevices { devices.count == 2 && devices.contains { $0.addresses == [other] } },
+                 "refresh restores the offline HTTP endpoint using its raw ID")
+    queue.sync { receiver.setTrusted(senderID, enabled: true) }
+    suite.expect(try Data(contentsOf: receiverRoot.appendingPathComponent("trusted-devices.json")) == trustData,
+                 "HTTP cannot change the TLS trust store")
+    func send(_ payload: LocalSendPayload, pin: String? = nil) throws -> LocalSendTransferState {
+        queue.sync { result = nil; sender.send(to: target.id, payload: payload, pin: pin) }
+        guard terminal.wait(timeout: .now() + 8) == .success, let state = queue.sync(execute: { result }) else {
+            throw LocalSendFailure.timedOut
+        }
+        return state
+    }
+    queue.sync { decide = { [weak receiver] in receiver?.accept($0.id) } }
+    suite.expect(try send(.text("你好 HTTP")) == .finished, "HTTP text completes")
+    suite.expect(queue.sync { prompts == 1 && message == "你好 HTTP" }, "trusted HTTP text still requires approval and arrives intact")
+    guard let capture = LocalSendPayload.capture(png), case .screenshot(_, let name) = capture else { throw LocalSendFailure.invalid }
+    suite.expect(try send(capture) == .finished, "HTTP screenshot completes")
+    suite.expect(try Data(contentsOf: folder.appendingPathComponent(name)) == png, "HTTP preserves PNG bytes")
+    let file = root.appendingPathComponent("sample.bin")
+    let bytes = Data(repeating: 0xAB, count: 128 * 1024)
+    try bytes.write(to: file)
+    suite.expect(try send(.bind([file])) == .finished, "HTTP file completes")
+    suite.expect(try Data(contentsOf: folder.appendingPathComponent(file.lastPathComponent)) == bytes, "HTTP preserves file bytes")
+    suite.expect(queue.sync { prompts == 3 }, "HTTP requires fresh confirmation for both files")
+    queue.sync { decide = { [weak receiver] in receiver?.reject($0.id) } }
+    suite.expect(try send(.text("decline")) == .failed(.rejected), "HTTP rejection reaches the sender")
+    suite.expect(try send(.text("outbound PIN"), pin: "0123") == .failed(.httpPINUnavailable), "HTTP refuses an outgoing PIN")
+    queue.sync { receiver.setPIN("0123") }
+    suite.expect(!incoming.bool(forKey: DefaultsKey.localSendPINEnabled) && queue.sync { prompts == 4 },
+                 "HTTP does not enable a PIN or send a PIN-protected transfer")
+    let client = LocalSendHTTPClient(queue: queue, credentials: .http(senderID))
+    defer { queue.sync { client.stop() } }
+    let reply = DispatchSemaphore(value: 0)
+    var status: Int?
+    incoming.set(true, forKey: DefaultsKey.localSendPINEnabled)
+    let (protected, protectedPort, _) = try start("protected", incoming) { _ in }
+    defer { queue.sync { protected.stop() } }
+    queue.sync {
+        _ = client.request(ip: "127.0.0.1", port: protectedPort, expected: receiverID, route: "prepare-upload", body: Data()) {
+            status = try? $0.get().status
+            reply.signal()
+        }
+    }
+    suite.expect(reply.wait(timeout: .now() + 5) == .success && status == 403,
+                 "existing PIN protection refuses HTTP without inviting a plaintext PIN retry")
+    outgoing.set(try JSONEncoder().encode([manual]), forKey: DefaultsKey.localSendHTTPManualDevices)
+    suite.expect(LocalSendPreferences(defaults: outgoing).manual.map(\.id) == [manual.id], "HTTP remembers its manual device")
+    let offlineManual = LocalSendManual(fingerprint: "offline-peer", alias: "Offline",
+                                        address: .init(ip: "127.0.0.1", port: 59999))
+    outgoing.set(try JSONEncoder().encode([manual, offlineManual]), forKey: DefaultsKey.localSendHTTPManualDevices)
+    var allDevices: [LocalSendDevice] = []
+    let (pruner, _, _) = try start("pruner", outgoing) { event in
+        if case .devices(let list) = event { allDevices = list; published.signal() }
+    }
+    defer { queue.sync { pruner.stop() } }
+    queue.sync { pruner.configure(LocalSendPreferences(defaults: outgoing)) }
+    suite.expect(waitForDevices { allDevices.contains { $0.fingerprint == "offline-peer" } },
+                 "configure seeds newly added manual device")
+    outgoing.set(try JSONEncoder().encode([manual]), forKey: DefaultsKey.localSendHTTPManualDevices)
+    queue.sync { pruner.configure(LocalSendPreferences(defaults: outgoing)) }
+    suite.expect(waitForDevices { !allDevices.contains { $0.fingerprint == "offline-peer" } },
+                 "removing a manual device prunes its offline entry immediately")
+    queue.sync { sender.stop() }
+    outgoing.removeObject(forKey: DefaultsKey.localSendUseHTTP)
+    suite.expect(LocalSendPreferences(defaults: outgoing).manual.isEmpty, "HTTPS cannot inherit HTTP manual peers")
+    var secureFailures: [LocalSendFailure] = []
+    var secureDevices: [LocalSendDevice] = []
+    let (secure, _, _) = try start("sender", outgoing) { event in
+        switch event {
+        case .candidate(_, let value): candidate = value; probed.signal()
+        case .devices(let list): secureDevices = list; published.signal()
+        case .failure(let error): secureFailures.append(error)
+        default: break
+        }
+    }
+    defer { queue.sync { secure.stop() } }
+    let secureProbe = try probe(secure)
+    suite.expect((try? secureProbe.get()) == nil, "default HTTPS probe must not downgrade to HTTP")
+    // Background discovery of an incompatible peer must not add an IP-named ghost or spam identity errors.
+    let unknownID = String(repeating: "B", count: 64)
+    queue.sync { secure.probe(address, expected: unknownID, register: true) }
+    Thread.sleep(forTimeInterval: 0.25)
+    suite.expect(queue.sync { secureDevices.isEmpty && secureFailures.isEmpty },
+                 "failed background register does not create a ghost device or spam identityMismatch")
+}

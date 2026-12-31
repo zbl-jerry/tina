@@ -30,11 +30,11 @@ enum FinderNewFileService {
     }
 
     static func syncWithPreferences() {
-        publish(enabled: enabled)
+        publish(enabled: enabled, includeLocalSend: !tearingDown)
     }
 
     static func suspend() {
-        publish(enabled: false)
+        publish(enabled: false, includeLocalSend: false)
     }
 
     static func beginSystemTeardown() {
@@ -117,12 +117,13 @@ enum FinderNewFileService {
         return ignored
     }
 
-    private static func publish(enabled: Bool) {
+    private static func publish(enabled: Bool, includeLocalSend: Bool) {
         if !enabled { cancelDestinationPanel() }
         let language = L10n.shared.language
         let strings = FeatureStrings.finderNewFile(language)
         let snapshot = FinderNewFileSnapshot(enabled: enabled, language: language.rawValue,
-            entries: enabled ? items.filter(\.isEnabled).map { $0.menuItem(strings) } : [])
+            entries: enabled ? items.filter(\.isEnabled).map { $0.menuItem(strings) } : [],
+            localSendTitle: includeLocalSend && LocalSendEntry.isEnabled ? LocalSendStrings.text(.sendViaLocalSend, language: language) : nil)
         do { try FinderNewFileExchange.publish(snapshot) }
         catch { AppLog.error(.finder, "Finder menu preferences could not be shared: \(AppLog.errorSummary(error))") }
     }
@@ -136,16 +137,29 @@ enum FinderNewFileService {
 
     /// Capture the OS sender synchronously, before leaving the Apple event.
     static func handleOpenURLs(_ urls: [URL]) {
-        guard !quitting, enabled else { return }
-        let requests = urls.compactMap { FinderNewFileRequest.decode($0) }
-        guard !requests.isEmpty else { return }
+        guard !quitting, !tearingDown else { return }
+        let send = urls.count == 1 && LocalSendEntry.isEnabled ? FinderLocalSendRequest.decode(urls[0]) : nil
+        let requests = enabled ? urls.compactMap { FinderNewFileRequest.decode($0) } : []
+        guard send != nil || !requests.isEmpty else { return }
         guard FinderNewFileSender.isEmbeddedExtension() else {
-            AppLog.error(.finder, "Finder New File rejected unauthenticated Apple event")
+            AppLog.error(.finder, "Finder rejected unauthenticated Apple event")
             return
         }
         // Register authenticated requests before a subsequent quit can close
         // admission. Only the small preflight runs in the Apple event callback.
         for request in requests { handle(request) }
+        guard let send, extensionEnabled, let ticket = io.ticket, replayGuard.accept(send) else { return }
+        io.enqueue({
+            io.isCurrent(ticket) ? send.localSources() : nil
+        }, completion: { sources in
+            guard !quitting, io.isCurrent(ticket), LocalSendEntry.isEnabled, extensionEnabled else { return }
+            guard let sources else {
+                AppLog.warning(.localSend, "finder selection unavailable", rateLimitKey: "finder-selection", interval: 5)
+                NSSound.beep()
+                return
+            }
+            MainActor.assumeIsolated { _ = LocalSendEntry.presentPanel(.files(sources)) }
+        })
     }
 
     private static func handle(_ request: FinderNewFileRequest) {

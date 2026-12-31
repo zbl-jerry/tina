@@ -91,6 +91,8 @@ enum NotchScreenEdgeClickTests {
         var statusItemOverlap = false
         var openings = 0, countdownOpenings = 0
         var opened: NotchModule?
+        var localSendOpenings = 0
+        func openLocalSend() { localSendOpenings += 1 }
         func openCountdownEvent() { countdownOpenings += 1; expanded = true }
         func settleNotificationHover() {}
         func dismissNotice() { notice = nil; departingNotice = nil; noticeExpanded = false }
@@ -232,6 +234,15 @@ enum NotchScreenEdgeClickTests {
         suite.expect(countdown.countdownOpenings == 1 && countdown.openings == 0,
                      "clicking the top edge over an event countdown opens on its event")
         countdown.removeScreenEdgeClickMonitors()
+        let transfer = Service()
+        transfer.compactActivity = .localSend
+        transfer.syncScreenEdgeClicks()
+        let transferPoint = CGPoint(x: transfer.geometry.screen.midX, y: transfer.geometry.screen.maxY)
+        transfer.handleScreenEdgeClick(.leftMouseDown, at: transferPoint, isNotchWindow: false)
+        transfer.handleScreenEdgeClick(.leftMouseUp, at: transferPoint, isNotchWindow: false)
+        suite.expect(transfer.localSendOpenings == 1 && transfer.openings == 0,
+                     "a top-edge click routes to the transfer panel")
+        transfer.removeScreenEdgeClickMonitors()
         // A capsule floats below the top edge; the menu bar above it still
         // opens it, and the capsule itself takes its own clicks.
         for (depth, opens) in [(CGFloat(0), true), (1.5, true), (2.5, true), (3.5, false)] {

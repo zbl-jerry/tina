@@ -732,6 +732,7 @@ struct SettingsView: View {
         case .usageStats: UsageStatsSettings()
         case .inputRemapping: InputRemapSettings()
         case .launchItems: LaunchItemsSettings()
+        case .localSend: LocalSendSettings()
         case .urlCleaner: URLCleanerSettings()
         case .cleaner: CleanerSettings()
         case .homebrew: HomebrewSettings()

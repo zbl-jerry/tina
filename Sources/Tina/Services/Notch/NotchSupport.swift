@@ -837,8 +837,21 @@ enum NotchMusicStripLayout {
     }
 }
 
+/// Only whole percentages cross into the island, including during a bidirectional transfer.
+struct NotchLocalSendProgress: Equatable {
+    var sending: Int?
+    var receiving: Int?
+
+    var count: Int { (sending == nil ? 0 : 1) + (receiving == nil ? 0 : 1) }
+
+    static func percent(_ transfer: LocalSendTransfer?, during state: LocalSendTransferState) -> Int? {
+        guard let transfer, transfer.state == state, transfer.progress.isFinite else { return nil }
+        return Int((min(1, max(0, transfer.progress)) * 100).rounded())
+    }
+}
+
 enum NotchCompactActivity: String, Identifiable {
-    case timer, watch, downloads, agents, calendar, music, keepAwake, pasteStack
+    case timer, watch, downloads, agents, calendar, music, keepAwake, pasteStack, localSend
 
     var id: String { rawValue }
 
@@ -851,14 +864,16 @@ enum NotchCompactActivity: String, Identifiable {
         case .calendar: return FeatureStrings.notchCalendar(language).title
         case .music: return FeatureStrings.notch(language).music
         case .keepAwake: return Strings.localized(language).keepAwakeTitle
+        case .localSend: return LocalSendStrings.text(.title, language: language)
         case .pasteStack: return FeatureStrings.clipboard(language).pasteStackTitle
         }
     }
 
     /// Keep Awake has no page of its own: its tile is on Controls. A paste
-    /// stack's cards come from the clipboard history.
-    var module: NotchModule {
+    /// stack's cards come from the clipboard history. LocalSend opens the app panel.
+    var module: NotchModule? {
         switch self {
+        case .localSend: return nil
         case .timer: return .timer
         case .watch: return .watch
         case .downloads: return .downloads
@@ -874,7 +889,7 @@ enum NotchCompactActivity: String, Identifiable {
         switch self {
         case .keepAwake: return NotchControlItem.keepAwake.symbol
         case .pasteStack: return NotchPasteStackSupport.symbol
-        default: return module.symbol
+        default: return module?.symbol ?? "arrow.up.arrow.down.circle"
         }
     }
 }
@@ -1837,11 +1852,12 @@ enum NotchSupport {
     /// follows the timer: the person started both and is waiting on them.
     static func compactActivities(timer: Bool, watch: Bool = false, downloads: Bool, agents: Bool,
                                   calendar: Bool, music: Bool, keepAwake: Bool = false,
-                                  pasteStack: Bool = false) -> [NotchCompactActivity] {
+                                  pasteStack: Bool = false, localSend: Bool = false) -> [NotchCompactActivity] {
         // A paste stack lasts only while the person pastes it, so it leads.
         let candidates: [(Bool, NotchCompactActivity)] = [
             (pasteStack, .pasteStack),
-            (timer, .timer), (watch, .watch), (downloads, .downloads), (agents, .agents),
+            (timer, .timer), (watch, .watch), (localSend, .localSend),
+            (downloads, .downloads), (agents, .agents),
             (calendar, .calendar), (music, .music), (keepAwake, .keepAwake)
         ]
         return candidates.compactMap { $0.0 ? $0.1 : nil }

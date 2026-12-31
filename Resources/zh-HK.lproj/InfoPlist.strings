@@ -14,12 +14,15 @@
 "NSCameraUsageDescription" = "Tina 只會在你開啟的預覽視窗中顯示相機畫面，讓你在通話前確認自己的狀態。不會錄製任何內容，也不會有任何資料離開你的 Mac。";
 
 /* macOS Downloads folder permission prompt. */
-"NSDownloadsFolderUsageDescription" = "Tina 檢查下載項目中的本機中繼資料，只檢視、整理或移至垃圾桶你選擇的已確認 WhatsApp 檔案。如果你將截圖儲存在這裡，清理功能亦會尋找被遺忘的截圖。";
+"NSDownloadsFolderUsageDescription" = "Tina 檢查下載項目中的本機中繼資料，只檢視、整理或移至垃圾桶你選擇的已確認 WhatsApp 檔案。如果你將截圖儲存在這裡，清理功能亦會尋找被遺忘的截圖。如選擇此資料夾，LocalSend 會將收到的檔案儲存在這裏。";
 
 /* macOS user-selected organizer destination prompts. */
-"NSDesktopFolderUsageDescription" = "Tina 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能亦會尋找被遺忘的截圖。";
-"NSDocumentsFolderUsageDescription" = "Tina 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能亦會尋找被遺忘的截圖。";
-"NSNetworkVolumesUsageDescription" = "Tina 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能亦會尋找被遺忘的截圖。";
-"NSRemovableVolumesUsageDescription" = "Tina 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能亦會尋找被遺忘的截圖。";
+"NSDesktopFolderUsageDescription" = "Tina 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能亦會尋找被遺忘的截圖。如選擇此資料夾，LocalSend 會將收到的檔案儲存在這裏。";
+"NSDocumentsFolderUsageDescription" = "Tina 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能亦會尋找被遺忘的截圖。如選擇此資料夾，LocalSend 會將收到的檔案儲存在這裏。";
+"NSNetworkVolumesUsageDescription" = "Tina 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能亦會尋找被遺忘的截圖。如選擇此資料夾，LocalSend 會將收到的檔案儲存在這裏。";
+"NSRemovableVolumesUsageDescription" = "Tina 會將已確認的 WhatsApp 下載項目整理到你明確選擇的目標資料夾。如果你將截圖儲存在這裡，清理功能亦會尋找被遺忘的截圖。如選擇此資料夾，LocalSend 會將收到的檔案儲存在這裏。";
 "NSCalendarsFullAccessUsageDescription" = "在螢幕頂部顯示即將到來的行程。日曆行程只會保留在這部 Mac 上。";
 "NSSpeechRecognitionUsageDescription" = "讓即時字幕在本機將 Mac 播放的聲音轉換成文字。";
+
+/* macOS Local Network permission prompt. */
+"NSLocalNetworkUsageDescription" = "Tina 只透過本機網絡尋找裝置、收發檔案和文字，毋須連接互聯網。";

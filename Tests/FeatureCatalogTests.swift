@@ -418,7 +418,7 @@ enum FeatureCatalogTests {
 
         // MARK: Features hub catalog
 
-        suite.expect(AppFeature.allCases.count == 98, "feature catalog has 98 features")
+        suite.expect(AppFeature.allCases.count == 99, "feature catalog has 99 features")
         suite.expect(Set(AppFeature.allCases.map(\.rawValue)).count == AppFeature.allCases.count,
                "feature ids are unique")
         suite.expect(AppFeature.allCases.map(\.rawValue) == [
@@ -427,7 +427,7 @@ enum FeatureCatalogTests {
             "linearScroll", "scrollSpeed", "mouseAcceleration", "mouseNavigation", "mouseButtonShortcuts",
             "middleClick", "mouseClickDebounce", "keyboardDebounce", "textSnippets", "layoutFix", "superKey",
             "autoInputSource", "quitWindowProtection", "clipboardHistory", "pastePlain", "finderCutPaste",
-            "finderRename", "finderNewFile", "shelf", "urlCleaner", "diskImageInstaller", "mixer", "soundOutputSwitcher",
+            "finderRename", "finderNewFile", "shelf", "urlCleaner", "diskImageInstaller", "localSend", "mixer", "soundOutputSwitcher",
             "audioPriority", "micMute", "musicBlock", "captions", "typingSounds", "keepAwake", "brightness", "extraBrightness",
             "nightWarmth", "bluetoothSleep", "chargeLimit", "quickLauncher", "quickToggles", "quitApps",
             "colorPicker", "screenOCR", "cleaningMode", "mediaTools", "cleaner", "uninstaller", "homebrew",
@@ -661,6 +661,22 @@ enum FeatureCatalogTests {
                 && (AppFeature.availabilityDefaults[AppFeature.notchMascot.availabilityKey] as? Bool) == false
                 && (AppFeature.availabilityDefaults[AppFeature.quitApps.availabilityKey] as? Bool) == false,
                "features added after the list was frozen wait on the Features page instead of installing themselves")
+        let localSend = AppFeature.localSend
+        suite.expect(!localSend.installedByDefault && localSend.group == .clipboardFiles
+                     && localSend.enabledKeys == [DefaultsKey.localSendEnabled]
+                     && localSend.energyProfile == .periodic
+                     && localSend.settingsDestination == FeatureSettingsDestination(.localSend)
+                     && FeatureVisibilitySupport.features(for: .localSend) == [.localSend],
+                     "LocalSend is opt-in with its own Files settings page")
+        let localSendSuite = "com.tina.tests.localsend.\(UUID().uuidString)"
+        if let defaults = UserDefaults(suiteName: localSendSuite) {
+            defer { defaults.removePersistentDomain(forName: localSendSuite) }
+            localSend.enableOnFirstInstall(in: defaults, savedValues: [:])
+            suite.expect(defaults.bool(forKey: DefaultsKey.localSendEnabled), "install enables LocalSend")
+            defaults.set(false, forKey: DefaultsKey.localSendEnabled)
+            localSend.enableOnFirstInstall(in: defaults, savedValues: [DefaultsKey.localSendEnabled: false])
+            suite.expect(!defaults.bool(forKey: DefaultsKey.localSendEnabled), "reinstall preserves a disabled choice")
+        }
         let linearScrollSuiteName = "com.tina.tests.linear-scroll-availability.\(UUID().uuidString)"
         if let linearDefaults = UserDefaults(suiteName: linearScrollSuiteName) {
             Defaults.migrateLinearScrollAvailability(in: linearDefaults)
@@ -779,7 +795,7 @@ enum FeatureCatalogTests {
         suite.expect(AppPermission.allCases.map(\.rawValue) == [
             "accessibility", "screenRecording", "fullDiskAccess", "filesAndFolders", "notifications",
             "automationFinder", "automationPlayback", "audioCapture", "speechRecognition",
-            "microphone", "camera", "appManagement", "calendar",
+            "microphone", "camera", "appManagement", "calendar", "localNetwork",
         ], "permission portal contains every supported permission")
         let onboardingViewSource = (try? String(
             contentsOfFile: "Sources/Tina/UI/Onboarding/OnboardingView.swift",
@@ -1844,6 +1860,17 @@ enum FeatureCatalogTests {
                               DefaultsKey.whatsAppOrganizerEnabled,
                               DefaultsKey.whatsAppDownloadsNotify]) == [.cleaner],
                "the experimental WhatsApp organizer can offer an undo notification")
+        suite.expect(AppFeature.localSend.permissions == [.localNetwork, .filesAndFolders, .notifications]
+                     && AppFeature.localSend.onboardingPermissions.isEmpty
+                     && !AppFeature.localSend.monitorsPermissionChanges,
+                     "LocalSend explains permissions on demand without polling")
+        for permission in AppFeature.localSend.permissions {
+            let enabled: Set<String> = [DefaultsKey.localSendEnabled]
+            suite.expect(activeSet(permission, on: enabled).contains(.localSend)
+                         && !activeSet(permission).contains(.localSend)
+                         && !activeSet(permission, available: [], on: enabled).contains(.localSend),
+                         "LocalSend only uses \(permission) when installed and enabled")
+        }
         suite.expect(activeSet(.filesAndFolders) == [],
                "WhatsApp Downloads folder access stays unused until that cleaner is turned on")
         suite.expect(activeSet(.filesAndFolders, on: [DefaultsKey.whatsAppDownloadsEnabled]) == [.cleaner],

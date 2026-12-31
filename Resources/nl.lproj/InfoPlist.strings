@@ -14,12 +14,15 @@
 "NSCameraUsageDescription" = "Tina toont je camera alleen in het voorvertoningsvenster dat je opent, zodat je vóór een gesprek kunt zien hoe je eruitziet. Er wordt niets opgenomen en niets verlaat je Mac.";
 
 /* macOS Downloads folder permission prompt. */
-"NSDownloadsFolderUsageDescription" = "Tina controleert lokale metagegevens in Downloads om alleen bevestigde WhatsApp-bestanden die je kiest te bekijken, te ordenen of naar de prullenmand te verplaatsen. De opruimfunctie zoekt hier ook naar vergeten schermafbeeldingen als je die hier bewaart.";
+"NSDownloadsFolderUsageDescription" = "Tina controleert lokale metagegevens in Downloads om alleen bevestigde WhatsApp-bestanden die je kiest te bekijken, te ordenen of naar de prullenmand te verplaatsen. De opruimfunctie zoekt hier ook naar vergeten schermafbeeldingen als je die hier bewaart. LocalSend bewaart ontvangen bestanden hier als je deze map kiest.";
 
 /* macOS user-selected organizer destination prompts. */
-"NSDesktopFolderUsageDescription" = "Tina ordent bevestigde WhatsApp-downloads in een doelmap die je uitdrukkelijk kiest. De opruimfunctie zoekt hier ook naar vergeten schermafbeeldingen als je die hier bewaart.";
-"NSDocumentsFolderUsageDescription" = "Tina ordent bevestigde WhatsApp-downloads in een doelmap die je uitdrukkelijk kiest. De opruimfunctie zoekt hier ook naar vergeten schermafbeeldingen als je die hier bewaart.";
-"NSNetworkVolumesUsageDescription" = "Tina ordent bevestigde WhatsApp-downloads in een doelmap die je uitdrukkelijk kiest. De opruimfunctie zoekt hier ook naar vergeten schermafbeeldingen als je die hier bewaart.";
-"NSRemovableVolumesUsageDescription" = "Tina ordent bevestigde WhatsApp-downloads in een doelmap die je uitdrukkelijk kiest. De opruimfunctie zoekt hier ook naar vergeten schermafbeeldingen als je die hier bewaart.";
+"NSDesktopFolderUsageDescription" = "Tina ordent bevestigde WhatsApp-downloads in een doelmap die je uitdrukkelijk kiest. De opruimfunctie zoekt hier ook naar vergeten schermafbeeldingen als je die hier bewaart. LocalSend bewaart ontvangen bestanden hier als je deze map kiest.";
+"NSDocumentsFolderUsageDescription" = "Tina ordent bevestigde WhatsApp-downloads in een doelmap die je uitdrukkelijk kiest. De opruimfunctie zoekt hier ook naar vergeten schermafbeeldingen als je die hier bewaart. LocalSend bewaart ontvangen bestanden hier als je deze map kiest.";
+"NSNetworkVolumesUsageDescription" = "Tina ordent bevestigde WhatsApp-downloads in een doelmap die je uitdrukkelijk kiest. De opruimfunctie zoekt hier ook naar vergeten schermafbeeldingen als je die hier bewaart. LocalSend bewaart ontvangen bestanden hier als je deze map kiest.";
+"NSRemovableVolumesUsageDescription" = "Tina ordent bevestigde WhatsApp-downloads in een doelmap die je uitdrukkelijk kiest. De opruimfunctie zoekt hier ook naar vergeten schermafbeeldingen als je die hier bewaart. LocalSend bewaart ontvangen bestanden hier als je deze map kiest.";
 "NSCalendarsFullAccessUsageDescription" = "Toon je komende afspraken in de inkeping. Agenda-afspraken blijven op deze Mac.";
 "NSSpeechRecognitionUsageDescription" = "Tina zet het geluid van je Mac met lokale spraakherkenning om in live ondertitels. Audio en transcripties blijven op deze Mac.";
+
+/* macOS Local Network permission prompt. */
+"NSLocalNetworkUsageDescription" = "Tina vindt apparaten op het lokale netwerk en wisselt bestanden en tekst uit zonder internetverbinding.";

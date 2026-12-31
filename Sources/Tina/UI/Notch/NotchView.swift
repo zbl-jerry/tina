@@ -240,6 +240,9 @@ struct NotchView: View {
             case .calendar: NotchCapsuleCalendarStrip(service: service, size: size)
             case .music: NotchCapsuleMusicStrip(service: service, size: size, interactive: true)
             case .keepAwake: NotchCapsuleKeepAwakeStrip(service: service, size: size)
+            case .localSend:
+                NotchLocalSendStrip(activity: service.localSendActivity, geometry: service.geometry, capsuleSize: size,
+                                    open: service.openLocalSend)
             case .pasteStack: NotchCapsulePasteStackStrip(service: service, size: size)
             }
         } else {
@@ -255,6 +258,9 @@ struct NotchView: View {
             case .calendar: NotchCalendarStrip(service: service, displayGeometry: geometry)
             case .music: NotchMusicStrip(service: service, displayGeometry: geometry, interactive: true)
             case .keepAwake: NotchKeepAwakeStrip(service: service, displayGeometry: geometry)
+            case .localSend:
+                NotchLocalSendStrip(activity: service.localSendActivity, geometry: geometry,
+                                    open: service.openLocalSend)
             case .pasteStack: NotchPasteStackStrip(service: service, displayGeometry: geometry)
             }
         }
@@ -514,6 +520,7 @@ struct NotchView: View {
 
     private var navigationTitle: String {
         let destination = service.reopeningDestination
+        if destination.localSend { return LocalSendStrings.text(.title, language: l10n.language) }
         return destination.appPanel || destination.sections
             ? text.sectionsTitle : destination.module.title(l10n.language)
     }

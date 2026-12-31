@@ -23,6 +23,7 @@ final class ScreenshotQuickPreviewController {
         case edit
         case pin
         case export
+        case localSend
         case copy
         case save
         case saveAndCopy
@@ -584,6 +585,7 @@ private struct ScreenshotQuickPreviewView: View {
         view.actionsOnly = true
         return view
     }
+    @AppStorage(DefaultsKey.localSendEnabled) private var localSendEnabled = false
     @AppStorage(DefaultsKey.screenshotSharingEnabled) private var sharingEnabled = true
 
     var body: some View {
@@ -687,7 +689,6 @@ private struct ScreenshotQuickPreviewView: View {
             thumbnailButton(symbol: "pin", title: strings.pinButton) { perform(.pin) }
                 .disabled(model.disabledActions.contains(.pin))
         }
-        .padding(6)
     }
 
     private func thumbnailButton(symbol: String,
@@ -738,7 +739,15 @@ private struct ScreenshotQuickPreviewView: View {
                 // The floating action row already fills its fixed width in
                 // longer languages, so Copy text, share and pin ride on the
                 // thumbnail there instead of squeezing Save, Copy and Edit.
-                if !embedded { thumbnailButtons }
+                HStack(spacing: 5) {
+                    if localSendEnabled, featureRuntime.isAvailable(.localSend) {
+                        thumbnailButton(symbol: "paperplane", title: LocalSendStrings.text(.sendViaLocalSend)) {
+                            perform(.localSend)
+                        }
+                    }
+                    if !embedded { thumbnailButtons }
+                }
+                .padding(6)
             }
 
             if let record = model.sharedRecord {

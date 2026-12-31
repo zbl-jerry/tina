@@ -335,6 +335,7 @@ final class FeatureRuntime: ObservableObject {
             TextSnippetService.shared.syncWithPreferences()
             SnippetLibraryService.shared.syncWithPreferences()
         },
+        .localSend: { LocalSendService.shared.syncWithPreferences() },
         .clipboardHistory: {
             ClipboardHistoryService.shared.syncWithPreferences()
             // Auto clear rides the clipboard feature's availability but not its

@@ -34,6 +34,8 @@ struct ScreenshotEditorView: View {
     @AppStorage(DefaultsKey.screenshotToolShortcuts) private var bindingsRaw = ""
     @AppStorage(DefaultsKey.screenshotToolShortcutsEnabled) private var toolShortcutsEnabled = true
     @AppStorage(DefaultsKey.screenshotSharingEnabled) private var sharingEnabled = true
+    @AppStorage(DefaultsKey.localSendEnabled) private var localSendEnabled = false
+    @AppStorage(AppFeature.localSend.availabilityKey) private var localSendAvailable = false
     @AppStorage(DefaultsKey.shelfEnabled) private var shelfEnabled = false
     @AppStorage(AppFeature.shelf.availabilityKey) private var shelfAvailable = false
 
@@ -936,6 +938,14 @@ struct ScreenshotEditorView: View {
                 Button(strings.saveAsButton) {
                     commitEditingTextIfNeeded()
                     controller.saveAs()
+                }
+                if localSendEnabled, localSendAvailable {
+                    Button(LocalSendStrings.text(.sendViaLocalSend, language: l10n.language)) {
+                        ScreenshotService.presentLocalSend {
+                            commitEditingTextIfNeeded()
+                            return model.exportImage()
+                        }
+                    }
                 }
                 if shelfEnabled, shelfAvailable {
                     Button(strings.addToShelfButton) {

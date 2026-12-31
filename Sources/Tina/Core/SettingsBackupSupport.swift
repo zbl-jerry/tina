@@ -134,6 +134,9 @@ enum SettingsBackupSupport {
     /// out by construction (they are not preference keys), listed here only
     /// when they would otherwise slip in through the registered set.
     static let machineStateKeys: Set<String> = [
+        DefaultsKey.localSendSaveFolderPath, DefaultsKey.localSendPINEnabled,
+        DefaultsKey.localSendUseHTTP, DefaultsKey.localSendHTTPDeviceID, DefaultsKey.localSendHTTPManualDevices,
+        DefaultsKey.localSendManualDevices, DefaultsKey.localSendLastPort,
         DefaultsKey.captionsOverlayX, DefaultsKey.captionsOverlayY,
         // Account labels are meaningless without their Keychain secrets, which
         // a settings file cannot carry.
@@ -300,7 +303,13 @@ enum SettingsBackupSupport {
               let settings = payload[settingsKey] as? [String: Any]
         else { return nil }
         let allowed = exportKeys()
-        let filtered = settings.filter { allowed.contains($0.key) && valueLooksRight($0.key, $0.value) }
+        var filtered = settings.filter { allowed.contains($0.key) && valueLooksRight($0.key, $0.value) }
+        if let name = filtered[DefaultsKey.localSendDeviceName] as? String {
+            filtered[DefaultsKey.localSendDeviceName] = LocalSendSupport.deviceName(name)
+        }
+        if let policy = filtered[DefaultsKey.localSendReceivePolicy] as? String, policy != "trustedAutoAccept" {
+            filtered[DefaultsKey.localSendReceivePolicy] = "confirm"
+        }
         let exceptions = portableAppLists(portableMouseExceptions(portableMediaSettings(filtered)))
         let pins = portablePinnedSettings(exceptions)
         return portableNotchDisplay(portableDockPreviewRules(portableThumbnailPauseLists(pins)))

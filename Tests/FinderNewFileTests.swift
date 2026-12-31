@@ -12,6 +12,7 @@ enum FinderNewFileTests {
         checkIO(suite)
         checkIsolatedMainRunLoop(suite)
         checkQueuedCreation(suite)
+        checkLocalSend(suite)
         checkMenuDestination(suite)
         checkMenuImages(suite)
         checkVolumeWatcherStartup(suite)
@@ -266,6 +267,55 @@ enum FinderNewFileTests {
         } catch {
             suite.expect(false, "new file fixture failed: \(error)")
         }
+    }
+
+    private static func checkLocalSend(_ suite: TestSuite) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let file = folder.appendingPathComponent("a # + 你好.txt", isDirectory: false)
+        let selection = [file, folder]
+        var snapshot = FinderNewFileSnapshot(enabled: false, language: "en", entries: [])
+        func menu(_ kind: FIMenuKind) -> [URL]? {
+            FinderNewFileExtension.localSendSelection(for: kind, snapshot: snapshot, selection: selection)
+        }
+        suite.expect(menu(.contextualMenuForItems) == nil, "old or disabled snapshot hides LocalSend")
+        snapshot.localSendTitle = "Send via LocalSend"
+        suite.expect(menu(.contextualMenuForItems) == selection, "LocalSend works independently of New File")
+        suite.expect(menu(.toolbarItemMenu) == nil && menu(.contextualMenuForContainer) == nil
+                     && menu(.contextualMenuForSidebar) == nil, "LocalSend needs an explicit item selection")
+        let create = FinderNewFileRequest(kind: .text, directory: folder)
+        suite.expect(create.url.flatMap { FinderNewFileRequest.decode($0) } == create
+                     && create.url.flatMap { FinderLocalSendRequest.decode($0) } == nil,
+                     "New File still round trips independently of LocalSend")
+        let request = FinderLocalSendRequest(files: selection)
+        guard let url = request.url else { suite.expect(false, "encode Finder selection"); return }
+        suite.expect(FinderLocalSendRequest.decode(url) == request && FinderNewFileRequest.decode(url) == nil,
+                     "ordered multi-selection round trips on a distinct route")
+        suite.expect(FinderLocalSendRequest.decode(URL(string: url.absoluteString + "&other=1")!) == nil
+                     && FinderLocalSendRequest.decode(url, now: request.createdAt.addingTimeInterval(61)) == nil
+                     && FinderLocalSendRequest.decode(url, now: request.createdAt.addingTimeInterval(-3)) == nil,
+                     "reject extra fields, expired and future requests")
+        var replay = FinderNewFileReplayGuard()
+        suite.expect(replay.accept(request) && !replay.accept(request), "Finder draft request is single use")
+        for invalid in ["https://example.org/x", "file://remote/x", "file:///", "file:///a/../b",
+                        "file:///x%00y", "file:///x%2Fy", "file:///a?query", "file:///x#fragment"] {
+            let mixed = FinderLocalSendRequest(files: [file, URL(string: invalid)!])
+            suite.expect(mixed.url == nil && !replay.accept(mixed), "one unsafe item rejects the entire selection")
+        }
+        let many = (0...100).map { URL(fileURLWithPath: "/item-\($0)", isDirectory: false) }
+        let large = (0...20).map { URL(fileURLWithPath: "/\($0)" + String(repeating: "x", count: 800), isDirectory: false) }
+        suite.expect(FinderLocalSendRequest(files: []).url == nil && FinderLocalSendRequest(files: [file, file]).url == nil
+                     && FinderLocalSendRequest(files: many).url == nil && FinderLocalSendRequest(files: large).url == nil,
+                     "empty, duplicate and oversized selections never become partial drafts")
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            suite.expect(request.localSources() == nil, "missing file rejects the entire selection")
+            try Data().write(to: file)
+            suite.expect(request.localSources()?.map(\.url) == selection, "local files and folders pass metadata checks together")
+            let link = folder.appendingPathComponent("link")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
+            suite.expect(FinderLocalSendRequest(files: [file, link]).localSources() == nil, "reject symbolic links")
+        } catch { suite.expect(false, "could not prepare Finder selection fixture") }
     }
 
     private static func checkMenuDestination(_ suite: TestSuite) {

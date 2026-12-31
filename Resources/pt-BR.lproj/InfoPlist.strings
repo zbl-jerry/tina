@@ -14,12 +14,15 @@
 "NSCameraUsageDescription" = "O Tina mostra sua câmera apenas na janela de prévia que você abre, para conferir como você está antes de uma chamada. Nada é gravado nem sai do seu Mac.";
 
 /* macOS Downloads folder permission prompt. */
-"NSDownloadsFolderUsageDescription" = "O Tina consulta metadados locais em Downloads para revisar, organizar ou mover para a Lixeira apenas os arquivos confirmados do WhatsApp que você escolher. A Limpeza também procura capturas de tela esquecidas quando você as salva aqui.";
+"NSDownloadsFolderUsageDescription" = "O Tina consulta metadados locais em Downloads para revisar, organizar ou mover para a Lixeira apenas os arquivos confirmados do WhatsApp que você escolher. A Limpeza também procura capturas de tela esquecidas quando você as salva aqui. O LocalSend salva aqui os arquivos recebidos se você escolher esta pasta.";
 
 /* macOS user-selected organizer destination prompts. */
-"NSDesktopFolderUsageDescription" = "O Tina organiza downloads confirmados do WhatsApp em uma pasta de destino escolhida explicitamente por você. A Limpeza também procura capturas de tela esquecidas quando você as salva aqui.";
-"NSDocumentsFolderUsageDescription" = "O Tina organiza downloads confirmados do WhatsApp em uma pasta de destino escolhida explicitamente por você. A Limpeza também procura capturas de tela esquecidas quando você as salva aqui.";
-"NSNetworkVolumesUsageDescription" = "O Tina organiza downloads confirmados do WhatsApp em uma pasta de destino escolhida explicitamente por você. A Limpeza também procura capturas de tela esquecidas quando você as salva aqui.";
-"NSRemovableVolumesUsageDescription" = "O Tina organiza downloads confirmados do WhatsApp em uma pasta de destino escolhida explicitamente por você. A Limpeza também procura capturas de tela esquecidas quando você as salva aqui.";
+"NSDesktopFolderUsageDescription" = "O Tina organiza downloads confirmados do WhatsApp em uma pasta de destino escolhida explicitamente por você. A Limpeza também procura capturas de tela esquecidas quando você as salva aqui. O LocalSend salva aqui os arquivos recebidos se você escolher esta pasta.";
+"NSDocumentsFolderUsageDescription" = "O Tina organiza downloads confirmados do WhatsApp em uma pasta de destino escolhida explicitamente por você. A Limpeza também procura capturas de tela esquecidas quando você as salva aqui. O LocalSend salva aqui os arquivos recebidos se você escolher esta pasta.";
+"NSNetworkVolumesUsageDescription" = "O Tina organiza downloads confirmados do WhatsApp em uma pasta de destino escolhida explicitamente por você. A Limpeza também procura capturas de tela esquecidas quando você as salva aqui. O LocalSend salva aqui os arquivos recebidos se você escolher esta pasta.";
+"NSRemovableVolumesUsageDescription" = "O Tina organiza downloads confirmados do WhatsApp em uma pasta de destino escolhida explicitamente por você. A Limpeza também procura capturas de tela esquecidas quando você as salva aqui. O LocalSend salva aqui os arquivos recebidos se você escolher esta pasta.";
 "NSCalendarsFullAccessUsageDescription" = "Mostra seus próximos compromissos na parte superior da tela. Os eventos do calendário ficam neste Mac.";
 "NSSpeechRecognitionUsageDescription" = "Permite que as legendas ao vivo transformem o som do Mac em texto, com reconhecimento neste Mac.";
+
+/* macOS Local Network permission prompt. */
+"NSLocalNetworkUsageDescription" = "A Tina encontra dispositivos na rede local e troca arquivos e texto sem se conectar à internet.";

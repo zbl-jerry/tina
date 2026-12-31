@@ -1253,7 +1253,7 @@ enum SettingsFeatureTests {
             isAvailable: { _ in true })
         let fullV3Items = fullV3Sections.flatMap(\.items)
         suite.expect(fullV3Items.count == 17 && fullV3Sections.count == 4,
-                     "full 98-feature install collapses into 17 V3 sidebar rows across 4 sections (got \(fullV3Items.count) rows / \(fullV3Sections.count) sections)")
+                     "full feature install collapses into 17 V3 sidebar rows across 4 sections (got \(fullV3Items.count) rows / \(fullV3Sections.count) sections)")
 
         let essentialSet = FeaturePreset.essential.features
         let essentialV3Sections = SettingsNavigationSupport.v3SidebarSections(
@@ -1291,6 +1291,9 @@ enum SettingsFeatureTests {
 
         // Pinning lifecycle: toggle, dedupe, 8-item cap, reorder, unavailable filtering
         var pins: [String] = []
+        suite.expect(SettingsPin(storageValue: "page:localSend") == .page(.localSend)
+                     && SettingsDomainCatalog.filesPages.contains(.localSend),
+                     "LocalSend has a stable pinnable Files destination")
         let hostsPin = SettingsPin.page(.hostsProfiles)
         let toggleIn = SettingsPinSupport.toggle(hostsPin, in: pins)
         suite.expect(toggleIn.added && !toggleIn.limitReached && toggleIn.pins == [hostsPin.storageValue],

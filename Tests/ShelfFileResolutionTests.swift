@@ -172,6 +172,39 @@ enum ShelfFileResolutionTests {
                      "a document saved in place keeps its title and a renamed one takes the new name")
     }
 
+    private static func localSendFiles(_ suite: TestSuite, in root: URL) throws {
+        let first = root.appendingPathComponent("first.txt")
+        let moved = root.appendingPathComponent("renamed.txt")
+        let second = root.appendingPathComponent("second.txt")
+        try Data().write(to: first)
+        try Data().write(to: second)
+        let result = ShelfFileResolution.resolve([first, second].map {
+            .init(id: UUID(), url: $0)
+        }, bindMenuFiles: true)
+        var current = true
+        let files = ShelfMenuFiles(result, isCurrent: { current })
+        func targets() -> [URL] {
+            ShelfMenuFiles.localSendSources(from: files.currentReferences, expectedCount: 2).map(\.url)
+        }
+        let staged = ShelfMenuFiles.localSendSources(from: Array(files.currentReferences.prefix(1)), expectedCount: 1)
+        suite.expect(staged.first?.url.lastPathComponent == first.lastPathComponent, "LocalSend accepts a single bound file")
+        try FileManager.default.moveItem(at: first, to: moved)
+        try Data().write(to: first)
+        do {
+            _ = try LocalSendOutgoingFile.prepare(.files(staged), cancelled: { false }, progress: { _ in })
+            suite.expect(false, "a replaced Shelf selection cannot be uploaded")
+        } catch LocalSendFailure.sourceChanged {
+            suite.expect(true, "the Shelf handoff preserves identity across path reuse")
+        }
+        suite.expect(targets().map(\.lastPathComponent) == [moved.lastPathComponent, second.lastPathComponent],
+                     "LocalSend keeps group order and follows the original file past path reuse")
+        current = false
+        suite.expect(targets().isEmpty, "a retired menu cannot stage a LocalSend draft")
+        current = true
+        try FileManager.default.removeItem(at: second)
+        suite.expect(targets().isEmpty, "a missing member prevents a partial LocalSend draft")
+    }
+
     static func run(_ suite: TestSuite) {
         suite.expect(AppLanguage.allCases.allSatisfy { !ShelfReplacementStrings.question($0).isEmpty },
                      "each app language has a confirmation for an unverified replacement")
@@ -187,6 +220,9 @@ enum ShelfFileResolutionTests {
             try Data("package content".utf8).write(to: inside)
             try Data("ordinary file".utf8).write(to: plain)
             try Data("doomed".utf8).write(to: doomed)
+            let sendFolder = root.appendingPathComponent("LocalSend", isDirectory: true)
+            try fm.createDirectory(at: sendFolder, withIntermediateDirectories: true)
+            try localSendFiles(suite, in: sendFolder)
         } catch {
             suite.expect(false, "shelf resolution fixture could not be created: \(error)")
             return

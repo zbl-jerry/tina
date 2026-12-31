@@ -20,7 +20,7 @@ enum AppFeature: String, CaseIterable {
          mouseClickDebounce, keyboardDebounce, textSnippets, layoutFix, superKey, autoInputSource, quitWindowProtection
     // Clipboard and files
     case clipboardHistory, pastePlain, finderCutPaste, finderRename, finderNewFile, shelf, urlCleaner,
-         diskImageInstaller
+         diskImageInstaller, localSend
     // Sound
     case mixer, soundOutputSwitcher, audioPriority, micMute, musicBlock, captions, typingSounds
     // Energy and display
@@ -47,7 +47,7 @@ enum FeatureGroup: String, CaseIterable {
 enum AppPermission: String, CaseIterable {
     case accessibility, screenRecording, fullDiskAccess, filesAndFolders, notifications,
          automationFinder, automationPlayback, audioCapture, speechRecognition, microphone, camera,
-         appManagement, calendar
+         appManagement, calendar, localNetwork
 }
 
 enum PermissionPollingSupport {
@@ -89,7 +89,7 @@ extension AppFeature {
              .notchMascot, .launchpad, .nightWarmth, .autoInputSource, .totpAuthenticator, .macSettings, .finderNewFile, .launchItems, .inputRemapping, .usageStats, .appRepair, .automation,
              // Speech Recognition has no cheap poll; the portal refreshes it
              // when it appears, and the service asks at start.
-             .captions, .menuBarOrganizer:
+             .captions, .menuBarOrganizer, .localSend:
             return false
         default:
             return true
@@ -115,7 +115,7 @@ extension AppFeature {
              .quitWindowProtection, .mouseClickDebounce:
             return .mouseKeyboard
         case .clipboardHistory, .pastePlain, .finderCutPaste, .finderRename, .finderNewFile, .shelf, .urlCleaner,
-             .diskImageInstaller:
+             .diskImageInstaller, .localSend:
             return .clipboardFiles
         case .mixer, .soundOutputSwitcher, .audioPriority, .micMute, .musicBlock, .captions, .typingSounds:
             return .sound
@@ -166,6 +166,7 @@ extension AppFeature {
             ).systemImage
         case .mouseClickDebounce: return "cursorarrow.click"
         case .quitWindowProtection: return "shield.lefthalf.filled"
+        case .localSend: return "arrow.left.arrow.right.circle"
         case .clipboardHistory: return "doc.on.clipboard"
         case .pastePlain: return "doc.plaintext"
         case .finderCutPaste: return "scissors"
@@ -319,6 +320,7 @@ extension AppFeature {
         case .notchMascot: return [DefaultsKey.notchMascotEnabled]
         case .notch: return [DefaultsKey.notchEnabled]
         case .radialMenu: return [DefaultsKey.radialMenuEnabled]
+        case .localSend: return [DefaultsKey.localSendEnabled]
         case .clipboardHistory: return [DefaultsKey.clipboardHistoryEnabled]
         case .pastePlain: return [DefaultsKey.pastePlainEnabled]
         case .finderCutPaste: return [DefaultsKey.finderCutPasteEnabled,
@@ -421,6 +423,7 @@ extension AppFeature {
         case .finderRename: return [.accessibility]
         // Finder extension approval is handled in its settings section; file
         // access is contextual and macOS enforces it for the selected folder.
+        case .localSend: return [.localNetwork, .filesAndFolders, .notifications]
         case .finderNewFile: return [.filesAndFolders]
         // Only emptying the Trash asks the Finder; every other quick toggle
         // (dark mode included) works without a permission.
@@ -560,7 +563,7 @@ extension AppFeature {
              .wallpaper, .killProcess, .portManager, .hostsProfiles, .totpAuthenticator,
              .fanControl, .notchMascot, .spacesOrder, .quitApps,
              .layoutFix, .launchpad, .nightWarmth, .chargeLimit, .autoInputSource, .macSettings, .finderNewFile, .launchItems, .inputRemapping, .usageStats, .appRepair, .automation,
-             .windowPinning, .captions, .typingSounds, .menuBarOrganizer:
+             .windowPinning, .captions, .typingSounds, .menuBarOrganizer, .localSend:
             return false
         }
     }
@@ -700,6 +703,7 @@ extension AppPermission {
         case .accessibility: return "accessibility"
         case .screenRecording: return "rectangle.dashed.badge.record"
         case .fullDiskAccess: return "externaldrive.badge.person.crop"
+        case .localNetwork: return "network"
         case .filesAndFolders: return "folder.badge.person.crop"
         case .notifications: return "bell.badge"
         case .automationFinder, .automationPlayback: return "gearshape.2"

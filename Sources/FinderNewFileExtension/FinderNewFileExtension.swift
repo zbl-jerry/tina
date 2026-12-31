@@ -7,10 +7,9 @@ import notify
 
 @objc(FinderNewFileExtension)
 final class FinderNewFileExtension: FIFinderSync {
-    private struct Action {
-        let id: UUID
-        // Finder can omit the toolbar's target in a File Provider folder.
-        let directory: URL?
+    private enum Action {
+        case create(UUID, URL?)
+        case localSend([URL])
     }
 
     // Finder serializes menu items. Tags survive; representedObject may not.
@@ -40,13 +39,15 @@ final class FinderNewFileExtension: FIFinderSync {
 
     override func menu(for menuKind: FIMenuKind) -> NSMenu? {
         let controller = FIFinderSyncController.default()
-        guard let snapshot = FinderNewFileExchange.snapshot(), snapshot.enabled, !snapshot.entries.isEmpty else { return nil }
+        guard let snapshot = FinderNewFileExchange.snapshot() else { return nil }
+        let newFile = snapshot.enabled && !snapshot.entries.isEmpty
+        guard newFile || (menuKind == .contextualMenuForItems && snapshot.localSendTitle != nil) else { return nil }
+        let selection = menuKind == .contextualMenuForItems ? controller.selectedItemURLs() : nil
         let directory = Self.destination(for: menuKind, snapshot: snapshot,
-                                         target: controller.targetedURL,
-                                         selection: controller.selectedItemURLs)
-        if menuKind != .toolbarItemMenu {
-            guard let directory, FinderNewFileRequest.isLocalDirectoryURL(directory) else { return nil }
-        }
+                                         target: controller.targetedURL, selection: { selection })
+        let canCreate = newFile && (menuKind == .toolbarItemMenu || directory.map(FinderNewFileRequest.isLocalDirectoryURL) == true)
+        let send = Self.localSendSelection(for: menuKind, snapshot: snapshot, selection: selection)
+        guard canCreate || send != nil else { return nil }
         let strings = FinderNewFileStrings.localized(snapshot.language)
         // Finder owns this menu and follows the Mac's appearance, not the
         // app's own light/dark preference. Finder also re-encodes extension
@@ -56,23 +57,40 @@ final class FinderNewFileExtension: FIFinderSync {
             .bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         if actions.count > 256 { actions.removeAll() }
         let submenu = NSMenu()
-        for entry in snapshot.entries {
+        for entry in snapshot.entries where canCreate {
             guard nextTag < Int.max else { break }
             let item = NSMenuItem(title: entry.title, action: #selector(create(_:)), keyEquivalent: "")
             item.image = Self.menuImage(entry.symbol, dark: dark)
             item.target = self
             item.tag = nextTag
-            actions[nextTag] = Action(id: entry.id, directory: directory)
+            actions[nextTag] = .create(entry.id, directory)
             nextTag += 1
             submenu.addItem(item)
         }
         if menuKind == .toolbarItemMenu { return submenu }
         let menu = NSMenu()
-        let parent = NSMenuItem(title: strings.title, action: nil, keyEquivalent: "")
-        parent.image = Self.menuImage("doc.badge.plus", dark: dark)
-        parent.submenu = submenu
-        menu.addItem(parent)
+        if canCreate {
+            let parent = NSMenuItem(title: strings.title, action: nil, keyEquivalent: "")
+            parent.image = Self.menuImage("doc.badge.plus", dark: dark)
+            parent.submenu = submenu
+            menu.addItem(parent)
+        }
+        if let send, let title = snapshot.localSendTitle, nextTag < Int.max {
+            let item = NSMenuItem(title: title, action: #selector(sendViaLocalSend(_:)), keyEquivalent: "")
+            item.image = Self.menuImage("paperplane", dark: dark)
+            item.target = self
+            item.tag = nextTag
+            actions[nextTag] = .localSend(send)
+            nextTag += 1
+            menu.addItem(item)
+        }
         return menu
+    }
+
+    static func localSendSelection(for kind: FIMenuKind, snapshot: FinderNewFileSnapshot, selection: [URL]?) -> [URL]? {
+        guard kind == .contextualMenuForItems, snapshot.localSendTitle != nil,
+              let selection, FinderLocalSendRequest(files: selection).url != nil else { return nil }
+        return selection
     }
 
     /// Finder stops honoring `isTemplate` when it re-encodes extension menu
@@ -111,18 +129,26 @@ final class FinderNewFileExtension: FIFinderSync {
     }
 
     @objc private func create(_ item: NSMenuItem) {
-        guard let action = actions.removeValue(forKey: item.tag) else { return }
+        guard case let .create(id, directory)? = actions.removeValue(forKey: item.tag) else { return }
         guard let snapshot = FinderNewFileExchange.snapshot(), snapshot.enabled,
-              snapshot.entries.contains(where: { $0.id == action.id }) else { return }
+              snapshot.entries.contains(where: { $0.id == id }) else { return }
         let request: FinderNewFileRequest
-        if let directory = action.directory {
-            request = FinderNewFileRequest(customID: action.id, directory: directory)
+        if let directory {
+            request = FinderNewFileRequest(customID: id, directory: directory)
         } else {
-            request = FinderNewFileRequest(choosingDirectoryFor: action.id)
+            request = FinderNewFileRequest(choosingDirectoryFor: id)
         }
-        guard request.isValid() else { return }
-        guard let url = request.url else { return }
+        if let url = request.url { openHost(url) }
+    }
 
+    @objc private func sendViaLocalSend(_ item: NSMenuItem) {
+        guard case let .localSend(files)? = actions.removeValue(forKey: item.tag),
+              FinderNewFileExchange.snapshot()?.localSendTitle != nil,
+              let url = FinderLocalSendRequest(files: files).url else { return }
+        openHost(url)
+    }
+
+    private func openHost(_ url: URL) {
         let appURL = Bundle.main.bundleURL.deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent()
         guard appURL.pathExtension == "app" else { return }
@@ -131,7 +157,7 @@ final class FinderNewFileExtension: FIFinderSync {
         configuration.addsToRecentItems = false
         configuration.promptsUserIfNeeded = false
         NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: configuration) { _, error in
-            if let error { NSLog("Tina Finder action could not open its host: %@", error.localizedDescription) }
+            if error != nil { NSLog("Tina Finder action could not open its host") }
         }
     }
 }

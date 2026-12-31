@@ -95,6 +95,7 @@ enum NotchMusicVisibilityTests {
         var downloadName: String?
         var hasAgentActivity = false
         var hasKeepAwakeActivity = false
+        var hasLocalSendActivity = false
         var hasPasteStackActivity = false
         var pasteStackCount = 0
         var awaitsTrackNotice = false

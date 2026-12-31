@@ -62,6 +62,7 @@ struct MetricsTests {
             ("scroll-speed", { ScrollSpeedTests.run(suite) }),
             ("per-app-scroll", { PerAppScrollTests.run(suite) }),
             ("linear-scroll", { LinearScrollTapTests.run(suite) }),
+            ("localsend", { LocalSendTests.run(suite) }),
             ("preferences", {
                 PreferencesFeatureTests.run(suite)
                 DefaultsChangeObserverTests.run(suite)
@@ -284,6 +285,7 @@ struct MetricsTests {
                 AppUpdateRulesContract.run(suite)
             }),
             ("localization", {
+                do { try testLocalSendStrings() } catch { suite.expect(false, "LocalSend strings \(error)") }
                 LocalizationTests.run(suite)
                 LocalizationFeatureContractTests.run(suite)
             }),

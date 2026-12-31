@@ -78,6 +78,18 @@ Playback controls prefer active playback, including a browser video when a music
 
 Covers for Firefox-based browsers are off until you turn on Find covers for Firefox and Zen in the Dynamic Island's music settings. While it is on and Firefox, Firefox Developer Edition, Firefox Nightly, Zen, LibreWolf, Waterfox or Floorp plays without a sharp cover, Tina reads that browser's newest saved session file from its profile folders under `~/Library/Application Support` on this Mac. That file lists every open tab with its history, form data and session cookies. It is decoded in memory only, and Tina keeps just the title and address of the open YouTube and YouTube Music tabs, while a lookup runs, to find the tab whose title is the song's. Nothing from the session is saved, and nothing from it leaves the Mac except the found video's ID, as described below.
 
+## LocalSend
+
+When you install and enable LocalSend, nearby devices can see your device name (by default, your Mac’s name), device identifier and transfer port. Discovery uses UDP port 53317 and multicast group `224.0.0.167`. By default, transfers use HTTPS with mutual certificate authentication on TCP port 53317 or an available fallback port. LocalSend works entirely on your local network without an internet service. Turn it off to stop discovery and listening.
+
+On a trusted local network, you can switch to HTTP in LocalSend settings. In this mode, nearby devices may be able to read or change messages, filenames, files and transfer tokens. HTTP uses a separate random device ID. This ID cannot prove who sent a request. You must confirm each transfer, and PINs and trusted-device acceptance are unavailable. Tina never switches to HTTP automatically.
+
+Dragging files onto the Tina icon or choosing Send via LocalSend in Finder, the Shelf or a screenshot preview opens a draft. The Finder extension passes the selected paths directly to Tina for this action. It does not store them in the shared menu preferences. Sending an edited screenshot uses an in-memory PNG. You choose the receiving device and confirm before any file is sent. The Dynamic Island shows transfer directions and percentages without filenames, peer names or message content.
+
+Incoming transfers require confirmation by default. In HTTPS mode, you can allow automatic acceptance from trusted devices. Files go to Downloads or the folder you choose. Received text stays out of the clipboard unless you copy it or enable automatic copying.
+
+Tina stores the certificate and private key in `identity/cert.pem` and `identity/key.pem`, trusted device fingerprints and names in `trusted-devices.json`, and a salted PIN digest in `pin.json`, all under `~/Library/Application Support/<bundle id>/LocalSend/` with owner-only access. Settings backups exclude these files, the HTTP switch and device ID, the PIN switch, both lists of manually added devices, the save folder and the last listening port. Your device name, receive policy, automatic copying preference and feature and tile switches travel with your settings.
+
 ## Network connections
 
 Tina opens only a few kinds of connection, and each one belongs to a visible feature.
@@ -125,6 +137,8 @@ Selecting a Claude account changes only which existing Claude Code profile Tina 
 16. **On-device translation language models (macOS 15+).** Preparing a language pair uses Apple's system download prompt.
 
 17. **Optional Whisper speech model.** When you confirm a download or update, Tina requests the Whisper base model from `huggingface.co/ggerganov/whisper.cpp` and its download hosts. The download includes no audio, captions or custom phrases. Tina checks the model's size and SHA-256 digest before installing it under `~/Library/Application Support/Tina/CaptionModels/`.
+
+18. **LocalSend, only while enabled.** Local discovery and direct transfers over HTTPS or explicitly enabled HTTP between nearby devices use the ports described [above](#localsend).
 
 That is the entire list. There are no hidden beacons or background uploads.
 

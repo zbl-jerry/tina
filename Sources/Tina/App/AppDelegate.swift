@@ -266,7 +266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             .receive(on: DispatchQueue.main)
             .sink { [weak self] _ in
                 self?.installMainMenu()
-                FeatureRuntime.shared.sync([.finderNewFile])
+                FinderNewFileService.syncWithPreferences()
             }
             .store(in: &cancellables)
 
@@ -464,6 +464,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         NightWarmthService.shared.restoreBeforeTermination()
         ProcessUsageService.shared.stopNetworkMonitoring(force: true)
         URLCleanerService.shared.stop()
+        LocalSendService.stopIfStarted()
         FocusFollowsMouseService.shared.stop()
         WindowMaximizer.shared.stop()
         WindowLayoutService.shared.suspend()
@@ -664,6 +665,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             return
         }
         showPopover(anchor: button, anchorRect: anchorRect)
+    }
+
+    @MainActor func showLocalSendPanel() {
+        guard !isTerminating, LocalSendEntry.isEnabled else { return }
+        activeMetricReading = nil
+        if let panel = LocalSendStandalonePanel.current {
+            panel.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let hasAnchor = iconIsOnScreen()
+        if NotchSupport.routesAppPanel() || (!hasAnchor && NotchSupport.isEnabled()),
+           NotchService.shared.acceptsSystemFeedback, NotchService.shared.captureControls == nil {
+            NotchService.shared.openAppPanel()
+            MenuPanelFocus.shared.showLocalSend()
+        } else if popoverIsOpen || hasAnchor {
+            MenuPanelFocus.shared.showLocalSend()
+            if popoverIsOpen {
+                if hasAnchor { reanchorMainPopover() }
+            } else {
+                showPopover(anchorRect: statusController?.mainItemAnchorRect())
+            }
+        } else {
+            LocalSendStandalonePanel.present()
+        }
     }
 
     private func toggleMainPopover() {
@@ -3215,7 +3241,14 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        if let transactionID = Notifier.whatsAppOrganizerTransactionID(from: response) {
+        let identifier = response.notification.request.identifier
+        if identifier.hasPrefix("localsend."), response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, !self.isTerminating, AppFeature.localSend.isAvailable,
+                      LocalSendService.shared.handleNotification(identifier) else { return }
+                self.showLocalSendPanel()
+            }
+        } else if let transactionID = Notifier.whatsAppOrganizerTransactionID(from: response) {
             DispatchQueue.main.async {
                 WhatsAppDownloadOrganizer.shared.undoLastRun(transactionID: transactionID)
             }

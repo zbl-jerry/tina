@@ -44,6 +44,41 @@ enum PreferencesFeatureTests {
                "a chosen replacement app bundle path is authority on one Mac and must not travel in a settings backup")
         suite.expect(SettingsBackupSupport.exportKeys().contains(DefaultsKey.screenshotSaveSubfolder),
                "a screenshot subfolder name is a pattern rather than a path, so it still follows settings backups")
+        let portableLocalSend: Set<String> = [AppFeature.localSend.availabilityKey, DefaultsKey.localSendEnabled,
+            DefaultsKey.localSendDeviceName, DefaultsKey.localSendReceivePolicy, DefaultsKey.localSendTextAutoCopy,
+            DefaultsKey.panelUtilityLocalSend]
+        let privateLocalSend: Set<String> = [DefaultsKey.localSendSaveFolderPath, DefaultsKey.localSendPINEnabled,
+            DefaultsKey.localSendUseHTTP, DefaultsKey.localSendHTTPDeviceID, DefaultsKey.localSendHTTPManualDevices,
+            DefaultsKey.localSendManualDevices, DefaultsKey.localSendLastPort]
+        suite.expect(portableLocalSend.isSubset(of: exportedKeys) && privateLocalSend.isSubset(of: machineStateKeys)
+                     && privateLocalSend.isDisjoint(with: exportedKeys), "LocalSend backups exclude machine state")
+        suite.expect(registeredDefaults[DefaultsKey.localSendEnabled] as? Bool == false
+                     && registeredDefaults[DefaultsKey.localSendUseHTTP] as? Bool == false
+                     && registeredDefaults[DefaultsKey.localSendTextAutoCopy] as? Bool == false
+                     && registeredDefaults[DefaultsKey.localSendReceivePolicy] as? String == "confirm"
+                     && registeredDefaults[DefaultsKey.panelUtilityLocalSend] as? Bool == true,
+                     "LocalSend starts disabled with confirmation and a visible tile")
+        let device = String(repeating: "x", count: 64)
+        let localSendBackup = SettingsBackupSupport.payload(appVersion: "test") { key in
+            switch key {
+            case DefaultsKey.localSendDeviceName: return "  \n" + device + "extra"
+            case DefaultsKey.localSendReceivePolicy: return "always"
+            case DefaultsKey.localSendTextAutoCopy: return true
+            case DefaultsKey.panelUtilityLocalSend: return false
+            default: return nil
+            }
+        }
+        let restoredLocalSend = SettingsBackupSupport.sanitizedSettings(from: localSendBackup)
+        suite.expect(restoredLocalSend?[DefaultsKey.localSendDeviceName] as? String == device
+                     && restoredLocalSend?[DefaultsKey.localSendReceivePolicy] as? String == "confirm"
+                     && restoredLocalSend?[DefaultsKey.localSendTextAutoCopy] as? Bool == true
+                     && restoredLocalSend?[DefaultsKey.panelUtilityLocalSend] as? Bool == false,
+                     "LocalSend import cleans names and unknown policies and preserves user switches")
+        let trustedBackup = SettingsBackupSupport.payload(appVersion: "test") {
+            $0 == DefaultsKey.localSendReceivePolicy ? "trustedAutoAccept" : nil
+        }
+        suite.expect(SettingsBackupSupport.sanitizedSettings(from: trustedBackup)?[DefaultsKey.localSendReceivePolicy]
+                     as? String == "trustedAutoAccept", "LocalSend import preserves trusted-only acceptance")
         let ocrConfirmationKey = DefaultsKey.screenOCRShowCopyConfirmation
         suite.expect(registeredDefaults[ocrConfirmationKey] as? Bool == true,
                "screen text copies show a confirmation by default")

@@ -616,6 +616,10 @@ enum SettingsDirectory {
                                             finderNewFile.templateLabel]
                                             + FinderNewFileKind.allCases.map { $0.title(finderNewFile) }),
                                        ]),
+                SettingsDirectoryItem(page: .localSend,
+                                      title: LocalSendStrings.text(.title, language: language),
+                                      icon: AppFeature.localSend.symbolName,
+                                      keywords: [LocalSendStrings.text(.keywords, language: language)]),
                 SettingsDirectoryItem(page: .shelf, title: s.shelfName, icon: "tray.full",
                                       keywords: [s.shelfEnable, s.shelfShiftToggle, s.shelfDropZoneToggle, s.shelfEdgeToggle,
                                                  s.shelfClearOnClose, s.shelfShortcutFinderSelection,

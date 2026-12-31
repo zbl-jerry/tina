@@ -17,6 +17,7 @@ final class StatusItemController {
     var onClipboardPreviewClick: (() -> Void)?
 
     private(set) var statusItem: NSStatusItem!
+    private weak var localSendDrop: LocalSendStatusDropView?
     /// The optional "show latest copy" item: same shape as a metric item —
     /// independent, opt-in and separately clickable — but not itself a
     /// MenuBarMetric, since its content comes from ClipboardHistoryService
@@ -576,6 +577,15 @@ final class StatusItemController {
 
     private func performRefresh() {
         guard let button = statusItem?.button else { return }
+        if LocalSendEntry.isEnabled {
+            if localSendDrop?.superview !== button {
+                let drop = LocalSendStatusDropView(frame: button.bounds)
+                button.addSubview(drop)
+                localSendDrop = drop
+            }
+        } else {
+            localSendDrop?.removeFromSuperview()
+        }
         let manager = KeepAwakeManager.shared
         let strings = L10n.shared.s
         let defaults = UserDefaults.standard
@@ -1320,5 +1330,59 @@ enum BlackHoleGlyph {
         }
         drawn.isTemplate = true
         return drawn
+    }
+}
+
+/// The status button still owns mouse tracking (including command-drag to
+/// reorder). Register only for copies, never a move out of another surface.
+private final class LocalSendStatusDropView: NSView {
+    private var highlighted = false {
+        didSet { if oldValue != highlighted { needsDisplay = true } }
+    }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        autoresizingMask = [.width, .height]
+        setAccessibilityElement(false)
+        registerForDraggedTypes([.fileURL])
+    }
+
+    required init?(coder: NSCoder) { nil }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        switch NSApp.currentEvent?.type {
+        case .leftMouseDown, .leftMouseUp, .rightMouseDown, .rightMouseUp, .otherMouseDown, .otherMouseUp,
+             .mouseMoved, .mouseEntered, .mouseExited, .scrollWheel:
+            return nil
+        default: return super.hitTest(point)
+        }
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard highlighted else { return }
+        NSColor.controlAccentColor.withAlphaComponent(0.35).setFill()
+        NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 5, yRadius: 5).fill()
+    }
+
+    private func accepts(_ sender: NSDraggingInfo) -> Bool {
+        LocalSendEntry.isEnabled && sender.draggingSourceOperationMask.contains(.copy)
+            && sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+        highlighted = accepts(sender)
+        return highlighted ? .copy : []
+    }
+
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation { draggingEntered(sender) }
+    override func draggingExited(_ sender: NSDraggingInfo?) { highlighted = false }
+    override func draggingEnded(_ sender: NSDraggingInfo) { highlighted = false }
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool { accepts(sender) }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        defer { highlighted = false }
+        guard accepts(sender), let files = sender.draggingPasteboard.readObjects(
+            forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] else { return false }
+        return LocalSendEntry.present(files: files)
     }
 }

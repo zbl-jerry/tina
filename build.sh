@@ -513,6 +513,19 @@ if (( TEST )); then
         Sources/Tina/Services/Recorder/RecorderComposition.swift
         Sources/Tina/Services/Recorder/RecordingSharingSupport.swift
         Sources/Tina/Services/PrivateFileStore.swift
+        Sources/Tina/Core/LocalSendStrings.swift
+        Sources/Tina/Services/LocalSend/LocalSendModels.swift
+        Sources/Tina/Services/LocalSend/LocalSendSupport.swift
+        Sources/Tina/Services/LocalSend/LocalSendIdentity.swift
+        Sources/Tina/Services/LocalSend/LocalSendHTTPParser.swift
+        Sources/Tina/Services/LocalSend/LocalSendHTTPServer.swift
+        Sources/Tina/Services/LocalSend/LocalSendHTTPClient.swift
+        Sources/Tina/Services/LocalSend/LocalSendReceiver.swift
+        Sources/Tina/Services/LocalSend/LocalSendStorage.swift
+        Sources/Tina/Services/LocalSend/LocalSendDiscovery.swift
+        Sources/Tina/Services/LocalSend/LocalSendOutgoing.swift
+        Sources/Tina/Services/LocalSend/LocalSendSender.swift
+        Sources/Tina/Services/LocalSend/LocalSendRuntime.swift
         Sources/Tina/Services/Recorder/RecorderTakeStore.swift
         Sources/Tina/Services/Recorder/RecorderPresetImageStore.swift
         Sources/Tina/Services/Recorder/RecorderMotion.swift

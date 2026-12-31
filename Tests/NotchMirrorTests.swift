@@ -158,6 +158,8 @@ enum NotchMirrorContract {
         }
         func collapse() { collapses += 1; expanded = false; peeking = false }
         func open() { opened += 1; expanded = true }
+        var localSendOpenings = 0
+        func openLocalSend() { localSendOpenings += 1 }
         func openCountdownEvent() { countdownOpenings += 1; expanded = true }
         func move(to screen: NSScreen) { displayID = screen.notchDisplayID; moves.append(screen.notchDisplayID) }
     }
@@ -432,6 +434,12 @@ enum NotchMirrorContract {
         service.compactActivity = nil
         suite.expect(service.countdownOpenings == 1 && service.opened == opened,
                      "clicking a copy of an event countdown opens on its event")
+
+        service.compactActivity = .localSend
+        service.mirrors[1]?.host.activate?()
+        service.compactActivity = nil
+        suite.expect(service.localSendOpenings == 1 && service.opened == opened,
+                     "clicking a mirrored transfer routes to LocalSend")
 
         // Unplugging a display closes its copy; leaving the choice closes them all.
         service.displayID = 1

@@ -152,9 +152,8 @@ enum ReleaseChangeAliases {
         case .wallpaper: return [.exact("Wallpaper"), "wallpaper gallery", "wallpapers"]
         case .killProcess: return ["kill process", "force kill", "process tree"]
         case .portManager: return ["port manager"]
+        case .localSend: return ["localsend", "local send"]
         case .hostsProfiles: return ["hosts profiles", "hosts profile", "hosts file", "hosts entries"]
-        case .inputRemapping: return ["input remapping", "key remap", "remap keys", "keyboard remap",
-            "key mapping"]
         case .inputRemapping: return ["input remapping", "key remap", "remap keys", "keyboard remap",
             "key mapping"]
         case .usageStats: return ["usage statistics", "screen time", "app usage", "key stats",

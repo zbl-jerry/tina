@@ -15,11 +15,12 @@ You can review or change every grant in System Settings, under Privacy and Secur
 | Camera | Yes | The camera preview mirror (floating or inside Dynamic Island) and the screen recorder's optional camera bubble |
 | Calendars | Yes | Upcoming appointments and meeting join links in Dynamic Island |
 | Bluetooth | Yes | Accessory battery levels in Monitor, optional accessory alerts in Dynamic Island and Bluetooth on sleep |
-| Files and Folders | Yes | Download monitoring, messaging downloads cleanup, Cleaner scans of protected folders and Finder New File destinations |
-| Notifications | Yes | Keep awake, battery, Monitor, Cleaner, Screen Watch, AI Agents, audio-recording and update alerts |
+| Local Network | Yes | LocalSend discovery and transfers on macOS 15 and later |
+| Files and Folders | Yes | Saving LocalSend files, download monitoring, messaging downloads cleanup, Cleaner scans of protected folders and Finder New File destinations |
+| Notifications | Yes | LocalSend, keep awake, battery, Monitor, Cleaner, Screen Watch, AI Agents, audio-recording and update alerts |
 | Full Disk Access | Yes | Deeper Uninstaller and Cleaner scans and the optional cleanup offer for apps moved to the Trash |
 | Privileged Helper (Background Daemon) | Yes | Fan Control (beta) and Charge Limit (beta) via Tina's shared root XPC helper (`com.tina.utils.fan-control`) |
-| Finder Sync Extension | Yes | New File in Finder context menu and Finder toolbar button |
+| Finder Sync Extension | Yes | New File in Finder, its toolbar button and Send via LocalSend in the context menu |
 | Administrator (one time) | Yes | Password-free closed-lid toggling (`sudoers`) and persistent per-user ACL write access on `/etc/hosts` for Hosts Profiles |
 | Administrator (on demand) | Yes | Stopping root/other-user processes in Kill Process and replacing the app bundle in `/Applications` during self-updates |
 | Automation | Yes | Finder actions (cut/paste, Uninstaller, Cleaner, Empty Trash, Restart Finder), Command Bar system/Finder actions, Music app blocker hand-off and supported music playback controls |
@@ -150,8 +151,15 @@ The optional notch calendar asks for access when you press its permission button
 
 **Optional.** Yes. Battery levels and the Bluetooth state are read on your Mac and never leave it.
 
+## Local Network
+
+On macOS 15 and later, the first attempt to discover or contact a nearby LocalSend device can prompt for access. Review it in System Settings → Privacy & Security → Local Network. macOS 14 requires no separate Local Network grant. Tina infers connectivity from network operations, so the displayed status is an estimate. If discovery is empty, try adding a device by IP address. A system block can prevent direct connections too.
+
+The macOS application firewall may separately ask whether Tina can accept incoming connections. Allow incoming connections to receive transfers on TCP port 53317 (or the fallback port shown in LocalSend) and discover devices over UDP 53317.
+
 ## Files and Folders
 
+- **LocalSend** may ask to save received files in Downloads or another protected destination. If access is denied, choose a writable folder in LocalSend settings.
 - **Dynamic Island download monitoring** watches only the folder you choose in the system picker. Folder access is stored as a local bookmark and does not travel in a settings backup. If the folder becomes unavailable or access is revoked, the island asks you to choose it again.
 - **Messaging downloads** and **Cleaner** (when scanning Desktop, Documents, Downloads or removable volumes for forgotten screenshots or attachments) request macOS folder access only when scanning those locations.
 - **New File in Finder** may trigger a standard macOS folder prompt when creating a document inside a protected folder.
@@ -164,6 +172,7 @@ None of these requires Full Disk Access.
 
 **What uses it.**
 
+- **LocalSend**, with incoming requests and transfer results. The panel and confirmation card remain usable without notifications.
 - **Keep awake**, with a note when a keep awake timer finishes.
 - **Battery**, with the battery protection alerts.
 - **Monitor**, with optional alerts for the conditions you turn on.
@@ -201,9 +210,9 @@ None of these requires Full Disk Access.
 
 **Why it comes up.** Adding items to Finder's right-click menu and toolbar requires a sandboxed Finder Sync extension (`com.tina.utils.finder-new-file`) enabled in System Settings → Login Items & Extensions.
 
-**What uses it.** **New File in Finder**. The extension only observes Finder's active directory to display your enabled templates and sends authenticated requests to Tina via Apple events; it performs no background filesystem crawling and shares only menu titles and icon names.
+**What uses it.** **New File in Finder** and **Send via LocalSend** share the extension. You can enable either feature separately. Finder supplies the selection when it requests a menu. Choosing Send via LocalSend passes the selected file and folder paths to Tina in an authenticated Apple event. Tina opens a draft and waits for you to select a device and send. The extension does not crawl the filesystem.
 
-**If you say no.** New File in Finder stays unavailable while the rest of Tina works normally.
+**If you say no.** The Finder actions stay unavailable. You can still send from the LocalSend panel, the menu bar icon, the Shelf or a screenshot preview.
 
 **Optional.** Yes.
 
