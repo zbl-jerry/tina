@@ -15,7 +15,14 @@ func testLocalSendRuntime(_ suite: TestSuite) throws {
     guard let defaults = UserDefaults(suiteName: id) else { throw LocalSendFailure.storage }
     defer { defaults.removePersistentDomain(forName: id) }
     defaults.set(folder.path, forKey: DefaultsKey.localSendSaveFolderPath)
+    let initial = LocalSendPreferences(defaults: defaults)
+    suite.expect(initial.transport == .https && !initial.autoAccept, "encrypted receive asks for confirmation by default")
     defaults.set("trustedAutoAccept", forKey: DefaultsKey.localSendReceivePolicy)
+    defaults.set(true, forKey: DefaultsKey.localSendUseHTTP)
+    let plain = LocalSendPreferences(defaults: defaults)
+    suite.expect(plain.transport == .http && !plain.autoAccept, "unencrypted receive suspends trusted auto-accept")
+    defaults.set(false, forKey: DefaultsKey.localSendUseHTTP)
+    suite.expect(LocalSendPreferences(defaults: defaults).autoAccept, "returning to HTTPS restores trusted auto-accept")
     defaults.set("Receiver", forKey: DefaultsKey.localSendDeviceName)
     let preferences = LocalSendPreferences(defaults: defaults)
     let host = try LocalSendIdentity.load(root: root)

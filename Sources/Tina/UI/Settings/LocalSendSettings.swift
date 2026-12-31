@@ -16,54 +16,40 @@ struct LocalSendSettings: View {
     @AppStorage(DefaultsKey.localSendPINEnabled) private var pinEnabled = false
     @AppStorage(DefaultsKey.localSendUseHTTP) private var useHTTP = false
     @State private var recipient: LocalSendDestination?
+    @State private var showingInfo = false
+    @State private var showingManual = false
+    @State private var showingTrusted = false
     @State private var editingPIN = false
-    @State private var pin = ""
-    @State private var host = ""
-    @State private var port = "53317"
-    @State private var probedHost = ""
-    @State private var confirmingClear = false
-    @State private var confirmingReset = false
+    @State private var blockedByPIN = false
     @State private var nameDraft = ""
-    private static let hostName = Host.current().localizedName ?? "Mac"
     @FocusState private var editingName: Bool
+    private static let hostName = Host.current().localizedName ?? "Mac"
+    private static let downloadsName = FileManager.default.displayName(atPath: URL.downloadsDirectory.path)
 
     private func text(_ key: LocalSendStrings.Key) -> String {
         LocalSendStrings.text(key, language: l10n.language)
     }
 
-    private var address: String { host.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var validPIN: Bool {
-        (4...6).contains(pin.utf8.count) && pin.utf8.allSatisfy { (48...57).contains($0) }
+    private var hasPIN: Bool { pinEnabled || service.pinSaved }
+    private var busy: Bool {
+        service.pending != nil || service.sending?.state.active == true || service.receiving?.state.active == true
     }
 
     var body: some View {
-        Form {
-            Section {
-                Toggle(text(.enabled), isOn: $enabled)
-                Text(text(.subtitle)).font(.caption).foregroundStyle(.secondary)
-                Toggle(text(.showInPanel), isOn: $showInPanel)
-                LocalSendStatusBadge()
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                header
                 if enabled {
-                    Label("Finder · " + text(.sendViaLocalSend), systemImage: "menubar.arrow.up.rectangle")
-                        .modifier(FinderNewFileExtensionNotice())
-                }
-                if service.status == .identityError || service.status == .storageError {
-                    Button(text(.retry)) { service.syncWithPreferences() }
-                }
-                if enabled, let failure = service.failure,
-                   !(failure == .storage && service.receiving?.state == .failed(.storage)) {
-                    Text(text(failure.displayKey)).foregroundStyle(.orange)
+                    if let failure = service.failure {
+                        Label(text(failure.displayKey), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    }
+                    nearbyDevices
+                    preferences
                 }
             }
-            nearbyDevices
-            deviceSettings
-            receiveSettings
-            if !useHTTP && !service.trusted.isEmpty { trustedDevices }
-            manualDevices
-            advancedSettings
-            diagnostics
+            .padding(20)
         }
-        .formStyle(.grouped)
+        .toggleStyle(.switch)
         .disabled(!AppFeature.localSend.isAvailable)
         .sheet(item: $recipient) { selection in
             ScrollView {
@@ -74,19 +60,18 @@ struct LocalSendSettings: View {
         }
         .onChange(of: service.ready, initial: true) { _, ready in
             if ready { service.refresh() }
-            else { recipient = nil }
+            else {
+                recipient = nil
+                editingPIN = false
+                showingTrusted = false
+            }
         }
         .onChange(of: enabled) { _, value in
-            if !value {
-                editingPIN = false
-                pin = ""
-            }
+            if !value { dismissTools() }
             service.syncWithPreferences()
         }
         .onChange(of: useHTTP) { _, _ in
-            editingPIN = false
-            pin = ""
-            probedHost = ""
+            dismissTools()
             service.syncWithPreferences()
         }
         .onChange(of: showInPanel) { _, _ in service.syncWithPreferences() }
@@ -97,80 +82,124 @@ struct LocalSendSettings: View {
         .onChange(of: folder) { _, _ in service.syncWithPreferences() }
         .onChange(of: policy) { _, _ in service.syncWithPreferences() }
         .onChange(of: autoCopy) { _, _ in service.syncWithPreferences() }
-        .onChange(of: pinEnabled) { _, _ in
-            editingPIN = false
-            pin = ""
-            service.syncWithPreferences()
-        }
-        .onChange(of: service.pinVersion) { _, _ in
-            editingPIN = false
-            pin = ""
-        }
     }
 
-    private var advancedSettings: some View {
-        let blockedByPIN = !useHTTP && (pinEnabled || service.pinSaved)
-        return Section(l10n.s.tabAdvanced) {
-            Toggle(text(.useHTTP), isOn: $useHTTP)
-                .disabled(blockedByPIN || service.pending != nil || service.sending?.state.active == true ||
-                          service.receiving?.state.active == true)
-            if blockedByPIN {
-                Text(text(.disablePINFirst)).foregroundStyle(.orange)
-            }
-            Label(text(.httpWarning), systemImage: "exclamationmark.triangle")
-                .foregroundStyle(useHTTP ? Color.orange : Color.secondary)
-            Text(text(.httpHelp)).font(.caption).foregroundStyle(.secondary)
-            if !useHTTP {
-                if !service.fingerprint.isEmpty {
-                    let compact = service.fingerprint.count > 24
-                        ? "\(service.fingerprint.prefix(16))…\(service.fingerprint.suffix(8))"
-                        : service.fingerprint
-                    LabeledContent(text(.fingerprint)) {
-                        HStack(spacing: 6) {
-                            Text(compact).font(.caption.monospaced()).help(service.fingerprint).textSelection(.enabled)
-                            Button(text(.copy), systemImage: "doc.on.doc") {
-                                service.copy(service.fingerprint)
-                            }
-                            .labelStyle(.iconOnly)
-                            .buttonStyle(.borderless)
-                            .help(text(.copy))
-                        }
-                    }
+    private func dismissTools() {
+        showingInfo = false
+        showingManual = false
+        showingTrusted = false
+        editingPIN = false
+        blockedByPIN = false
+        recipient = nil
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Image(systemName: AppFeature.localSend.symbolName)
+                .font(.system(size: 15, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 30, height: 30)
+                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityHidden(true)
+            Text(text(.title)).font(.title2.bold())
+            Spacer(minLength: 4)
+            LocalSendStatusBadge(summary: true)
+            if enabled {
+                if service.status == .identityError || service.status == .storageError {
+                    Button(text(.retry)) { service.syncWithPreferences() }
                 }
-                Button(text(.resetIdentity), role: .destructive) { confirmingReset = true }
-                    .disabled(!enabled)
-                    .alert(text(.resetIdentity), isPresented: $confirmingReset) {
-                        Button(text(.resetIdentity), role: .destructive) { service.resetIdentity() }
-                        Button(text(.cancel), role: .cancel) {}
-                    } message: { Text(text(.resetWarning)) }
+                Button(text(.settings), systemImage: "ellipsis.circle") { showingInfo = true }
+                    .labelStyle(.iconOnly).buttonStyle(.plain).font(.title3).foregroundStyle(.secondary)
+                    .help(text(.settings))
+                    .popover(isPresented: $showingInfo) { LocalSendInfo(busy: busy) }
+            }
+            Toggle(text(.enabled), isOn: $enabled).labelsHidden()
+        }
+    }
+
+    private var nearbyDevices: some View {
+        SettingsCard {
+            VStack(spacing: 0) {
+                LocalSendSearchControls(addManually: { showingManual = true })
+                    .sheet(isPresented: $showingManual) { LocalSendManualDevices() }
+                ForEach(service.devices) { device in
+                    Divider().padding(.vertical, 7)
+                    LocalSendNearbyRow(device: device, recipient: $recipient)
+                }
             }
         }
     }
 
-    private var deviceSettings: some View {
-        Section {
+    private var preferences: some View {
+        SettingsCard {
+            VStack(spacing: 0) {
+                deviceName
+                Divider()
+                saveFolder
+                Divider()
+                switchRow(.encryptedReceive, help: .encryptionHelp, isOn: Binding(
+                    get: { !useHTTP },
+                    set: { encrypted in
+                        if !encrypted && hasPIN { blockedByPIN = true }
+                        else { useHTTP = !encrypted }
+                    }
+                ))
+                .disabled(busy || service.status == .starting)
+                .alert(text(.disablePINFirst), isPresented: $blockedByPIN) {
+                    Button(text(.close), role: .cancel) {}
+                }
+                if !useHTTP {
+                    Divider()
+                    switchRow(.trustedAutoAccept, help: .policyHelp, isOn: Binding(
+                        get: { policy == "trustedAutoAccept" },
+                        set: { policy = $0 ? "trustedAutoAccept" : "confirm" }
+                    ), action: .manage) { showingTrusted = true }
+                    .sheet(isPresented: $showingTrusted) { LocalSendTrustedDevices() }
+                    Divider()
+                    switchRow(.requirePIN, help: .pinExplanation, isOn: Binding(
+                        get: { hasPIN },
+                        set: { requested in
+                            // The service commits this switch only after the PIN is stored.
+                            if requested { editingPIN = true }
+                            else { service.setPIN(nil) }
+                        }
+                    ), action: hasPIN ? .change : nil) { editingPIN = true }
+                    .disabled(!service.ready)
+                    .sheet(isPresented: $editingPIN) { LocalSendPINEditor() }
+                }
+                Divider()
+                switchRow(.autoCopy, isOn: $autoCopy)
+                Divider()
+                switchRow(.showInPanel, isOn: $showInPanel)
+            }
+        }
+    }
+
+    private func switchRow(_ label: LocalSendStrings.Key, help: LocalSendStrings.Key? = nil,
+                           isOn: Binding<Bool>, action: LocalSendStrings.Key? = nil,
+                           perform: @escaping () -> Void = {}) -> some View {
+        HStack(spacing: 6) {
+            Text(text(label)).fixedSize(horizontal: false, vertical: true)
+            if let help { LocalSendHelp(message: text(help)) }
+            Spacer(minLength: 4)
+            if let action { Button(text(action), action: perform).buttonStyle(.link).fixedSize().padding(.trailing, 6) }
+            Toggle(text(label), isOn: isOn).labelsHidden()
+        }.frame(minHeight: 35)
+    }
+
+    private var deviceName: some View {
+        HStack {
+            Text(text(.deviceName))
+            Spacer(minLength: 12)
             TextField(text(.deviceName), text: $nameDraft, prompt: Text(Self.hostName))
+                .labelsHidden().textFieldStyle(.plain).multilineTextAlignment(.trailing)
                 .focused($editingName)
                 .onAppear { nameDraft = name }
-                .onSubmit { saveName() }
+                .onSubmit { editingName = false }
                 .onChange(of: editingName) { _, focused in if !focused { saveName() } }
-                .onDisappear { saveName() }
-            LabeledContent(text(.saveFolder)) {
-                Text(folder.isEmpty ? URL.downloadsDirectory.path : folder)
-                    .lineLimit(2).truncationMode(.middle).textSelection(.enabled)
-                Button(text(.chooseFolder)) {
-                    let picker = NSOpenPanel()
-                    picker.canChooseFiles = false
-                    picker.canChooseDirectories = true
-                    picker.canCreateDirectories = true
-                    if picker.runModal() == .OK, let url = picker.url { folder = url.path }
-                }
-                if !folder.isEmpty { Button(text(.clear)) { folder = "" } }
-            }
-            if enabled, service.receiving?.state == .failed(.storage) {
-                Label(text(.storage), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
-            }
-        }
+                .onDisappear { if editingName { saveName() } }
+            Button(text(.deviceName), systemImage: "pencil") { editingName = true }
+                .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary)
+        }.frame(minHeight: 35)
     }
 
     private func saveName() {
@@ -178,152 +207,90 @@ struct LocalSendSettings: View {
         name = nameDraft
     }
 
-    private var receiveSettings: some View {
-        Section(text(.policy)) {
-            if useHTTP {
-                Text(text(.confirm))
-            } else {
-                Picker(text(.policy), selection: $policy) {
-                    Text(text(.confirm)).tag("confirm")
-                    Text(text(.trustedAutoAccept)).tag("trustedAutoAccept")
-                }
-                if policy == "trustedAutoAccept" {
-                    Text(text(.policyHelp)).font(.caption).foregroundStyle(.secondary)
-                }
+    private var saveFolder: some View {
+        let url = folder.hasPrefix("/") ? URL(fileURLWithPath: folder, isDirectory: true) : .downloadsDirectory
+        return HStack(spacing: 8) {
+            Text(text(.saveFolder))
+            Spacer(minLength: 8)
+            Image(systemName: "folder.fill").foregroundStyle(.cyan)
+            Text(verbatim: folder.hasPrefix("/") ? url.lastPathComponent : Self.downloadsName)
+                .foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle).help(url.path)
+            if !folder.isEmpty {
+                Button(text(.restoreDefault), systemImage: "arrow.counterclockwise") { folder = "" }
+                    .labelStyle(.iconOnly).buttonStyle(.plain).help(text(.restoreDefault))
             }
-            Toggle(text(.autoCopy), isOn: $autoCopy)
-            if !useHTTP {
-                // The service commits the enabled flag together with the saved PIN.
-                Toggle(text(.requirePIN), isOn: Binding(get: { pinEnabled || editingPIN }, set: { value in
-                    editingPIN = value
-                    pin = ""
-                    if !value && pinEnabled { service.setPIN(nil) }
-                }))
-                if pinEnabled || editingPIN {
-                    HStack {
-                        SecureField(text(.pin), text: $pin)
-                        if service.pinSaved && pin.isEmpty {
-                            Label(text(.saved), systemImage: "checkmark.circle").foregroundStyle(.secondary)
-                        }
-                        Button(text(.savePIN)) {
-                            service.setPIN(pin)
-                            pin = ""
-                        }.disabled(!validPIN)
-                    }
-                    Text(text(pin.isEmpty || validPIN ? .pinHelp : .invalidPIN)).font(.caption).foregroundStyle(.secondary)
-                }
+            Button(text(.change)) {
+                let picker = NSOpenPanel()
+                picker.canChooseFiles = false
+                picker.canChooseDirectories = true
+                picker.canCreateDirectories = true
+                picker.directoryURL = url
+                if picker.runModal() == .OK, let url = picker.url { folder = url.path }
             }
-        }.disabled(!enabled)
+        }.frame(minHeight: 35)
+    }
+}
+
+private struct LocalSendHelp: View {
+    let message: String
+    @State private var visible = false
+
+    var body: some View {
+        Button { visible.toggle() } label: { Image(systemName: "questionmark.circle") }
+            .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(message)
+            .popover(isPresented: $visible) {
+                Text(message).fixedSize(horizontal: false, vertical: true).frame(width: 260, alignment: .leading).padding(14)
+            }
+    }
+}
+
+private struct LocalSendNearbyRow: View {
+    let device: LocalSendDevice
+    @Binding var recipient: LocalSendDestination?
+    @ObservedObject private var service = LocalSendService.shared
+    @ObservedObject private var l10n = L10n.shared
+    @State private var details = false
+
+    private func text(_ key: LocalSendStrings.Key) -> String {
+        LocalSendStrings.text(key, language: l10n.language)
     }
 
-    private var nearbyDevices: some View {
-        Section(text(.nearby)) {
-            LocalSendSearchControls()
-            ForEach(service.devices) { device in
-                let trusted = service.trusted.contains { $0.id == device.id }
-                VStack(alignment: .leading, spacing: 7) {
-                    LocalSendDeviceLabel(device: device, trusted: trusted)
-                    HStack(spacing: 8) {
-                        if !useHTTP && device.transport == .https && !trusted {
-                            Button(text(.trust), systemImage: "checkmark.shield") { service.trust(device.id) }
-                                .help(device.fingerprint)
-                        }
-                        Spacer(minLength: 0)
-                        Group {
-                            Button(text(.sendFiles), systemImage: "doc") {
-                                recipient = LocalSendDestination(device: device, textMode: false)
+    private var trusted: Bool { service.trusted.contains { $0.id == device.id } }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            LocalSendDeviceLabel(device: device, layout: .settings, trusted: trusted)
+            ViewThatFits(in: .horizontal) {
+                actions.labelStyle(.titleOnly).fixedSize()
+                actions.labelStyle(.iconOnly)
+            }
+            .disabled(!device.online || !service.ready || service.sending?.state.active == true)
+            Button(device.alias, systemImage: "ellipsis.circle") { details = true }
+                .labelStyle(.iconOnly).buttonStyle(.plain).foregroundStyle(.secondary).font(.title3)
+                .help(device.alias)
+                .popover(isPresented: $details) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        LocalSendDeviceLabel(device: device, trusted: trusted)
+                        Text(verbatim: device.fingerprint).font(.caption.monospaced()).textSelection(.enabled)
+                        if !service.useHTTP && device.transport == .https {
+                            if trusted {
+                                Button(text(.untrust), role: .destructive) { service.untrust(device.id); details = false }
+                            } else {
+                                Button(text(.trust), systemImage: "checkmark.shield") { service.trust(device.id); details = false }
+                                    .disabled(!device.online || !service.ready)
                             }
-                            Button(text(.sendText), systemImage: "text.bubble") {
-                                recipient = LocalSendDestination(device: device, textMode: true)
-                            }
-                        }.disabled(service.sending?.state.active == true)
-                    }
-                    .controlSize(.small)
-                    .disabled(!device.online || !service.ready)
+                        }
+                    }.frame(width: 330, alignment: .leading).padding()
                 }
-                .padding(.vertical, 3)
-            }
-            if service.ready, !service.devices.contains(where: \.online), case .finished = service.search {
-                Text(text(.troubleshooting)).font(.caption).foregroundStyle(.secondary)
-            }
-        }
+        }.frame(minHeight: 24)
     }
 
-    private var trustedDevices: some View {
-        Section(text(.trustedDevices)) {
-            ForEach(service.trusted) { device in
-                HStack(spacing: 6) {
-                    Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)
-                    peer(device.alias, device.fingerprint)
-                    Spacer()
-                    Text(device.addedAt, style: .date).foregroundStyle(.secondary)
-                    Button(text(.remove), role: .destructive) { service.untrust(device.id) }
-                }
-            }
-        }
-    }
-
-    private func peer(_ alias: String, _ fingerprint: String) -> some View {
-        VStack(alignment: .leading) {
-            Text(alias).lineLimit(1)
-            Text(String(fingerprint.prefix(16))).font(.caption.monospaced()).foregroundStyle(.secondary)
-                .help(fingerprint).textSelection(.enabled)
-        }
-    }
-
-    private var manualDevices: some View {
-        Section(text(.manualDevices) + (useHTTP ? " · HTTP" : " · HTTPS")) {
-            if service.status == .storageError && LocalSendPreferences(defaults: .standard).invalidManualRecords {
-                let title = text(.clear) + " · " + text(.manualDevices) + (useHTTP ? " (HTTP)" : " (HTTPS)")
-                Button(title, role: .destructive) { confirmingClear = true }
-                    .confirmationDialog(title, isPresented: $confirmingClear, titleVisibility: .visible) {
-                        Button(text(.clear), role: .destructive) { service.clearInvalidManualDevices() }
-                        Button(text(.cancel), role: .cancel) {}
-                    }
-            }
-            HStack {
-                TextField(text(.address), text: $host)
-                TextField(text(.port), text: $port).frame(width: 110)
-                Button(text(.probe)) {
-                    if let port = Int(port) { probedHost = address; service.probe(host: address, port: port) }
-                }.disabled(service.isProbing || !LocalSendSupport.validHost(address) || !(1...65535).contains(Int(port) ?? 0))
-                if service.isProbing { ProgressView().controlSize(.small) }
-            }.disabled(!enabled)
-            if enabled, let candidate = service.candidate, probedHost == address,
-               candidate.address.port == Int(port) {
-                HStack {
-                    peer(candidate.alias, candidate.fingerprint)
-                    Text(candidate.address.label).font(.caption)
-                    Spacer()
-                    Button(text(.add)) { service.addManual() }
-                }
-            }
-            ForEach(service.manual) { device in
-                HStack {
-                    peer(device.alias, device.fingerprint)
-                    Spacer()
-                    Text(device.address.label).foregroundStyle(.secondary)
-                    Button(text(.remove), role: .destructive) { service.removeManual(device.id) }
-                }
-            }
-        }
-    }
-
-    private var diagnostics: some View {
-        Section {
-            if #available(macOS 15, *) {
-                LabeledContent(text(.localNetwork)) {
-                    switch service.networkStatus {
-                    case .unknown: Text(text(.networkUnknown))
-                    case .available: Text(text(.networkAvailable))
-                    case .likelyDenied: Text(text(.networkDenied)).foregroundStyle(.orange)
-                    }
-                    Button(text(.openSettings)) { Permissions.shared.openLocalNetworkSettings() }
-                }
-                Text(text(.networkDescription)).font(.caption).foregroundStyle(.secondary)
-            }
-            Text(text(.troubleshooting)).font(.caption).foregroundStyle(.secondary)
-            Text(text(.privacy)).font(.caption).foregroundStyle(.secondary)
+    private var actions: some View {
+        HStack(spacing: 8) {
+            Button(text(.sendFiles), systemImage: "doc") { recipient = LocalSendDestination(device: device, textMode: false) }
+                .help(text(.sendFiles))
+            Button(text(.sendText), systemImage: "text.bubble") { recipient = LocalSendDestination(device: device, textMode: true) }
+                .help(text(.sendText))
         }
     }
 }

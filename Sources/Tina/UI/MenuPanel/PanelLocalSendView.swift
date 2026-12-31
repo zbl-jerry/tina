@@ -26,6 +26,7 @@ extension LocalSendFailure {
 }
 
 struct LocalSendStatusBadge: View {
+    var summary = false
     @ObservedObject private var service = LocalSendService.shared
     @ObservedObject private var l10n = L10n.shared
     @AppStorage(DefaultsKey.localSendEnabled) private var enabled = false
@@ -40,10 +41,11 @@ struct LocalSendStatusBadge: View {
         case .disabled: return (text(.disabled), .secondary)
         case .starting: return (text(.starting), .orange)
         case .listening(let port):
+            if summary { return service.useHTTP ? (text(.plainReceive), .orange) : (text(.readyToReceive), .green) }
             return ("\(text(.listening)) \(port) · \(service.useHTTP ? "HTTP" : "HTTPS")", service.useHTTP ? .orange : .green)
         case .sendOnly: return (text(.sendOnly), .orange)
         case .identityError: return (text(.identityError), .red)
-        case .storageError: return (text(.storage), .red)
+        case .storageError: return (text(summary ? .failed : .storage), .red)
         }
     }
 
@@ -53,7 +55,7 @@ struct LocalSendStatusBadge: View {
                 Circle().fill(badge.1).frame(width: 7, height: 7)
                 Text(badge.0)
             }
-            if #available(macOS 15, *), enabled, case .likelyDenied = service.networkStatus {
+            if #available(macOS 15, *), !summary, enabled, case .likelyDenied = service.networkStatus {
                 Label(text(.networkDenied), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
             }
         }
@@ -70,7 +72,8 @@ struct LocalSendDestination: Identifiable {
 struct LocalSendDeviceLabel: View {
     @ObservedObject private var l10n = L10n.shared
     let device: LocalSendDevice
-    var compact = false
+    enum Layout { case details, panel, settings }
+    var layout: Layout = .details
     var trusted = false
 
     private var symbol: String {
@@ -94,11 +97,13 @@ struct LocalSendDeviceLabel: View {
         let secure = device.transport == .https
         let protocolName = secure ? "HTTPS" : "HTTP"
         let status = LocalSendStrings.text(secure ? .encrypted : .unencrypted, language: l10n.language)
+        let description = "\(protocolName) · \(status)"
+        let label = layout == .settings ? status : (layout == .panel ? protocolName : description)
         HStack(spacing: 8) {
             Image(systemName: symbol).frame(width: 18).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    Text(verbatim: device.alias).fontWeight(.medium).lineLimit(1)
+                    Text(verbatim: device.alias).fontWeight(.medium).lineLimit(1).help(device.alias)
                     if secure && trusted {
                         Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)
                             .accessibilityLabel(LocalSendStrings.text(.trusted, language: l10n.language))
@@ -107,21 +112,22 @@ struct LocalSendDeviceLabel: View {
                         Text(LocalSendStrings.text(.offline, language: l10n.language)).foregroundStyle(.secondary)
                     }
                 }
-                if !detail.isEmpty {
+                if layout != .settings, !detail.isEmpty {
                     Text(verbatim: detail).font(.caption).foregroundStyle(.secondary)
                         .lineLimit(1).truncationMode(.middle).help(detail)
                 }
             }
             Spacer(minLength: 2)
-            Label(compact ? protocolName : "\(protocolName) · \(status)", systemImage: secure ? "lock.fill" : "lock.open.fill")
+            Label(label, systemImage: secure ? "lock.fill" : "lock.open.fill")
                 .font(.caption.weight(.medium)).fixedSize()
                 .foregroundStyle(secure ? Color.green : Color.orange)
-                .help(status).accessibilityLabel("\(protocolName) · \(status)")
+                .help(description).accessibilityLabel(description)
         }
     }
 }
 
 struct LocalSendSearchControls: View {
+    var addManually: (() -> Void)?
     @ObservedObject private var service = LocalSendService.shared
     @ObservedObject private var l10n = L10n.shared
 
@@ -135,7 +141,7 @@ struct LocalSendSearchControls: View {
         case .multicastFailed: text(.multicastFailed)
         case .noListener:
             // The primary listener can still receive while the other protocol has no callback port.
-            if case .listening = service.status {
+            if addManually == nil, case .listening = service.status {
                 (service.useHTTP ? "HTTPS · " : "HTTP · ") + text(.noListener)
             } else { text(.noListener) }
         case .identity: text(.identityError)
@@ -143,24 +149,54 @@ struct LocalSendSearchControls: View {
         }
     }
 
+    private var searching: Bool { service.search == .searching }
+
+    private func settingsButtons(addManually: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            Button(text(.addManually), systemImage: "plus", action: addManually)
+                .buttonStyle(.link).help(text(.addManually))
+            Button(text(searching ? .searching : .searchDevices), systemImage: "magnifyingglass") { service.refresh() }
+                .buttonStyle(.borderedProminent).disabled(!service.ready || searching)
+                .help(text(searching ? .searching : .searchDevices))
+        }
+    }
+
     var body: some View {
         let count = service.devices.filter(\.online).count
-        VStack(alignment: .leading, spacing: 5) {
-            HStack {
-                if service.search == .searching {
-                    ProgressView().controlSize(.small)
-                    Text(text(.searching))
-                } else if count > 0 {
-                    Text("\(text(.foundDevices)) · \(count)")
-                } else if case .finished = service.search {
-                    Text(text(.noDevices))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                if let addManually {
+                    Text(text(.nearby)).font(.headline)
+                    Text(verbatim: String(count)).font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        .padding(.horizontal, 6).padding(.vertical, 2).background(.quaternary, in: Capsule())
+                    Spacer(minLength: 0)
+                    ViewThatFits(in: .horizontal) {
+                        settingsButtons(addManually: addManually).fixedSize()
+                        settingsButtons(addManually: addManually).labelStyle(.iconOnly)
+                    }
+                } else {
+                    if searching {
+                        ProgressView().controlSize(.small)
+                        Text(text(.searching))
+                    } else if count > 0 {
+                        Text("\(text(.foundDevices)) · \(count)")
+                    } else if case .finished = service.search {
+                        Text(text(.noDevices))
+                    }
+                    Spacer(minLength: 4)
+                    Button(text(.searchDevices), systemImage: "magnifyingglass") { service.refresh() }
+                        .disabled(!service.ready || searching)
                 }
-                Spacer(minLength: 4)
-                Button(text(.searchDevices), systemImage: "magnifyingglass") { service.refresh() }
-                    .disabled(!service.ready || service.search == .searching)
             }
-            if case .finished(let issue?) = service.search {
+            if #available(macOS 15, *), addManually != nil, service.networkStatus == .likelyDenied {
+                HStack {
+                    Label(text(.networkDenied), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+                    Button(text(.openSettings)) { Permissions.shared.openLocalNetworkSettings() }.buttonStyle(.link)
+                }
+            } else if case .finished(let issue?) = service.search {
                 Label(description(issue), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
+            } else if addManually != nil, count == 0, case .finished = service.search {
+                Text(text(.emptySearch)).foregroundStyle(.secondary)
             }
         }
     }
@@ -249,8 +285,8 @@ struct PanelLocalSendView: View {
         .font(.caption).controlSize(.small)
         .alert(item: $confirmation) { prompt in
             let address = prompt.device.addresses.first?.label ?? ""
-            return Alert(title: Text(text(.confirmHTTP)),
-                         message: Text(verbatim: "\(prompt.device.alias) · \(address)\n\n\(text(.httpWarning))"),
+            return Alert(title: Text(verbatim: LocalSendStrings.confirmHTTP(to: prompt.device.alias, language: l10n.language)),
+                         message: Text(verbatim: "\(address)\n\n\(text(.httpWarning))"),
                          primaryButton: .destructive(Text(text(.sendUnencrypted))) {
                              service.resolveHTTP(prompt, approved: true)
                          }, secondaryButton: .cancel(Text(text(.cancel))) {
@@ -370,7 +406,7 @@ struct PanelLocalSendView: View {
                     target = device.id
                 } label: {
                     HStack(spacing: 6) {
-                        LocalSendDeviceLabel(device: device, compact: true,
+                        LocalSendDeviceLabel(device: device, layout: .panel,
                                              trusted: service.trusted.contains { $0.id == device.id })
                         Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                             .foregroundStyle(selected ? Color.accentColor : Color.secondary)

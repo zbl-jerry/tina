@@ -50,8 +50,10 @@ func testLocalSendSupport() throws {
     try checkLocalSend(LocalSendSupport.revealTargets(urls: revealNested, folder: revealRoot)
                        == [revealRoot.appendingPathComponent("Album"), revealRoot.appendingPathComponent("note.txt")])
     for pin in ["", "123", "1234567", "１２３４", "123a"] {
+        try checkLocalSend(!LocalSendPIN.isValid(pin))
         try expectLocalSendFailure(.invalid) { _ = try LocalSendPIN(pin) }
     }
+    try checkLocalSend(["0123", "01234", "012345"].allSatisfy(LocalSendPIN.isValid))
     let encoded = try JSONEncoder().encode(LocalSendPIN("012345"))
     let pin = try JSONDecoder().decode(LocalSendPIN.self, from: encoded)
     try checkLocalSend(pin.matches("012345") && !pin.matches("012344") && !pin.matches("012345\0"))

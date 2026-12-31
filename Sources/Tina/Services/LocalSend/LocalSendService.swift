@@ -24,6 +24,7 @@ final class LocalSendService: ObservableObject {
     @Published private(set) var trusted: [LocalSendTrusted] = []
     @Published private(set) var manual: [LocalSendManual] = []
     @Published private(set) var candidate: LocalSendManual?
+    @Published private(set) var probeFailure: LocalSendFailure?
     @Published private(set) var pending: LocalSendOffer?
     @Published private(set) var inbox = LocalSendInbox()
     @Published private(set) var sending: LocalSendTransfer?
@@ -166,6 +167,7 @@ final class LocalSendService: ObservableObject {
         trusted = []
         manual = []
         candidate = nil
+        probeFailure = nil
         probeID = nil
         isProbing = false
         pending = nil
@@ -209,7 +211,7 @@ final class LocalSendService: ObservableObject {
             isProbing = false
             switch result {
             case .success(let value): candidate = value
-            case .failure(let error): failure = error
+            case .failure(let error): probeFailure = error
             }
         case .trusted(let list): trusted = list
         case .pin(let saved):
@@ -283,9 +285,9 @@ final class LocalSendService: ObservableObject {
     }
 
     func probe(host: String, port: Int) {
-        guard enabled, (1...65535).contains(port), LocalSendSupport.validHost(host) else { failure = .invalid; return }
         candidate = nil
-        failure = nil
+        guard ready, (1...65535).contains(port), LocalSendSupport.validHost(host) else { probeFailure = .invalid; return }
+        probeFailure = nil
         let token = UUID()
         probeID = token
         isProbing = true
@@ -296,7 +298,7 @@ final class LocalSendService: ObservableObject {
                 guard let ip else {
                     self.probeID = nil
                     self.isProbing = false
-                    self.failure = .network
+                    self.probeFailure = .network
                     return
                 }
                 self.perform { $0.probe(.init(ip: ip, port: port), manual: token) }

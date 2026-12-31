@@ -131,10 +131,12 @@ struct LocalSendPIN: Codable {
         return timingsafe_bcmp(Array(hash), Array(candidate), 32) == 0
     }
 
+    static func isValid(_ pin: String) -> Bool {
+        (4...6).contains(pin.utf8.count) && pin.utf8.allSatisfy { (48...57).contains($0) }
+    }
+
     private static func derive(_ pin: String, salt: [UInt8], iterations: UInt32) throws -> Data {
-        guard (4...6).contains(pin.utf8.count), pin.utf8.allSatisfy({ (48...57).contains($0) }) else {
-            throw LocalSendFailure.invalid
-        }
+        guard isValid(pin) else { throw LocalSendFailure.invalid }
         var bytes = [UInt8](repeating: 0, count: 32)
         let status = CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2), pin, pin.utf8.count, salt, salt.count,
                                           CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), iterations, &bytes, 32)

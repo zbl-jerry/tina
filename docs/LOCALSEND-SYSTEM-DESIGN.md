@@ -2,9 +2,9 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 状态 | v1.3，2026-12-31，增加双协议发现、设置页发送与逐次明文确认 |
+| 状态 | v1.4，2026-12-31，简化设置页，补充加密接收与设备发现的兼容性说明 |
 | 需求 | [zbl-jerry/tina#179](https://github.com/zbl-jerry/tina/issues/179)（调研结论：MVP） |
-| 输入 | 2026-12-30 分析草案 `tina-localsend-设计文档.md`；本次优化基于 3.26.0（`c80cec386`） |
+| 输入 | 2026-12-30 分析草案 `tina-localsend-设计文档.md`。本次设置页优化基于 3.26.1（`36a8c1665`） |
 | 协议基准 | [LocalSend Protocol v2.2](https://github.com/localsend/protocol)；行为对照上游 [localsend/localsend v1.19.1](https://github.com/localsend/localsend/releases/tag/v1.19.1)（2026-12-12） |
 | 范围 | 一期 MVP：LocalSend v2.2 Upload API 双向收发、UDP 组播发现、设备面板、接收确认与 PIN、可信设备、设置页、权限与完整生命周期 |
 
@@ -37,11 +37,11 @@
 | 接收 PIN | 只保存 `PBKDF2-HMAC-SHA256`（随机盐、≥ 100,000 次迭代）摘要到应用私有文件；不存明文、不进备份 | 4–6 位数字 PIN 熵值低，单次加盐 SHA-256 易被离线穷举；使用系统 `CommonCrypto` 的 PBKDF2 显著提升离线破解门槛。 |
 | 可信设备 | 应用私有文件保存 `{fingerprint, alias, addedAt}`，不进设置备份 | 指纹是机器本地的安全凭据；换 Mac 后重新确认，避免恢复备份时静默信任未知设备。 |
 | 默认保存位置 | `~/Downloads`，可在设置中用 `NSOpenPanel` 选择其他目录 | 符合用户预期；写入下载目录或用户所选受保护目录会触发 macOS「文件与文件夹」授权，复用并更新 `Info.plist` 中对应目录的用途说明。 |
-| 接收策略 | 首版提供「每次确认」（默认）与「可信设备自动接受」；**不提供「全部自动接受」** | 草案中的「全部自动接受」与用户故事「陌生设备必须确认」冲突，增加误接收风险；如未来需要，应作为需要二次确认的高级选项单独评估。 |
+| 接收策略 | 默认每次确认。仅在加密接收时可开启「自动接收来自可信设备的内容」 | 陌生设备和所有 HTTP 接收请求均需确认。 |
 | 文本消息 | 按官方约定：单个 `fileType = "text/plain"` 的文件项，`preview` 放 UTF-8 文本，仅当总大小与预览均 ≤ 16 KiB 且长度一致时视为消息；接收端确认后直接返回 `204 No Content`，超过则按普通 `.txt` 文件走 `upload` | 对齐上游 `app/lib/util/message_preview.dart`（`maxMessagePreviewBytes = 16 * 1024`）与协议 v2 的 `204` 语义（完整文本已在 `preview` 中，无需再发 `/upload`）。接收文本不写磁盘、不自动进入剪贴板，只保留在会话内存供复制。 |
 | 文件夹传输 | 遵循 LocalSend 原生协议：发送端递归枚举文件并在 `fileName` 携带相对路径（如 `Folder/sub/a.jpg`）；接收端逐段校验相对路径并重建目录树 | 与官方客户端完全互通，且避免临时打 zip 带来的双倍磁盘占用与卡顿（Foundation 本身也无 `FileManager.zipItem` API）。 |
 | v2.2 身份判定 | HTTPS 模式下设备身份一律以 TLS 握手时的证书指纹为准；对方 JSON 中声明的 `fingerprint` 若与客户端证书不一致则拒绝（register 忽略、prepare-upload 返回 403）；首版目标兼容官方 LocalSend v1.19+（协议 v2.2 mTLS） | 对齐上游 `http/server/v2.rs`：`register` 只接受与客户端证书指纹一致的声明，`prepare-upload` 指纹不一致返回 403。对未发送客户端证书的更旧客户端（如 v1.15–v1.17）的行为在 Spike A 确认后于文档明确版本基线。 |
-| 监听端口 | 默认 53317，被占用时依次尝试 53318–53327，并在组播公告中广播实际端口；全部失败降级为「仅发送模式」 | 与草案一致；官方 LocalSend 同时运行时仍可通过不同端口共存（发现依赖公告端口，注册与发送使用对方公告端口）。 |
+| 监听端口 | 默认 53317，被占用时依次尝试 53318–53327，并在组播公告中广播实际端口；全部失败降级为「仅可发送」 | 与草案一致；官方 LocalSend 同时运行时仍可通过不同端口共存（发现依赖公告端口，注册与发送使用对方公告端口）。 |
 | 一期范围 | 只实现 v2.2 Upload API 的双向角色：组播发现、`register`、`info`、`prepare-upload`、`upload`、`cancel` | 与 issue #179 的 MVP 边界一致；Download API、v3 与二期入口不进首版。 |
 
 ## 3. 系统架构
@@ -66,7 +66,8 @@
 | --- | --- |
 | `Sources/Tina/Core/LocalSendStrings.swift` | 按 `HostsProfilesStrings` 模式提供 18 种 `AppLanguage` 文案（功能标题、设置页、面板、确认卡、错误与通知）。 |
 | `Sources/Tina/UI/MenuPanel/PanelLocalSendView.swift` | 面板内的设备列表、发送区、传输进度与接收确认卡。 |
-| `Sources/Tina/UI/Settings/LocalSendSettings.swift` | 设置页：设备名、保存目录、接收策略、PIN、可信设备、状态、手动设备、重置身份。 |
+| `Sources/Tina/UI/Settings/LocalSendSettings.swift` | 设置页标题、附近设备与发送入口、接收和显示设置。 |
+| `Sources/Tina/UI/Settings/LocalSendSettingsTools.swift` | 本机信息、重置身份、设置 PIN、管理可信设备和手动添加设备。 |
 | `Sources/Tina/App/...`、`Core/...` | 按 §4 修改功能目录、运行时绑定、偏好、备份、权限、面板与设置注册；不新增独立进程或扩展。 |
 | `Tests/LocalSendTests.swift`（及可选 `Tests/LocalSendLoopbackTests.swift`） | 单元与回环测试，登记到 `Tests/MetricsTests.swift` 并在 `build.sh` 的 `TEST_SOURCES` 中声明（见 `Tests/AGENTS.md`）。 |
 
@@ -144,7 +145,7 @@ flowchart LR
 | 键 | 类型 / 默认值 | 可携带到备份 | 说明 |
 | --- | --- | --- | --- |
 | `localSendEnabled` | Bool / `false` | 是 | 功能总开关；关闭后停止监听、组播与会话。 |
-| `localSendUseHTTP` | Bool / `false` | **否** | 选择 HTTP 接收及手动地址探测，不限制附近设备发现或发送。 |
+| `localSendUseHTTP` | Bool / `false` | **否** | 与「加密接收」开关取值相反。`false` 表示通过 HTTPS 接收和手动探测，`true` 表示通过 HTTP。 |
 | `localSendHTTPDeviceID` | String / 空 | **否** | 双协议发现首次使用 HTTP 时生成的独立本机 ID。 |
 | `localSendHTTPManualDevices` | Data(JSON) / 空 | **否** | 仅供 HTTP 模式使用的手动地址和设备 ID。 |
 | `localSendDeviceName` | String / 空串（空时使用 `Host.current().localizedName` 或「Mac」） | 是 | 组播与 register 中展示的别名。 |
@@ -197,7 +198,7 @@ flowchart LR
   - `Sources/Tina/UI/Settings/SettingsNavigationSupport.swift`：`SettingsDomainCatalog.filesFeatures` 加入 `.localSend`、`filesPages` 加入 `.localSend`；确认 `SettingsPinSupport` 支持置顶。
   - `Sources/Tina/UI/Settings/SettingsDirectory.swift` 与 `Sources/Tina/Core/SettingsPageStrings.swift`：补充页面标题、图标、侧边栏/搜索关键词（LocalSend、局域网、互传、附近设备、PIN、可信设备）。
   - `Sources/Tina/UI/Settings/SettingsView.swift`（页面分发）：`.localSend` → `LocalSendSettings()`。
-  - 设置页提供「在菜单栏面板显示」开关（绑定 `DefaultsKey.panelUtilityLocalSend`，与 `ClipboardSettings` / `AppUpdatesSettings` 风格一致）；总开关切换时调用 `LocalSendService.shared.syncWithPreferences()`；`SettingsRouter.shared.request(.localSend)` 可从面板设置按钮跳转。
+  - 设置页提供「在菜单栏面板中显示」开关（绑定 `DefaultsKey.panelUtilityLocalSend`，与 `ClipboardSettings` / `AppUpdatesSettings` 风格一致）；总开关切换时调用 `LocalSendService.shared.syncWithPreferences()`；`SettingsRouter.shared.request(.localSend)` 可从面板设置按钮跳转。
 
 ### 4.6 通知与后续入口
 
@@ -229,7 +230,9 @@ flowchart LR
 
 ### 5.2 传输模式与设备身份
 
-「设置 → LocalSend → 高级 → 使用 HTTP 接收（默认 HTTPS）」控制本机接收协议及手动地址探测。切换时停止旧监听、搜索与连接，清空旧设备快照、待发送内容、确认和重试状态。附近设备始终可以使用两种协议。发送使用所选设备声明并经核对的协议，HTTPS 握手失败后不会自动改用 HTTP。
+「设置 → LocalSend → 加密接收」决定本机接收和手动探测使用的协议。开启时使用 HTTPS，关闭时使用 HTTP。两种模式下，Tina 都会同时搜索 HTTP 和 HTTPS 设备，按目标设备声明并经核对的协议发送。HTTPS 握手失败后不会自动改用 HTTP。
+
+有待确认请求或正在传输时不能切换接收协议。切换时停止旧监听、搜索与连接，清空旧设备快照、待发送内容、确认和重试状态。重新开启加密接收后，原有的 HTTPS 身份、信任记录和接收策略继续生效。
 
 | 行为 | HTTPS（默认） | HTTP（仅可信局域网） |
 | --- | --- | --- |
@@ -272,8 +275,7 @@ HTTP 和 HTTPS 使用独立的手动设备列表。若当前列表损坏，用�
   - 若 `announce == false`，先记录离线候选，再通过 `info` 探测。不再次回应组播。
 - HTTPS 以证书指纹为键，允许合并同一身份的多个地址。HTTP 用来源 IP、公告端口和设备 ID 共同标识目标。同 ID 的不同地址分行显示，用户必须重新选择才能改发其他地址。
 - 离线判定：超过 60 秒无公告且 `info` 探测失败则 `isOnline = false`；非可信设备保留一小段时间后移出列表，可信设备保留并显示离线。
-- 手动添加时，按所选模式对局域网 IP 或 `.local` 域名与端口执行 `info` 探测。核对别名和设备 ID 后保存。每次发送前重新核对，发生变化时拒绝发送。
-- 首版仅支持 IPv4 局域网与可用的本机 IPv4 地址；IPv6-only 网络通过手动 IP 或后续版本支持。子网扫描不在首版。
+- 手动添加时，按本机接收协议向指定地址和端口发送 `info` 请求。支持私有、链路本地及回环 IPv4 地址、`localhost` 和 `.local` 主机名，解析后再次校验地址。核对别名和设备 ID 后保存。每次发送前重新核对身份，发生变化时拒绝发送。不扫描子网。
 
 ### 5.4 会话与错误处理
 
@@ -362,7 +364,7 @@ enum LocalSendTransferState: Equatable {
 - 头部：标题、监听/权限状态点与设置按钮（跳转 `SettingsRouter.shared.request(.localSend)`）、关闭按钮（复用 `PanelHostsProfilesView` 的头部模式）。
 - 状态区：运行状态（监听端口、发现中、仅发送模式、权限受限、证书不可用等）与「搜索设备」按钮。
 - 附近设备列表：每行设备类型图标（`deviceType` 映射：mobile/desktop/web/headless/server）、别名、地址（仅 HTTPS 合并同一证书的多个地址）、协议和加密状态、可信标记（仅 HTTPS）、在线/离线；点击选中作为发送目标；空状态给出排查提示（同一 Wi-Fi、AP 隔离、VPN、本地网络权限、手动添加 IP）。
-- 发送区：拖接受文件区（`.onDrop` 文件 URL，与 Shelf 拖拽模式一致）、选择文件按钮（`NSOpenPanel`）、文本输入框与「发送文本」；展示待发文件/文本、计算摘要进度与取消。
+- 发送区：拖接受文件区（`.onDrop` 文件 URL，与 Shelf 拖拽模式一致）、选择文件按钮（`NSOpenPanel`）、文本输入框与「发文字」；展示待发文件/文本、计算摘要进度与取消。
 - 进行中传输：每文件进度、总进度、速度、取消；完成后显示结果与「在 Finder 中显示」。
 - 待确认请求：当面板可见时以内嵌确认卡显示（与悬浮确认卡共用视图组件）。
 
@@ -375,17 +377,27 @@ enum LocalSendTransferState: Equatable {
 
 ### 7.3 设置页（`LocalSendSettings`）
 
-- 总开关（`localSendEnabled`）、面板显示开关（`panelUtilityLocalSend`）与状态徽标：运行中（端口）/仅发送模式/本地网络权限可能被拒/证书错误。
-- 设备名（`localSendDeviceName`，空回退本机名，trim + 长度限制如 64 字符）、保存目录（默认下载文件夹；`NSOpenPanel` 选择；显示当前路径；无法写入的提示）。
-- 「附近设备」独立于可信设备列表。打开页面自动搜索，点击「搜索设备」可重试。每行显示名称、地址、加密状态和「发送文件」「发送文本」按钮。发送窗口固定所选目标，离线后禁用发送。
-- 「使用 HTTP 接收（默认 HTTPS）」开关显示明文风险提示。已启用 PIN 或正在传输时禁止开启 HTTP。切换后保留原有的 HTTPS 信任与接收策略。
-- HTTPS 接收策略：每次确认（默认）/ 仅可信设备自动接受；附说明文本。
-- HTTPS 接收 PIN：启用开关、设置/修改 PIN（4–6 位数字，保存为 PBKDF2-HMAC-SHA256 摘要；界面不显示原文；修改后旧 PIN 失效）。
-- HTTPS 可信设备：列表（别名、指纹摘要、添加时间、删除）；从最近发现设备或确认卡中「标记为可信」添加；删除后恢复为陌生设备。
-- 手动添加设备：IP + 端口输入、探活结果、已保存列表与删除。
-- 重置设备身份：二次确认，说明指纹变化与对方需重新信任。
-- 权限与排查：macOS 15+ 显示本地网络状态与「打开系统设置」按钮（调用 `Permissions.shared.openLocalNetworkSettings()`），macOS 14 隐藏该项；文件访问提示、防火墙入站连接提示。
-- 隐私说明短句：仅局域网传输；证书/私钥与 PIN 摘要存储位置；不进入设置备份；不连接互联网。
+「设置 → LocalSend」标题行显示状态、「⋯」和总开关。正常接收时显示「可接收」或「明文接收」，其他状态显示「正在启动…」「仅可发送」「已关闭」或具体错误。关闭后只保留标题行。点击标题旁的「⋯」可查看本机地址、端口、设备指纹和网络状态，管理访达扩展或重置设备身份。重置需再次确认，对方需重新信任这台 Mac。
+
+**附近设备**
+
+- 打开页面自动搜索。「附近设备」右侧显示在线数量、「手动添加…」和「搜索设备」。搜索期间按钮显示「搜索中…」，结束后可再次搜索。
+- 每台设备占一行，显示名称、「已加密」或「未加密」。点「发文件」或「发文字」向该设备发送。点设备行的「⋯」查看详情。开启加密接收时，可在这里核对在线 HTTPS 设备的指纹并管理信任。
+- 点「手动添加…」查看已添加的设备。填写「IP 地址或主机名」和「端口」，点「测试连接」，成功后核对设备再点「添加」。连接失败时，原因只显示在手动添加窗口。手动探测只用本机接收协议，HTTP 和 HTTPS 分别保存列表。
+
+**接收和显示设置**
+
+「附近设备」下方直接列出各项设置。升级后沿用已有选择。点击「加密接收」、可信设备自动接收或 PIN 旁的问号，分别查看协议兼容性、确认规则或 PIN 要求。
+
+| 设置 | 默认值与操作 |
+| --- | --- |
+| 设备名称 | 直接编辑，留空使用本机名。 |
+| 保存到 | 默认保存到下载目录。只显示文件夹名，悬停查看完整路径。点「更改…」选择文件夹或点「恢复默认」改回下载目录。 |
+| 加密接收 | 默认开启，通过 HTTPS 接收。部分 HTTP 设备可能[找不到这台 Mac](#手机找不到这台-mac)。关闭后通过 HTTP 明文接收，隐藏可信设备自动接收和 PIN 两行。 |
+| 自动接收来自可信设备的内容 | 默认关闭，每次接收都需确认。开启后只自动接收可信设备的文件和文字。点「管理…」可移除已信任的设备，包括离线设备。 |
+| 接收时要求 PIN | 默认关闭。开启时弹出「设置接收 PIN」，输入 4–6 位数字并保存成功后才启用。点「更改…」可修改。所有发送方都要输入 PIN，包括可信设备。启用 PIN 时尝试关闭加密会提示「请先关闭接收 PIN」。 |
+| 自动复制收到的文字 | 默认关闭。 |
+| 在菜单栏面板中显示 | 默认开启。 |
 
 ### 7.4 通知
 
@@ -396,7 +408,7 @@ enum LocalSendTransferState: Equatable {
 
 ## 8. 安全与隐私
 
-- 默认使用 HTTPS 接收并强制双向 TLS。通过 HTTP 发送内容需逐次确认，接收内容需显式开启 HTTP 且逐次接受。禁止自动降级。两种模式的信任边界见 §5.2。
+- 默认使用 HTTPS 接收并强制双向 TLS。每次 HTTP 发送或重试前都要确认。关闭「加密接收」后，每次接收也要确认。禁止自动降级。两种模式的信任边界见 §5.2。
 - HTTPS 私钥与证书仅存本机私有目录，不写日志、不进备份。重置身份时同时轮换 HTTP 设备 ID，移除已信任设备及两套手动记录。
 - 访问控制：默认每次确认；可信设备指纹锁定；PIN 采用 PBKDF2-HMAC-SHA256 摘要与恒定时间比较，并做按 IP 失败限流；所有 HTTP 日志与错误摘要剥离 URL 查询参数（防止 `?pin=`/`?token=` 泄露）；单会话并发限制与请求体/文件数量上限；来源 IP 绑定 upload token。
 - 文件系统：相对路径逐段清洗 + 目标目录边界校验（标准化后必须位于保存目录内）+ `O_NOFOLLOW` 创建 `.partial` + `renamex_np(RENAME_EXCL)` 原子无覆盖落盘 + 临时文件清理；拒绝沿途及目标位置的符号链接。
@@ -407,14 +419,22 @@ enum LocalSendTransferState: Equatable {
 
 | 场景 | 行为 |
 | --- | --- |
-| 53317 被占用（官方 LocalSend 或其他进程） | 依次尝试 53318–53327；在组播公告与 register 中携带实际端口；设置页显示实际端口并提示可关闭占用端口的应用。全部失败 → 仅发送模式：不启动服务端、不发 `announce: true`，仍监听组播/设备列表并允许向对方发送；设置页说明原因。 |
-| 本地网络权限被拒 / 组播不可用（AP 隔离、VPN） | 设备列表可能为空；显示权限与网络排查提示；手动添加 IP 仍可用（若系统允许连接）；不重复弹窗、不崩溃。 |
-| 证书生成或加载失败 | 功能不可用并在设置页给出诊断信息（openssl 不可用/权限/磁盘）；提供重试与重置身份；不影响 Tina 其他功能。 |
+| 搜索结束后没有结果 | 显示「未发现设备，请确认双方连接了同一 Wi-Fi。」检查双方是否开启 LocalSend、路由器是否隔离设备、VPN 是否影响局域网连接，再点「搜索设备」。有明确错误时只显示对应原因和操作。 |
+| 本地网络访问可能受限 | macOS 15 及以上点「打开系统设置」，在「隐私与安全性 → 本地网络」检查 Tina 的权限。若仅组播受限，可用「手动添加…」测试同协议设备。系统阻止直接连接时，手动添加也可能失败。 |
+| 53317 被占用 | 依次尝试 53318–53327。点标题旁的「⋯」查看实际端口。全部不可用时显示「仅可发送」。检查端口占用和防火墙入站权限。 |
+| 证书生成或加载失败 | 按提示检查存储权限或磁盘空间后重试。HTTPS 不可用时不自动切换为 HTTP。 |
 | 对方拒绝 / PIN 错误 / 超时 / 对方忙 | 明确文案；PIN 错误允许重新输入；拒绝/超时可重试。 |
 | 传输中断 / 校验失败（422） | 删除临时文件并标记失败；可重试整会话（无断点续传）；接收端在会话失败后释放槽位。 |
 | `register` 声明指纹与客户端证书不符 | 服务端忽略该 register（返回自身信息）；`prepare-upload` 返回 `403`。 |
 | 保存目录不可写 / 磁盘不足 | prepare 阶段预检；确认卡与设置页提示原因；不创建部分文件；返回 `500`。 |
 | 面板关闭/应用退出时有进行中会话 | 面板关闭不影响后台传输；应用退出时尽力发送 cancel 并清理临时文件。 |
+
+### 手机找不到这台 Mac
+
+开启「加密接收」后，Tina 通过 HTTPS 接收文件和文字。部分使用 HTTP 的 LocalSend 客户端可能找不到这台 Mac，或能看到它却无法发送。即使 Mac 能搜到手机，手机也可能搜不到 Mac。
+
+- **从手机发到 Mac 时**，优先在两端都开启加密，再从手机重新搜索。如果手机只能使用 HTTP，先确认双方连接的是可信局域网。如已启用「接收时要求 PIN」，先关闭它，再关闭「加密接收」。此时内容以明文传输，每次接收都要确认，可信设备自动接收和 PIN 均不可用。
+- **从 Mac 发到手机时**，无需关闭「加密接收」。Tina 同时搜索 HTTP 和 HTTPS 设备，按对方支持的协议发送。每次 HTTP 发送或重试前，确认框标题会显示目标设备名称，例如「明文发送给『我的手机』？」。核对设备名称和地址后，再选择「取消」或「明文发送」。同一网络中的其他人可能看到发送内容。
 
 ## 10. 测试计划与验收
 
