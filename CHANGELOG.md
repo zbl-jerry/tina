@@ -11,6 +11,15 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.26.1] - 2026-12-31
+
+### Changed
+- Opening LocalSend settings now searches for nearby devices. Search again, see why discovery failed, or send files and text directly from the device list.
+- LocalSend records discovery counts and failure reasons in the local log without recording peer names, addresses or message content.
+
+### Fixed
+- LocalSend now finds HTTP and HTTPS devices together regardless of the receive setting. Each device shows its encryption status, and every unencrypted send or retry requires confirmation.
+
 ## [3.26.0] - 2026-12-31
 
 ### Added

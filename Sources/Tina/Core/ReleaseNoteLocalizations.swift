@@ -52,6 +52,10 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.26.1
+        "Opening LocalSend settings now searches for nearby devices. Search again, see why discovery failed, or send files and text directly from the device list.": "打开 LocalSend 设置页会自动搜索附近设备。你可以重新搜索、查看搜索失败的原因，或直接从设备列表发送文件和文本。",
+        "LocalSend records discovery counts and failure reasons in the local log without recording peer names, addresses or message content.": "LocalSend 在本地日志中记录发现的设备数量和失败原因，不记录对端名称、地址或消息内容。",
+        "LocalSend now finds HTTP and HTTPS devices together regardless of the receive setting. Each device shows its encryption status, and every unencrypted send or retry requires confirmation.": "无论本机使用哪种接收协议，LocalSend 现在都能同时发现 HTTP 和 HTTPS 设备。列表会标明加密状态，每次明文发送或重试都需要确认。",
         // 3.26.0
         "LocalSend: transfer files, folders and text directly with nearby LocalSend devices over your local network using mutual-TLS HTTPS by default, with optional HTTP for trusted LANs, receive confirmation, PIN protection, trusted-device auto-accept and manual device probing.": "LocalSend：通过局域网与附近的 LocalSend 设备直接互传文件、文件夹和文本，默认采用双向 TLS 的 HTTPS（可在可信局域网手动切换 HTTP），支持接收确认、PIN 码保护、可信设备自动接受和手动探测设备。",
         "Quick send entries and transfer progress for LocalSend: drag files onto the Tina menu bar icon or send from Finder, the Shelf, screenshots and the Command Bar, and follow active transfer progress in the Dynamic Island.": "LocalSend 快捷发送与进度显示：可将文件拖到 Tina 菜单栏图标，或从访达、暂存架、截图预览与编辑器及命令栏发起发送草稿，并在灵动岛实时查看传输进度。",
@@ -412,6 +416,10 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.26.1
+        "Opening LocalSend settings now searches for nearby devices. Search again, see why discovery failed, or send files and text directly from the device list.": "打開 LocalSend 設定頁會自動搜尋附近的裝置。你可以重新搜尋、查看搜尋失敗的原因，或直接從裝置列表傳送檔案和文字。",
+        "LocalSend records discovery counts and failure reasons in the local log without recording peer names, addresses or message content.": "LocalSend 在本機記錄中保留找到的裝置數量與失敗原因，不記錄對方名稱、位址或訊息內容。",
+        "LocalSend now finds HTTP and HTTPS devices together regardless of the receive setting. Each device shows its encryption status, and every unencrypted send or retry requires confirmation.": "無論本機使用哪種接收協定，LocalSend 現在都能同時找到 HTTP 和 HTTPS 裝置。列表會標示加密狀態，每次明文傳送或重試都需要確認。",
         // 3.26.0
         "LocalSend: transfer files, folders and text directly with nearby LocalSend devices over your local network using mutual-TLS HTTPS by default, with optional HTTP for trusted LANs, receive confirmation, PIN protection, trusted-device auto-accept and manual device probing.": "LocalSend：透過區域網路與附近的 LocalSend 裝置直接互傳檔案、資料夾與文字，預設採用雙向 TLS 的 HTTPS（可在受信任的區域網路手動切換 HTTP），支援接收確認、PIN 碼保護、受信任裝置自動接受與手動探測裝置。",
         "Quick send entries and transfer progress for LocalSend: drag files onto the Tina menu bar icon or send from Finder, the Shelf, screenshots and the Command Bar, and follow active transfer progress in the Dynamic Island.": "LocalSend 快速傳送與進度顯示：可將檔案拖放至 Tina 選單列圖示，或從 Finder、暫存架、截圖預覽與編輯器及命令列發起傳送草稿，並在動態島即時查看傳輸進度。",
