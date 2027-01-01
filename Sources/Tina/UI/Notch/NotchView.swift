@@ -100,6 +100,8 @@ struct NotchView: View {
         } else if service.expanded {
             if service.showingCommandBar {
                 commandBarPage
+            } else if let offer = service.localSendOffer {
+                localSendOfferPage(offer)
             } else {
                 expanded
             }
@@ -276,6 +278,24 @@ struct NotchView: View {
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { service.updateCommandBarHeight($0) }
             .padding(.top, service.geometry.safeContentTop)
             .frame(width: service.surfaceSize.width, height: service.surfaceSize.height, alignment: .top)
+    }
+
+    /// An incoming LocalSend request in the open island, measured as it lays out.
+    private func localSendOfferPage(_ offer: LocalSendOffer) -> some View {
+        ScrollView {
+            NotchLocalSendOfferView(offer: offer, onDismiss: service.collapse)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { service.updateLocalSendOfferHeight($0) }
+                .padding(.horizontal, NotchLayout.horizontalInset)
+                .padding(.top, NotchLocalSendOfferLayout.topInset(for: service.geometry))
+                .padding(.bottom, NotchLayout.bottomInset)
+        }
+        .scrollIndicators(.automatic)
+        .notchScrollEdgeFade()
+        .focusEffectDisabled(!service.showsKeyboardFocus)
+        .frame(width: service.surfaceSize.width, height: service.surfaceSize.height, alignment: .top)
+        .accessibilityIdentifier("notch.localSendOffer")
     }
 
     private var showsDetail: Bool { service.showingAppPanel || service.selectedMetric != nil }

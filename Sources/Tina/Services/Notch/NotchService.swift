@@ -493,8 +493,17 @@ final class NotchService: ObservableObject {
     /// The Command Bar open inside the island, in place of its pages.
     @Published private(set) var showingCommandBar = false
     @Published private var commandBarHeight: CGFloat?
+    /// An incoming LocalSend request confirmed in the open island, in place
+    /// of its page. The floating prompt takes over when the island lets go.
+    @Published private(set) var localSendOffer: LocalSendOffer?
+    @Published private var localSendOfferHeight: CGFloat?
     /// The bar's height as SwiftUI measured it, until the next turn of the main loop.
     private var measuredCommandBarHeight: CGFloat?
+    /// The offer card's height as SwiftUI measured it, until the next turn of the main loop.
+    private var measuredLocalSendOfferHeight: CGFloat?
+    /// The island was closed before this request opened it, so it closes again
+    /// once the request is answered, rejected, timed out or dismissed.
+    private var localSendOfferAutoOpened = false
     private var musicTitleWork: DispatchWorkItem?
     private static let musicTitleDuration: TimeInterval = 4
     private var mirrors: [CGDirectDisplayID: NotchMirror] = [:]
@@ -1073,7 +1082,7 @@ final class NotchService: ObservableObject {
         // The Command Bar keeps the island black, as its drop is: it changes
         // height with every keystroke, and the glass is drawn a frame behind
         // the shape, which showed rows outside it for that frame.
-        (expanded && !showingCommandBar) || peeking || dragPlaceholder || noticeExpanded
+        (expanded && !showingCommandBar && localSendOffer == nil) || peeking || dragPlaceholder || noticeExpanded
             || (captureControls != nil && !captureControlsCollapsed)
     }
 
@@ -1094,7 +1103,11 @@ final class NotchService: ObservableObject {
             }
             return captureControlsLayout.size
         }
-        if expanded { return showingCommandBar ? commandBarSurfaceSize : expandedSize }
+        if expanded {
+            if showingCommandBar { return commandBarSurfaceSize }
+            if localSendOffer != nil { return localSendOfferSurfaceSize }
+            return expandedSize
+        }
         if dragPlaceholder { return CGSize(width: geometry.peek.width, height: geometry.safeContentTop + 66) }
         if let notice {
             guard noticeExpanded else { return geometry.noticeSize(wings: notice.wings(in: geometry)) }
@@ -1133,6 +1146,13 @@ final class NotchService: ObservableObject {
         let width = max(geometry.cameraWidth + 80, CommandBarView.width + NotchLayout.horizontalInset * 2)
         let height = geometry.safeContentTop + (commandBarHeight ?? CommandBarView.fieldHeight) + NotchLayout.bottomInset
         return CGSize(width: min(geometry.screen.width - 24, width), height: min(geometry.screen.height - 48, height))
+    }
+
+    /// The open island around an incoming LocalSend request, sized to the
+    /// measured confirmation card until the display bounds it.
+    var localSendOfferSurfaceSize: CGSize {
+        NotchLocalSendOfferLayout.surfaceSize(geometry: geometry,
+                                              contentHeight: localSendOfferHeight ?? NotchLocalSendOfferLayout.initialHeight)
     }
 
     /// A floating capsule's closed strips run from one round end to the
@@ -1316,6 +1336,10 @@ final class NotchService: ObservableObject {
         // the lid is closed does not start and stop them all again.
         guard screenIndex(in: NSScreen.screens) != nil else { withdrawFromMissingScreen(); return }
         refreshModules()
+        if localSendOffer != nil, !showsLocalSend {
+            if LocalSendEntry.isEnabled { minimizeLocalSendOfferToPrompt() }
+            else { dismissLocalSendOffer(collapseIfAutoOpened: true) }
+        }
         homeControls = NotchSupport.controls()
         NotchDownloadService.shared.syncWithPreferences()
         NotchCalendarService.shared.syncWithPreferences()
@@ -1435,6 +1459,7 @@ final class NotchService: ObservableObject {
     }
 
     private func tearDownPresentation() {
+        let pendingOffer = clearLocalSendOfferState()
         cancelRelocation()
         screenRefreshWork?.cancel(); screenRefreshWork = nil
         stopAppFullscreenMonitoring()
@@ -1527,6 +1552,7 @@ final class NotchService: ObservableObject {
         syncPanelKey()
         hiddenInFullscreen = false
         hiddenByFullscreenSpace = false
+        if let pendingOffer { showFloatingLocalSendPromptIfPending(pendingOffer) }
     }
 
     /// Opening without a page shows what the closed island is already
@@ -1614,6 +1640,7 @@ final class NotchService: ObservableObject {
         if !running || self.panel == nil { syncWithPreferences() }
         else { refreshModules() }
         guard let panel else { return }
+        let pendingOffer = localSendOffer
         let reopening = reopeningDestination
         let useReopeningSurface = module == nil && !expanded && !appPanel && !sections && metric == nil
         let destination = module.flatMap { modules.contains($0) ? $0 : nil } ?? reopening.module
@@ -1630,7 +1657,7 @@ final class NotchService: ObservableObject {
         }
         let metric = metric.flatMap { metricIsAvailable($0) ? $0 : nil }
         let closesCommandBar = showingCommandBar
-        let changesPresentation = !expanded || selected != destination || closesCommandBar
+        let changesPresentation = !expanded || selected != destination || closesCommandBar || pendingOffer != nil
             || showingAppPanel != appPanel || selectedMetric != metric || showingSections != sections
         if changesPresentation, destination == .tools, !appPanel, !sections, metric == nil {
             QuickLauncherService.shared.prepareForPresentation()
@@ -1653,6 +1680,7 @@ final class NotchService: ObservableObject {
         if !expanded { removeHoverExitMonitors() }
         mutatePresentation(transitionContent: !changesPresentation ? .none : !expanded ? .reveal
                                : pageSlide(to: destination, appPanel: appPanel, metric: metric, sections: sections)) {
+            _ = clearLocalSendOfferState()
             showingCommandBar = false
             showingAppPanel = appPanel
             showingSections = sections
@@ -1673,10 +1701,12 @@ final class NotchService: ObservableObject {
         if takeFocus == true { panel.makeKey() }
         if feedback, changesPresentation { provideHapticFeedback() }
         if closesCommandBar { commandBarDidClose() }
+        if let pendingOffer { showFloatingLocalSendPromptIfPending(pendingOffer) }
     }
 
     func collapse() {
         guard captureControls == nil, !heldDrag else { return }
+        let pendingOffer = localSendOffer
         let closeCapture = detachCaptureIfClosingOnCollapse()
         let closesCommandBar = showingCommandBar
         hoverState.close(pointerInside: windowHost?.containsHover(NSEvent.mouseLocation) == true)
@@ -1685,6 +1715,7 @@ final class NotchService: ObservableObject {
         hoverWork?.cancel(); hoverWork = nil
         if noticeExpanded { noticeWork?.cancel(); noticeWork = nil }
         mutatePresentation(transitionContent: expanded || peeking || noticeExpanded ? .dismiss : .none) {
+            _ = clearLocalSendOfferState()
             if noticeExpanded { notice = nil; noticeExpanded = false }
             expanded = false
             openedByHover = false
@@ -1703,6 +1734,7 @@ final class NotchService: ObservableObject {
         removeEventMonitors()
         syncVisibleConsumers()
         closeCapture?()
+        if let pendingOffer { showFloatingLocalSendPromptIfPending(pendingOffer) }
     }
 
     func toggle() { expanded ? collapse() : open() }
@@ -2243,6 +2275,7 @@ final class NotchService: ObservableObject {
     /// once nothing lies behind.
     private func stepBack() {
         guard captureControls == nil, !heldDrag else { return }
+        if localSendOffer != nil { collapse(); return }
         if showingAppPanel || selectedMetric != nil {
             if detailHasPage { goBack() } else { collapse() }
         } else if let close = pageLayers[selected] {
@@ -2315,6 +2348,7 @@ final class NotchService: ObservableObject {
 
     func presentCaptureControls(_ options: ScreenCaptureSelectionOptions, cancel: @escaping () -> Void) {
         guard acceptsSystemFeedback else { cancel(); return }
+        let pendingOffer = clearLocalSendOfferState()
         let closeCapture = detachCaptureIfClosingOnCollapse()
         pinned = false
         captureControlsCancel = cancel
@@ -2357,6 +2391,7 @@ final class NotchService: ObservableObject {
         installCaptureControlsClickThrough()
         syncVisibleConsumers()
         closeCapture?()
+        if let pendingOffer { showFloatingLocalSendPromptIfPending(pendingOffer) }
     }
 
     func collapseCaptureControls() {
@@ -4863,6 +4898,100 @@ final class NotchService: ObservableObject {
         LocalSendEntry.isEnabled && !NotchSupport.hidesNoticesUntilHover()
     }
 
+    /// Shows an incoming LocalSend request in the open island when it can
+    /// carry it. Returns false so the caller keeps the floating prompt.
+    func presentLocalSendOffer(_ offer: LocalSendOffer) -> Bool {
+        guard NotchLocalSendOfferSupport.presentsInIsland(
+            deadline: offer.deadline, featureEnabled: showsLocalSend, islandEnabled: NotchSupport.isEnabled(),
+            running: running, suspended: suspended, acceptsSystemFeedback: acceptsSystemFeedback,
+            fullscreenCompact: fullscreenCompact, captureControls: captureControls != nil,
+            dragPlaceholder: dragPlaceholder, hasPanel: panel != nil) else { return false }
+        if localSendOffer?.id == offer.id { return true }
+        let wasExpanded = expanded
+        let autoOpened = localSendOffer.map { _ in localSendOfferAutoOpened } ?? !wasExpanded
+        let closesCommandBar = showingCommandBar
+        (NSApp.delegate as? AppDelegate)?.closePopover(preservingNotch: true)
+        panel?.acceptsKeyFocus = true
+        hoverState.open()
+        hoverWork?.cancel()
+        if !wasExpanded {
+            detailHasPage = false
+            showsKeyboardFocus = false
+            removeHoverExitMonitors()
+        }
+        localSendOffer = offer
+        localSendOfferHeight = nil
+        measuredLocalSendOfferHeight = nil
+        localSendOfferAutoOpened = autoOpened
+        mutatePresentation(transitionContent: wasExpanded ? .replace : .reveal) {
+            showingCommandBar = false
+            peeking = false
+            openedByHover = false
+            expanded = true
+            if notice?.notificationID != nil { noticeWork?.cancel(); noticeWork = nil; notice = nil; noticeExpanded = false }
+        }
+        inside = windowHost?.containsHover(NSEvent.mouseLocation) == true
+        installEventMonitors()
+        syncVisibleConsumers()
+        if !wasExpanded { provideHapticFeedback() }
+        if closesCommandBar { commandBarDidClose() }
+        return true
+    }
+
+    /// The pending request ended (accepted, rejected, timed out or stopped).
+    /// The island returns to its page, or closes if the request opened it.
+    func dismissLocalSendOffer(collapseIfAutoOpened: Bool = false) {
+        guard localSendOffer != nil else { return }
+        let wasAutoOpened = localSendOfferAutoOpened
+        _ = clearLocalSendOfferState()
+        if collapseIfAutoOpened, wasAutoOpened, expanded { collapse() }
+        else if expanded { refreshPresentation(transitionContent: .replace) }
+    }
+
+    /// The offer card reports its height as it lays out, like the Command Bar.
+    func updateLocalSendOfferHeight(_ height: CGFloat) {
+        guard localSendOffer != nil, height.isFinite, height > 0 else { return }
+        let measured = ceil(height)
+        guard (measuredLocalSendOfferHeight ?? localSendOfferHeight) != measured else { return }
+        let waiting = measuredLocalSendOfferHeight != nil
+        measuredLocalSendOfferHeight = measured
+        guard !waiting else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let measured = self.measuredLocalSendOfferHeight else { return }
+            self.measuredLocalSendOfferHeight = nil
+            guard self.localSendOffer != nil, self.localSendOfferHeight != measured else { return }
+            self.localSendOfferHeight = measured
+            self.refreshPresentation()
+        }
+    }
+
+    /// The request stays pending while the island lets go of it, so the
+    /// floating prompt takes over until it is answered or expires.
+    private func minimizeLocalSendOfferToPrompt() {
+        guard localSendOffer != nil else { return }
+        let wasAutoOpened = localSendOfferAutoOpened
+        guard let shown = clearLocalSendOfferState() else { return }
+        showFloatingLocalSendPromptIfPending(shown)
+        if wasAutoOpened, expanded { collapse() }
+        else if expanded { refreshPresentation(transitionContent: .replace) }
+    }
+
+    @discardableResult
+    private func clearLocalSendOfferState() -> LocalSendOffer? {
+        let offer = localSendOffer
+        localSendOffer = nil
+        localSendOfferHeight = nil
+        measuredLocalSendOfferHeight = nil
+        localSendOfferAutoOpened = false
+        return offer
+    }
+
+    private func showFloatingLocalSendPromptIfPending(_ offer: LocalSendOffer) {
+        guard let pending = LocalSendService.shared.pending, pending.id == offer.id, pending.deadline > Date.now
+        else { return }
+        MainActor.assumeIsolated { LocalSendReceivePrompt.shared.show(pending) }
+    }
+
     private func bindLocalSend() {
         guard showsLocalSend else {
             if hasLocalSendActivity { localSendActivity.progress = .init() }
@@ -5708,6 +5837,7 @@ extension NotchService {
     func presentCommandBar() -> NSPanel? {
         guard NotchSupport.isEnabled(), acceptsUserInteraction, !hiddenInFullscreen, captureControls == nil,
               !heldDrag, NSMouseInRect(NSEvent.mouseLocation, geometry.screen, false), let panel else { return nil }
+        let pendingOffer = clearLocalSendOfferState()
         // The keyboard first, before the island changes shape, so keys typed
         // right after the shortcut wait here for the bar's field.
         panel.acceptsKeyFocus = true
@@ -5730,6 +5860,7 @@ extension NotchService {
         installEventMonitors()
         syncVisibleConsumers()
         panel.makeKey()
+        if let pendingOffer { showFloatingLocalSendPromptIfPending(pendingOffer) }
         return panel
     }
 

@@ -1038,7 +1038,7 @@ private struct TransferCard: View {
     }
 }
 
-private struct LocalSendOfferCard: View {
+struct LocalSendOfferCard: View {
     @ObservedObject private var service = LocalSendService.shared
     @ObservedObject private var l10n = L10n.shared
     @AppStorage(DefaultsKey.localSendEnabled) private var enabled = false
@@ -1215,6 +1215,22 @@ private final class LocalSendPromptPanel: OverlayPanel {
 final class LocalSendReceivePrompt {
     static let shared = LocalSendReceivePrompt()
     private var panel: LocalSendPromptPanel?
+
+    /// Confirms a new request in the island when it can show it, and in the
+    /// floating prompt otherwise.
+    func present(_ offer: LocalSendOffer) {
+        if NotchService.shared.presentLocalSendOffer(offer) {
+            hide()
+        } else {
+            show(offer)
+        }
+    }
+
+    /// A new request replaced or ended; clear both presentations.
+    func dismiss() {
+        NotchService.shared.dismissLocalSendOffer(collapseIfAutoOpened: true)
+        hide()
+    }
 
     func show(_ offer: LocalSendOffer) {
         hide()
