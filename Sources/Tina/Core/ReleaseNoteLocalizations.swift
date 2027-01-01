@@ -52,6 +52,9 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.26.8
+        "The default shortcut for opening clipboard history is now Command-Shift-V (⇧⌘V) instead of Control-Option-Command-V; a customized shortcut stays unchanged.": "打开剪贴板历史的默认快捷键现为 ⌘⇧V（Command+Shift+V），不再是 ⌃⌥⌘V；已自定义的快捷键保持不变。",
+        "In the clipboard history cards shelf, typing now opens the search field immediately even while an input method is still composing, instead of appearing to do nothing until a candidate is committed.": "在剪贴板历史底部卡片条中打字时，即使输入法仍在组合输入，搜索框也会立即展开，不再需要先提交候选词才有反应。",
         // 3.26.7
         "When there are no matches, the Settings sidebar now offers Clear Search and the Kill Process panel offers Clear Filter.": "设置搜索和「结束进程」筛选没有匹配结果时，按钮分别显示「清空搜索」和「清除筛选」。",
         "macOS Settings Snapshot now shows only a Close button and explains when the saved settings already match this Mac.": "当 macOS 设置与快照一致时，Tina 会提示无需应用更改，并只显示「关闭」按钮。",
@@ -453,6 +456,9 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.26.8
+        "The default shortcut for opening clipboard history is now Command-Shift-V (⇧⌘V) instead of Control-Option-Command-V; a customized shortcut stays unchanged.": "開啟剪貼簿歷史的預設快速鍵現為 ⌘⇧V（Command+Shift+V），不再是 ⌃⌥⌘V；已自訂的快速鍵保持不變。",
+        "In the clipboard history cards shelf, typing now opens the search field immediately even while an input method is still composing, instead of appearing to do nothing until a candidate is committed.": "在剪貼簿歷史底部卡片條中打字時，即使輸入法仍在組合輸入，搜尋框也會立即展開，不再需要先提交候選詞才有反應。",
         // 3.26.7
         "When there are no matches, the Settings sidebar now offers Clear Search and the Kill Process panel offers Clear Filter.": "設定搜尋和「結束程序」篩選沒有相符結果時，按鈕分別顯示「清除搜尋」和「清除篩選」。",
         "macOS Settings Snapshot now shows only a Close button and explains when the saved settings already match this Mac.": "當 macOS 設定與快照一致時，Tina 會提示無需套用變更，並只顯示「關閉」按鈕。",

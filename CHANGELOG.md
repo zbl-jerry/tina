@@ -11,6 +11,14 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.26.8] - 2027-01-02
+
+### Changed
+- The default shortcut for opening clipboard history is now Command-Shift-V (⇧⌘V) instead of Control-Option-Command-V; a customized shortcut stays unchanged.
+
+### Fixed
+- In the clipboard history cards shelf, typing now opens the search field immediately even while an input method is still composing, instead of appearing to do nothing until a candidate is committed.
+
 ## [3.26.7] - 2027-01-01
 
 ### Fixed
