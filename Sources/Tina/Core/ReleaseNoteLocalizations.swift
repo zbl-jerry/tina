@@ -52,6 +52,16 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.26.5
+        "LocalSend now falls back to scanning your local /24 subnet when multicast discovery is blocked or finds no devices, and supports adding peers with short #123 codes while showing your Mac's own #code.": "组播受阻或未搜到设备时，LocalSend 会自动对本机所在 /24 网段并发扫描兜底；支持使用 #123 短码手动添加设备，并在界面展示本机 #码。",
+        "LocalSend now keeps up to 50 recent transfer records across sleep and restarts (metadata only; text content is never saved to disk), and sends richer notifications with file counts, sizes, missed-request alerts and Show in Finder / Copy actions.": "LocalSend 在 Mac 睡眠或重启后会保留最近 50 条传输记录（仅存元数据，不保存文字内容）；通知现包含文件数、大小、错过请求提醒以及「在访达中显示 / 复制」快捷按钮。",
+        "LocalSend now preserves file modification times, uploads up to three files concurrently, skips .DS_Store and AppleDouble files inside folders, and allows up to 10,000 files per transfer.": "LocalSend 现支持保留文件修改时间、最多 3 文件并发上传、发送文件夹时自动跳过 .DS_Store 与 ._* 系统文件，并将单次传输文件上限提升至 10,000 个。",
+        "Sending no longer computes SHA-256 checksums before every transfer by default; an opt-in switch is available under Advanced settings, while receiving continues to verify checksums when provided.": "发送端默认不再预先计算文件 SHA-256 校验和以加快大批量准备速度（可在「高级」设置中按需开启），接收端收到校验和时仍照常校验。",
+        "Improved the LocalSend panel, receive prompt and settings: one-click send on device rows, preselection of the last or only online device, 5-minute acceptance timeout, partial-file retry, keyboard shortcuts (Return/Esc) and selective file acceptance in the receive prompt, a 3-step first-enable guide, grouped settings, and a menu-bar drag hint.": "全面优化 LocalSend 面板、接收弹窗与设置页：设备行支持一键发送并预选上次或唯一在线设备、等待对方接受延长至 5 分钟、失败重试仅重发未完成文件、接收弹窗支持回车/Esc 键盘操作与勾选部分文件及切换保存目录、首次启用提供 3 步引导、设置按通用/安全/高级分组，拖至菜单栏图标时展示在线设备浮层提示。",
+        "Empty searches now show a live diagnostic checklist (local network permission, current IP, VPN and multicast status) with inline manual adding; non-default ports, reachability hints and actionable error messages are surfaced clearly.": "搜不到设备时改为逐项自检（本地网络权限、当前 IP、VPN、组播状态）并支持面板内就地手动添加；非默认端口、双向可达性与可执行错误操作均清晰提示。",
+        "A single failed file in a multi-file receive batch no longer aborts the remaining files, and already received files stay accessible in Finder.": "批量接收时单个文件失败不再中断整批传输，已接收的文件始终可直接「在访达中显示」。",
+        "Trusted devices now stay visible while offline with their last-seen time, and explicit transport tracking ensures HTTPS trust never authorizes unencrypted HTTP requests.": "可信设备离线后保留置灰条目与上次在线时间；信任记录现显式区分传输协议，确保 HTTPS 信任不会对明文 HTTP 生效。",
+        "Peers that omit client-certificate authentication now report that clearly instead of showing a fingerprint mismatch error.": "对方未要求验证客户端身份时，现明确提示已停止发送，不再误报设备指纹变更。",
         // 3.26.4
         "LocalSend settings now show recent transfers. Filter by direction, reveal files in Finder or copy short messages. History stays in memory only.": "在 LocalSend 设置页查看「传输历史」，可按发送或接收筛选、在访达中显示文件，或复制短消息。历史记录仅保存在内存中。",
         "Click Send files or Send text next to a nearby device to prefill a draft with matching text, images, files or folders from the clipboard. You can edit or remove items before sending.": "点击附近设备旁的「发文件」或「发文字」，Tina 会从剪贴板预填匹配的文字、图片、文件或文件夹。发送前可修改文字或移除项目。",
@@ -430,6 +440,16 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.26.5
+        "LocalSend now falls back to scanning your local /24 subnet when multicast discovery is blocked or finds no devices, and supports adding peers with short #123 codes while showing your Mac's own #code.": "群播受阻或未找到裝置時，LocalSend 會自動對本機所在 /24 網段並發掃描兜底；支援以 #123 短碼手動加入裝置，並於介面顯示本機 #碼。",
+        "LocalSend now keeps up to 50 recent transfer records across sleep and restarts (metadata only; text content is never saved to disk), and sends richer notifications with file counts, sizes, missed-request alerts and Show in Finder / Copy actions.": "LocalSend 在 Mac 睡眠或重啟後會保留最近 50 筆傳輸紀錄（僅存中繼資料，不儲存文字內容）；通知現包含檔案數、大小、錯過請求提醒及「在 Finder 中顯示 / 複製」快捷按鈕。",
+        "LocalSend now preserves file modification times, uploads up to three files concurrently, skips .DS_Store and AppleDouble files inside folders, and allows up to 10,000 files per transfer.": "LocalSend 現支援保留檔案修改時間、最多 3 檔並發上傳、傳送資料夾時自動略過 .DS_Store 與 ._* 系統檔案，並將單次傳輸檔案上限提升至 10,000 個。",
+        "Sending no longer computes SHA-256 checksums before every transfer by default; an opt-in switch is available under Advanced settings, while receiving continues to verify checksums when provided.": "傳送端預設不再預先計算檔案 SHA-256 校驗和以加快大量準備速度（可於「進階」設定中按需開啟），接收端收到校驗和時仍照常驗證。",
+        "Improved the LocalSend panel, receive prompt and settings: one-click send on device rows, preselection of the last or only online device, 5-minute acceptance timeout, partial-file retry, keyboard shortcuts (Return/Esc) and selective file acceptance in the receive prompt, a 3-step first-enable guide, grouped settings, and a menu-bar drag hint.": "全面最佳化 LocalSend 面板、接收彈窗與設定頁：裝置列支援一鍵傳送並預選上次或唯一在線裝置、等待對方接受延長至 5 分鐘、失敗重試僅重傳未完成檔案、接收彈窗支援 Enter/Esc 鍵盤操作與勾選部分檔案及切換儲存資料夾、首次啟用提供 3 步引導、設定依一般/安全性/進階分組，拖曳至選單列圖示時顯示在線裝置浮層提示。",
+        "Empty searches now show a live diagnostic checklist (local network permission, current IP, VPN and multicast status) with inline manual adding; non-default ports, reachability hints and actionable error messages are surfaced clearly.": "找不到裝置時改為逐項自檢（區域網路權限、目前 IP、VPN、群播狀態）並支援面板內就地手動加入；非預設連接埠、雙向可達性與可執行錯誤操作均清楚提示。",
+        "A single failed file in a multi-file receive batch no longer aborts the remaining files, and already received files stay accessible in Finder.": "批次接收時單一檔案失敗不再中斷整批傳輸，已接收的檔案始終可直接「在 Finder 中顯示」。",
+        "Trusted devices now stay visible while offline with their last-seen time, and explicit transport tracking ensures HTTPS trust never authorizes unencrypted HTTP requests.": "受信任裝置離線後保留置灰項目與上次在線時間；信任紀錄現顯式區分傳輸協定，確保 HTTPS 信任不會對明文 HTTP 生效。",
+        "Peers that omit client-certificate authentication now report that clearly instead of showing a fingerprint mismatch error.": "對方未要求驗證用戶端身分時，現明確提示已停止傳送，不再誤報裝置指紋變更。",
         // 3.26.4
         "LocalSend settings now show recent transfers. Filter by direction, reveal files in Finder or copy short messages. History stays in memory only.": "在 LocalSend 設定頁查看「傳輸記錄」，可按傳送或接收篩選、在 Finder 中顯示檔案，或複製短訊息。記錄僅保存在記憶體中。",
         "Click Send files or Send text next to a nearby device to prefill a draft with matching text, images, files or folders from the clipboard. You can edit or remove items before sending.": "按一下附近裝置旁的「傳送檔案」或「傳送文字」，Tina 會從剪貼簿預填相符的文字、圖片、檔案或資料夾。傳送前可修改文字或移除項目。",

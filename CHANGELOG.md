@@ -11,6 +11,23 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.26.5] - 2027-01-01
+
+### Added
+- LocalSend now falls back to scanning your local /24 subnet when multicast discovery is blocked or finds no devices, and supports adding peers with short #123 codes while showing your Mac's own #code.
+- LocalSend now keeps up to 50 recent transfer records across sleep and restarts (metadata only; text content is never saved to disk), and sends richer notifications with file counts, sizes, missed-request alerts and Show in Finder / Copy actions.
+- LocalSend now preserves file modification times, uploads up to three files concurrently, skips .DS_Store and AppleDouble files inside folders, and allows up to 10,000 files per transfer.
+
+### Changed
+- Sending no longer computes SHA-256 checksums before every transfer by default; an opt-in switch is available under Advanced settings, while receiving continues to verify checksums when provided.
+- Improved the LocalSend panel, receive prompt and settings: one-click send on device rows, preselection of the last or only online device, 5-minute acceptance timeout, partial-file retry, keyboard shortcuts (Return/Esc) and selective file acceptance in the receive prompt, a 3-step first-enable guide, grouped settings, and a menu-bar drag hint.
+- Empty searches now show a live diagnostic checklist (local network permission, current IP, VPN and multicast status) with inline manual adding; non-default ports, reachability hints and actionable error messages are surfaced clearly.
+
+### Fixed
+- A single failed file in a multi-file receive batch no longer aborts the remaining files, and already received files stay accessible in Finder.
+- Trusted devices now stay visible while offline with their last-seen time, and explicit transport tracking ensures HTTPS trust never authorizes unencrypted HTTP requests.
+- Peers that omit client-certificate authentication now report that clearly instead of showing a fingerprint mismatch error.
+
 ## [3.26.4] - 2027-01-01
 
 ### Added
