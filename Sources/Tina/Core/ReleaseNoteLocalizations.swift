@@ -52,6 +52,7 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        "AI Agents can now estimate costs for Claude Opus 5.6, Claude Sonnet 5.6, GPT-6.2 Cyber and GPT-6.3 Astra Law using the updated built-in price list.": "AI 智能体现可使用更新后的内置价格表，估算 Claude Opus 5.6、Claude Sonnet 5.6、GPT-6.2 Cyber 和 GPT-6.3 Astra Law 的费用。",
         // 3.26.9
         "LocalSend now confirms incoming file and text requests in the Dynamic Island, with the same file selection, save folder, details, trust option and Accept / Reject / Accept and Copy actions as the floating prompt; when the island is unavailable or dismissed, the floating prompt takes over.": "LocalSend 收到文件或文本请求时现会在灵动岛中展开确认卡，可直接选择文件、保存目录、查看详情、信任并自动保存，或拒绝、接受、接受并复制；灵动岛不可用或被收起时自动回退到右上角浮动确认框。",
         // 3.26.8
@@ -458,6 +459,7 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        "AI Agents can now estimate costs for Claude Opus 5.6, Claude Sonnet 5.6, GPT-6.2 Cyber and GPT-6.3 Astra Law using the updated built-in price list.": "AI 代理程式現可使用更新後的內建價目表，估算 Claude Opus 5.6、Claude Sonnet 5.6、GPT-6.2 Cyber 和 GPT-6.3 Astra Law 的費用。",
         // 3.26.9
         "LocalSend now confirms incoming file and text requests in the Dynamic Island, with the same file selection, save folder, details, trust option and Accept / Reject / Accept and Copy actions as the floating prompt; when the island is unavailable or dismissed, the floating prompt takes over.": "LocalSend 收到檔案或文字請求時現會在 Dynamic Island 中展開確認卡，可直接選擇檔案、儲存資料夾、查看詳細資訊、信任並自動儲存，或拒絕、接受、接受並複製；Dynamic Island 不可用或被收起時自動回退至右上角浮動確認框。",
         // 3.26.8
