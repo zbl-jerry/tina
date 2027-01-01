@@ -80,11 +80,15 @@ enum AppPerf {
             let start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
             defer {
                 let elapsedMs = Double(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) &- start) / 1_000_000.0
-                if elapsedMs >= minStageMs {
-                    entries.append(Entry(name: name, elapsedMs: elapsedMs))
-                }
+                record(name, elapsedMs: elapsedMs)
             }
             return try body()
+        }
+
+        mutating func record(_ name: StaticString, elapsedMs: Double) {
+            if elapsedMs >= minStageMs {
+                entries.append(Entry(name: name, elapsedMs: elapsedMs))
+            }
         }
 
         func summary(limit: Int = 4) -> String? {

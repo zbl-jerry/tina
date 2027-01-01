@@ -321,10 +321,19 @@ enum DiagnosticsTests {
             suite.expect(!fastEvaluated,
                          "extraIfSlow closure must not run when span finishes below threshold")
 
+            var measured = AppPerf.StageBreakdown(minStageMs: 0)
+            let result = measured.measure("sample") { 42 }
+            suite.expect(result == 42 && measured.summary()?.hasPrefix("sample:") == true,
+                         "measuring a stage preserves the result and records its duration")
+
+            // A shorter sleep can take longer on a busy runner. Rank known durations.
             var stages = AppPerf.StageBreakdown(minStageMs: 1)
-            stages.measure("fast") { _ = 1 + 1 }
-            stages.measure("disk") { Thread.sleep(forTimeInterval: 0.006) }
-            stages.measure("gpu") { Thread.sleep(forTimeInterval: 0.002) }
+            stages.record("fast", elapsedMs: 0.5)
+            stages.record("gpu", elapsedMs: 2)
+            stages.record("disk", elapsedMs: 6)
+            suite.expect(stages.summary() == "disk:6ms,gpu:2ms",
+                         "stage breakdown sorts by duration and excludes sub-threshold samples")
+            stages.record("network", elapsedMs: 1)
 
             var slowSpan = AppPerf.begin(.systemMonitor, "slowStageSample", thresholdMs: 0.001, tracksMainOperation: false)
             Thread.sleep(forTimeInterval: 0.002)
@@ -334,13 +343,11 @@ enum DiagnosticsTests {
             store.flush(waitForCompression: true, timeout: 2.0)
 
             let summary = stages.summary(limit: 2) ?? ""
-            suite.expect(summary.hasPrefix("disk:"),
-                         "stage breakdown must rank slowest stage first (got \(summary))")
-            suite.expect(summary.contains("gpu:") && !summary.contains("fast:"),
-                         "stage breakdown must include significant stages and omit sub-threshold noise (got \(summary))")
+            suite.expect(summary == "disk:6ms,gpu:2ms" && stages.summary()?.hasSuffix("network:1ms") == true,
+                         "the limit keeps the two slowest stages and the threshold is inclusive")
 
             let logText = (try? String(contentsOf: store.activeFileURL, encoding: .utf8)) ?? ""
-            suite.expect(logText.contains("slow_op=slowStageSample") && logText.contains("stages=disk:"),
+            suite.expect(logText.contains("slow_op=slowStageSample") && logText.contains("stages=\(summary)"),
                          "slow span log line must include lazy stage breakdown context")
         }
 
