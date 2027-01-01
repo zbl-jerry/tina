@@ -208,7 +208,7 @@ flowchart LR
 - `Sources/Tina/Services/Notifier.swift` 与 `Sources/Tina/App/AppDelegate.swift` 的 `UNUserNotificationCenterDelegate`：
   - 通知标识包含会话 ID 与动作（如 `localsend.receive`、`localsend.sent`、`localsend.failed`），点击由 `AppDelegate` 分发前**必须校验** `AppFeature.localSend.isAvailable`（待确认/重发类动作还需校验 `localSendEnabled`）：接收完成在 Finder 显示文件（校验路径合法且存在），文本消息/失败通知通过 `MenuPanelFocus` 打开面板并定位到 LocalSend 视图，待确认请求唤起 `LocalSendReceivePrompt`。
   - **通知分类注册**：当前 `Notifier.swift` 中 `center.setNotificationCategories([...])` 为全量覆盖写入；若首版或后续为 LocalSend 增加 `UNNotificationCategory`（如「接受/拒绝」按钮），必须改为集中合并注册，避免覆盖 WhatsApp Organizer 已注册的撤销分类。
-- Dynamic Island（二期）：在 `NotchService` / `NotchEvent` 体系增加事件或独立扩展（参考 `notchDownloads` 模式），复用 `NotchNotice`；不影响一期服务接口。
+- Dynamic Island（已实现）：进度沿用紧凑活动条；收到请求时由 `NotchService.presentLocalSendOffer(_:)` 在打开的灵动岛中展示与浮动确认框相同的 `LocalSendOfferCard`，不可用或被收起时回退到 `LocalSendReceivePrompt` 浮动确认框。
 - Shelf / Command Bar / 截图完成页（二期）：调用 `LocalSendService.shared.beginSend(urls:)` / `beginSend(text:)` 并通过 `MenuPanelFocus` 打开面板；服务 API 从一期起预留，入口本身不在一期接线。
 
 ### 4.7 日志与文档

@@ -117,7 +117,7 @@ final class LocalSendService: ObservableObject {
             runtime = nil
             AppLog.info(.localSend, "paused_for_sleep")
         }
-        if pending != nil { MainActor.assumeIsolated { LocalSendReceivePrompt.shared.hide() } }
+        if pending != nil { MainActor.assumeIsolated { LocalSendReceivePrompt.shared.dismiss() } }
         status = .disabled
         pending = nil
         probeID = nil
@@ -221,7 +221,7 @@ final class LocalSendService: ObservableObject {
             runtime = nil
             AppLog.info(.localSend, "stopped")
         }
-        if pending != nil { MainActor.assumeIsolated { LocalSendReceivePrompt.shared.hide() } }
+        if pending != nil { MainActor.assumeIsolated { LocalSendReceivePrompt.shared.dismiss() } }
         status = .disabled
         networkStatus = .unknown
         devices = []
@@ -300,8 +300,8 @@ final class LocalSendService: ObservableObject {
         case let .receiving(offer, transfer):
             if pending?.id != offer?.id {
                 pending = offer
-                if let offer { LocalSendReceivePrompt.shared.show(offer) }
-                else { LocalSendReceivePrompt.shared.hide() }
+                if let offer { LocalSendReceivePrompt.shared.present(offer) }
+                else { LocalSendReceivePrompt.shared.dismiss() }
             }
             if receiving?.state != transfer.state || receiving?.id != transfer.id { report(transfer, outgoing: false) }
             if transfer.state == .pendingConfirmation || transfer.state == .receiving || transfer.state == .finished {
@@ -388,7 +388,7 @@ final class LocalSendService: ObservableObject {
     @MainActor func handleNotification(_ identifier: String, actionIdentifier: String = "") -> Bool {
         guard enabled else { return false }
         if let pending, identifier == "localsend.request.\(pending.id)" {
-            LocalSendReceivePrompt.shared.show(pending)
+            LocalSendReceivePrompt.shared.present(pending)
             return false
         }
         if let result = history.received.first(where: { identifier == "localsend.received.\($0.id)" }) {

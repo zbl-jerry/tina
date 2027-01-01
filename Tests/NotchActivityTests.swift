@@ -55,6 +55,55 @@ enum NotchActivityTests {
         suite.expect(available == [.timer, .localSend, .music] && selection.current(available: available) == .localSend
                      && selection.current(available: [.timer, .music]) == .timer,
                      "LocalSend needs no download monitoring and yields to other activities on completion")
+
+        let deadline = Date(timeIntervalSinceReferenceDate: 800_000_100)
+        let now = Date(timeIntervalSinceReferenceDate: 800_000_000)
+        func presentsInIsland(deadline: Date = deadline, now: Date = now, featureEnabled: Bool = true,
+                              islandEnabled: Bool = true, running: Bool = true, suspended: Bool = false,
+                              acceptsSystemFeedback: Bool = true, fullscreenCompact: Bool = false,
+                              captureControls: Bool = false, dragPlaceholder: Bool = false,
+                              hasPanel: Bool = true) -> Bool {
+            NotchLocalSendOfferSupport.presentsInIsland(
+                deadline: deadline, now: now, featureEnabled: featureEnabled, islandEnabled: islandEnabled,
+                running: running, suspended: suspended, acceptsSystemFeedback: acceptsSystemFeedback,
+                fullscreenCompact: fullscreenCompact, captureControls: captureControls,
+                dragPlaceholder: dragPlaceholder, hasPanel: hasPanel)
+        }
+        suite.expect(presentsInIsland(), "a live LocalSend request opens in a running island")
+        suite.expect(!presentsInIsland(deadline: now) && !presentsInIsland(deadline: now.addingTimeInterval(-1)),
+                     "an expired request never opens the island")
+        suite.expect(!presentsInIsland(featureEnabled: false) && !presentsInIsland(islandEnabled: false)
+                     && !presentsInIsland(running: false) && !presentsInIsland(suspended: true)
+                     && !presentsInIsland(acceptsSystemFeedback: false) && !presentsInIsland(fullscreenCompact: true)
+                     && !presentsInIsland(captureControls: true) && !presentsInIsland(dragPlaceholder: true)
+                     && !presentsInIsland(hasPanel: false),
+                     "every unavailable island state keeps the floating confirmation prompt")
+
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let notched = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 180, layout: .spacious)
+        let compact = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 180, layout: .compact)
+        let custom = NotchGeometry(screen: screen, safeAreaTop: 32, cameraWidth: 180, layout: .custom,
+                                   customWidth: 360, customHeight: 480)
+        let capsule = NotchGeometry(screen: screen, safeAreaTop: 0, cameraWidth: 0, layout: .compact,
+                                    silhouette: .capsule)
+        suite.expect(NotchLocalSendOfferLayout.width(for: notched) == 560
+                     && NotchLocalSendOfferLayout.width(for: compact) == 480
+                     && NotchLocalSendOfferLayout.width(for: custom) == 360,
+                     "the confirmation card follows the island's preset width")
+        suite.expect(NotchLocalSendOfferLayout.width(for: NotchGeometry(screen: CGRect(x: 0, y: 0, width: 360, height: 700),
+                                                                          safeAreaTop: 32, cameraWidth: 180)) == 336,
+                     "the confirmation card stays inside the display")
+        let notchedSize = NotchLocalSendOfferLayout.surfaceSize(geometry: notched, contentHeight: 280)
+        suite.expect(notchedSize == CGSize(width: 560, height: 338)
+                     && NotchLocalSendOfferLayout.topInset(for: notched) == 42,
+                     "the card sits below the camera with room around it")
+        suite.expect(NotchLocalSendOfferLayout.topInset(for: capsule) == 36
+                     && NotchLocalSendOfferLayout.topInset(for: capsule) >= capsule.headerRowHeight,
+                     "a floating capsule clears its header row above the card")
+        let maximum = screen.height - 48
+        suite.expect(NotchLocalSendOfferLayout.surfaceSize(geometry: notched, contentHeight: 4000).height == maximum
+                     && NotchLocalSendOfferLayout.surfaceSize(geometry: notched, contentHeight: -20).height == 58,
+                     "the card is bounded by the display and empty content keeps its insets")
     }
 
     /// Keep Awake as an activity: off until turned on, gated like the others,

@@ -110,6 +110,15 @@ enum NotchDestinationContract {
         var showingAppPanel = false
         var showingSections = false
         var showingCommandBar = false
+        var localSendOffer: LocalSendOffer?
+        var localSendOfferSurfaceSize: CGSize { .zero }
+        @discardableResult
+        func clearLocalSendOfferState() -> LocalSendOffer? {
+            let offer = localSendOffer
+            localSendOffer = nil
+            return offer
+        }
+        func showFloatingLocalSendPromptIfPending(_ offer: LocalSendOffer) {}
         var commandBarClosings = 0
         func commandBarDidClose() { commandBarClosings += 1 }
         var sectionQuery = ""

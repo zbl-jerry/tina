@@ -67,6 +67,15 @@ enum NotchMusicVisibilityTests {
         var showingAppPanel = false
         var showingSections = false
         var showingCommandBar = false
+        var localSendOffer: LocalSendOffer?
+        var localSendOfferSurfaceSize: CGSize { .zero }
+        @discardableResult
+        func clearLocalSendOfferState() -> LocalSendOffer? {
+            let offer = localSendOffer
+            localSendOffer = nil
+            return offer
+        }
+        func showFloatingLocalSendPromptIfPending(_ offer: LocalSendOffer) {}
         var commandBarClosings = 0
         var commandBarSurfaceSize = CGSize(width: 616, height: 132)
         var mascotVisible = false

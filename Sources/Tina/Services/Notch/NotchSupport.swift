@@ -850,6 +850,43 @@ struct NotchLocalSendProgress: Equatable {
     }
 }
 
+/// Whether an incoming LocalSend request should be confirmed in the island.
+/// The floating prompt remains the fallback whenever the island cannot show it.
+enum NotchLocalSendOfferSupport {
+    static func presentsInIsland(deadline: Date, now: Date = Date(), featureEnabled: Bool, islandEnabled: Bool,
+                                 running: Bool, suspended: Bool, acceptsSystemFeedback: Bool,
+                                 fullscreenCompact: Bool, captureControls: Bool, dragPlaceholder: Bool,
+                                 hasPanel: Bool) -> Bool {
+        deadline > now && featureEnabled && islandEnabled && running && !suspended && acceptsSystemFeedback
+            && !fullscreenCompact && !captureControls && !dragPlaceholder && hasPanel
+    }
+}
+
+/// The open island around an incoming LocalSend request. The card is measured
+/// by its view, so the island stays as tall as the request needs, up to the display.
+enum NotchLocalSendOfferLayout {
+    static let initialHeight: CGFloat = 280
+
+    static func width(for geometry: NotchGeometry) -> CGFloat {
+        let preferred = NotchLayout.preferredWidth(geometry.layout, custom: geometry.customWidth)
+        return max(0, min(geometry.screen.width - 24, max(geometry.cameraWidth + 80, preferred)))
+    }
+
+    /// Clear the camera, the header row and its click target above the card.
+    static func topInset(for geometry: NotchGeometry) -> CGFloat {
+        max(geometry.safeContentTop, geometry.headerRowHeight)
+    }
+
+    static func surfaceSize(geometry: NotchGeometry, contentHeight: CGFloat) -> CGSize {
+        let width = width(for: geometry)
+        let chrome = topInset(for: geometry) + NotchLayout.bottomInset
+        let maximum = max(1, geometry.screen.height - 48)
+        let room = max(0, maximum - chrome)
+        let height = min(maximum, chrome + min(max(0, contentHeight), room))
+        return CGSize(width: width, height: height)
+    }
+}
+
 enum NotchCompactActivity: String, Identifiable {
     case timer, watch, downloads, agents, calendar, music, keepAwake, pasteStack, localSend
 
