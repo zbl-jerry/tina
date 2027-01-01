@@ -131,8 +131,9 @@ struct GlobalShortcut: Equatable, Hashable {
     // Opt-in only: the existing app and current-app window shortcuts keep their behavior.
     static let switcherAllWindowsDefault = GlobalShortcut(keyCode: Int64(kVK_Tab),
                                                           modifiers: [.option])
+    // The familiar clipboard combination, recommended for opening history.
     static let clipboardDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_V),
-                                                 modifiers: [.control, .option, .command])
+                                                 modifiers: [.shift, .command])
     static let soundOutputSwitcherDefault = GlobalShortcut(keyCode: Int64(kVK_ANSI_S),
                                                            modifiers: [.control, .option, .command])
     static let displayBrightnessDecreaseDefault = GlobalShortcut(
