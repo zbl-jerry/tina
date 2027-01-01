@@ -1706,6 +1706,20 @@ enum ClipboardFeatureTests {
                                                        isFieldEditor: false,
                                                        isEditable: false),
                "the read-only preview leaves the list's shortcuts intact")
+        suite.expect(ClipboardHistorySearchTyping.beginsSearch(modifiers: [], characters: "c"),
+               "a typed letter opens the folded clipboard search before an input method commits")
+        suite.expect(ClipboardHistorySearchTyping.beginsSearch(modifiers: [.shift], characters: "C"),
+               "a shifted letter opens clipboard search too")
+        suite.expect(!ClipboardHistorySearchTyping.beginsSearch(modifiers: [.command], characters: "c"),
+               "Command shortcuts do not open clipboard search")
+        suite.expect(!ClipboardHistorySearchTyping.beginsSearch(modifiers: [.control], characters: "n"),
+               "Control shortcuts do not open clipboard search")
+        suite.expect(!ClipboardHistorySearchTyping.beginsSearch(modifiers: [], characters: "\u{7F}"),
+               "delete does not open clipboard search")
+        suite.expect(!ClipboardHistorySearchTyping.beginsSearch(modifiers: [], characters: "\u{F700}"),
+               "arrow keys do not open clipboard search")
+        suite.expect(!ClipboardHistorySearchTyping.beginsSearch(modifiers: [], characters: ""),
+               "a key without printable characters does not open clipboard search")
         suite.expect(ClipboardHistoryEditing.canSave(original: "First draft", draft: "Second draft"),
                "clipboard text can save a real edit")
         suite.expect(!ClipboardHistoryEditing.canSave(original: "Same", draft: "Same"),

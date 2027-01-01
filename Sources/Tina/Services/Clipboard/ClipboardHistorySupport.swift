@@ -1299,6 +1299,21 @@ enum ClipboardHistoryFocus {
     }
 }
 
+enum ClipboardHistorySearchTyping {
+    /// Whether a key press starts typing into the search field. A composing
+    /// input method keeps the bound query empty until a candidate commits,
+    /// so the folded shelf search has to open from the key press itself;
+    /// otherwise the letters show nowhere and the history never reacts.
+    static func beginsSearch(modifiers: NSEvent.ModifierFlags, characters: String?) -> Bool {
+        guard modifiers.intersection([.command, .control]).isEmpty,
+              let characters, !characters.isEmpty else { return false }
+        return characters.unicodeScalars.contains { scalar in
+            let value = scalar.value
+            return value >= 0x20 && value != 0x7F && !(0xF700...0xF8FF).contains(value)
+        }
+    }
+}
+
 enum ClipboardHistoryBatch {
     static func combinedText(_ texts: [String]) -> String {
         texts.joined(separator: "\n")

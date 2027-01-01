@@ -2301,6 +2301,25 @@ final class ClipboardHistoryService: ObservableObject {
     }
 
     @Published private(set) var quickSearchFocusRequest = 0
+    /// Bumped by a key meant to type into the folded shelf search, so the
+    /// field opens while an input method is still composing its first letters.
+    @Published private(set) var quickSearchTypingRequest = 0
+
+    /// Opens the folded shelf search as soon as a key is meant to type into
+    /// it. With a composing input method the bound query stays empty until
+    /// the candidate commits; without this the field stays hidden and the
+    /// typed letters appear to do nothing.
+    private func revealQuickSearchForTypedKey(_ event: NSEvent, panel: NSPanel) {
+        guard quickLayout == .cards, event.type == .keyDown,
+              let textView = panel.firstResponder as? NSTextView,
+              textView.isFieldEditor, textView.isEditable else { return }
+        let modifiers = event.modifierFlags.intersection([.command, .option, .shift, .control])
+        guard ClipboardHistorySearchTyping.beginsSearch(
+            modifiers: modifiers,
+            characters: event.characters ?? event.charactersIgnoringModifiers)
+        else { return }
+        quickSearchTypingRequest += 1
+    }
 
     private func installKeyMonitor(for panel: NSPanel) {
         warmSearchCacheIfNeeded()
@@ -2330,6 +2349,9 @@ final class ClipboardHistoryService: ObservableObject {
                ClipboardHistoryFocus.textViewOwnsKeys(isComposing: textView.hasMarkedText(),
                                                       isFieldEditor: textView.isFieldEditor,
                                                       isEditable: textView.isEditable) {
+                if textView.isFieldEditor {
+                    self.revealQuickSearchForTypedKey(event, panel: panel)
+                }
                 self.shortcutCycle.cancel()
                 return event
             }
@@ -2420,6 +2442,7 @@ final class ClipboardHistoryService: ObservableObject {
                 self.copyQuickEntry(at: index)
                 return nil
             }
+            self.revealQuickSearchForTypedKey(event, panel: panel)
             return event
         }
     }

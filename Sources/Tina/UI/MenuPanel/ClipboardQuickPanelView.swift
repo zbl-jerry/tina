@@ -108,6 +108,10 @@ struct ClipboardQuickPanelView: View {
         .onChange(of: history.quickSearchFocusRequest) { _, _ in
             focusShelfSearch()
         }
+        .onChange(of: history.quickSearchTypingRequest) { _, _ in
+            searchExpanded = true
+            if !searchFocused { searchFocused = true }
+        }
         .onChange(of: history.activeQuickCollectionID) { _, _ in
             previewSelection.select(history.selectedQuickEntryID)
             if collectionEditor == nil {
