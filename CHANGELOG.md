@@ -11,6 +11,11 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.26.9] - 2027-01-02
+
+### Added
+- LocalSend now confirms incoming file and text requests in the Dynamic Island, with the same file selection, save folder, details, trust option and Accept / Reject / Accept and Copy actions as the floating prompt; when the island is unavailable or dismissed, the floating prompt takes over.
+
 ## [3.26.8] - 2027-01-02
 
 ### Changed

@@ -52,6 +52,8 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.26.9
+        "LocalSend now confirms incoming file and text requests in the Dynamic Island, with the same file selection, save folder, details, trust option and Accept / Reject / Accept and Copy actions as the floating prompt; when the island is unavailable or dismissed, the floating prompt takes over.": "LocalSend 收到文件或文本请求时现会在灵动岛中展开确认卡，可直接选择文件、保存目录、查看详情、信任并自动保存，或拒绝、接受、接受并复制；灵动岛不可用或被收起时自动回退到右上角浮动确认框。",
         // 3.26.8
         "The default shortcut for opening clipboard history is now Command-Shift-V (⇧⌘V) instead of Control-Option-Command-V; a customized shortcut stays unchanged.": "打开剪贴板历史的默认快捷键现为 ⌘⇧V（Command+Shift+V），不再是 ⌃⌥⌘V；已自定义的快捷键保持不变。",
         "In the clipboard history cards shelf, typing now opens the search field immediately even while an input method is still composing, instead of appearing to do nothing until a candidate is committed.": "在剪贴板历史底部卡片条中打字时，即使输入法仍在组合输入，搜索框也会立即展开，不再需要先提交候选词才有反应。",
@@ -456,6 +458,8 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.26.9
+        "LocalSend now confirms incoming file and text requests in the Dynamic Island, with the same file selection, save folder, details, trust option and Accept / Reject / Accept and Copy actions as the floating prompt; when the island is unavailable or dismissed, the floating prompt takes over.": "LocalSend 收到檔案或文字請求時現會在 Dynamic Island 中展開確認卡，可直接選擇檔案、儲存資料夾、查看詳細資訊、信任並自動儲存，或拒絕、接受、接受並複製；Dynamic Island 不可用或被收起時自動回退至右上角浮動確認框。",
         // 3.26.8
         "The default shortcut for opening clipboard history is now Command-Shift-V (⇧⌘V) instead of Control-Option-Command-V; a customized shortcut stays unchanged.": "開啟剪貼簿歷史的預設快速鍵現為 ⌘⇧V（Command+Shift+V），不再是 ⌃⌥⌘V；已自訂的快速鍵保持不變。",
         "In the clipboard history cards shelf, typing now opens the search field immediately even while an input method is still composing, instead of appearing to do nothing until a candidate is committed.": "在剪貼簿歷史底部卡片條中打字時，即使輸入法仍在組合輸入，搜尋框也會立即展開，不再需要先提交候選詞才有反應。",
