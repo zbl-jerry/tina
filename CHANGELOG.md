@@ -11,6 +11,13 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.26.7] - 2027-01-01
+
+### Fixed
+- When there are no matches, the Settings sidebar now offers Clear Search and the Kill Process panel offers Clear Filter.
+- macOS Settings Snapshot now shows only a Close button and explains when the saved settings already match this Mac.
+- After sampling, the CPU load, GPU usage and memory usage views now show when no process data is available in the System panel and metric details.
+
 ## [3.26.6] - 2027-01-01
 
 ### Changed

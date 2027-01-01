@@ -52,6 +52,10 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.26.7
+        "When there are no matches, the Settings sidebar now offers Clear Search and the Kill Process panel offers Clear Filter.": "设置搜索和「结束进程」筛选没有匹配结果时，按钮分别显示「清空搜索」和「清除筛选」。",
+        "macOS Settings Snapshot now shows only a Close button and explains when the saved settings already match this Mac.": "当 macOS 设置与快照一致时，Tina 会提示无需应用更改，并只显示「关闭」按钮。",
+        "After sampling, the CPU load, GPU usage and memory usage views now show when no process data is available in the System panel and metric details.": "CPU、GPU 和内存采样完成后若没有进程数据，系统面板和指标详情会显示「暂无进程数据」，避免误报耗能状态或一直显示「测量中」。",
         // 3.26.6
         "Destructive confirmation dialogs across Launchpad, Command Bar, Dynamic Island, Recent Captures and Live Captions no longer bind Return to the destructive action, and irreversible bulk or remote deletions now ask for confirmation first.": "启动台、命令栏、灵动岛、最近截图与实时字幕中的破坏性确认弹窗不再将回车键绑定到危险按钮；不可逆的批量或远端删除现需先二次确认。",
         "Verification Code backup export now warns that the JSON file contains unencrypted secrets before saving and offers Show in Finder after export.": "验证码导出备份前现会明确警示文件含未加密明文密钥，导出成功后提供「在访达中显示」快捷按钮。",
@@ -449,6 +453,10 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.26.7
+        "When there are no matches, the Settings sidebar now offers Clear Search and the Kill Process panel offers Clear Filter.": "設定搜尋和「結束程序」篩選沒有相符結果時，按鈕分別顯示「清除搜尋」和「清除篩選」。",
+        "macOS Settings Snapshot now shows only a Close button and explains when the saved settings already match this Mac.": "當 macOS 設定與快照一致時，Tina 會提示無需套用變更，並只顯示「關閉」按鈕。",
+        "After sampling, the CPU load, GPU usage and memory usage views now show when no process data is available in the System panel and metric details.": "CPU、GPU 和記憶體取樣完成後若沒有程序資料，系統面板和指標詳細資訊會顯示「暫無程序資料」，避免誤報耗電狀態或持續顯示「測量中」。",
         // 3.26.6
         "Destructive confirmation dialogs across Launchpad, Command Bar, Dynamic Island, Recent Captures and Live Captions no longer bind Return to the destructive action, and irreversible bulk or remote deletions now ask for confirmation first.": "啟動台、命令列、Dynamic Island、近期擷取與即時字幕中的破壞性確認視窗不再將 Enter 鍵綁定至危險按鈕；不可逆的批次或遠端刪除現會先要求確認。",
         "Verification Code backup export now warns that the JSON file contains unencrypted secrets before saving and offers Show in Finder after export.": "驗證碼匯出備份前現會明確警示檔案含未加密明文金鑰，匯出成功後提供「在 Finder 中顯示」按鈕。",
