@@ -2684,7 +2684,7 @@ enum SwitcherModelFeatureTests {
                "clipboard history shortcut is ready when clipboard history is enabled")
         suite.expect(registeredDefaults[DefaultsKey.clipboardHistoryShortcut] as? String
                == GlobalShortcut.clipboardDefault.storageValue,
-               "clipboard history shortcut defaults to Ctrl+Opt+Cmd+V")
+               "clipboard history shortcut defaults to Cmd+Shift+V")
         suite.expect(registeredDefaults[DefaultsKey.finderCutPasteShowHUD] as? Bool == true,
                "the Finder cut and paste floating panel starts enabled")
         suite.expect(registeredDefaults[DefaultsKey.finderRenameEnabled] as? Bool == false,
