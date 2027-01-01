@@ -25,6 +25,7 @@ struct SettingsCard<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .background(.quaternary.opacity(0.35), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .toggleStyle(.switch)
     }
 }
 
@@ -57,7 +58,7 @@ struct SettingsRow<Accessory: View>: View {
                     Text(title)
                     if let badge {
                         Text(badge)
-                            .font(.system(size: 8, weight: .bold))
+                            .font(.system(size: 10, weight: .bold))
                             .foregroundStyle(Color.white)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1)
@@ -249,6 +250,7 @@ struct SettingsLegendItem: Identifiable {
 struct SettingsLegendCard: View {
     let title: String?
     let items: [SettingsLegendItem]
+    @ObservedObject private var l10n = L10n.shared
 
     init(title: String? = nil, items: [SettingsLegendItem]) {
         self.title = title
@@ -262,9 +264,17 @@ struct SettingsLegendCard: View {
                 ForEach(items) { item in
                     Button(action: item.action) {
                         HStack(spacing: 10) {
-                            Circle()
-                                .fill(item.isOn ? Color.accentColor : Color.secondary.opacity(0.35))
-                                .frame(width: 8, height: 8)
+                            Group {
+                                if item.isOn {
+                                    Circle()
+                                        .fill(Color.accentColor)
+                                } else {
+                                    Circle()
+                                        .strokeBorder(Color.secondary.opacity(0.55), lineWidth: 1.5)
+                                }
+                            }
+                            .frame(width: 8, height: 8)
+                            .accessibilityHidden(true)
                             Text(item.title)
                                 .font(.callout)
                                 .foregroundStyle(item.isOn ? .primary : .secondary)
@@ -273,12 +283,15 @@ struct SettingsLegendCard: View {
                             Image(systemName: "chevron.forward")
                                 .font(.system(size: 9, weight: .semibold))
                                 .foregroundStyle(.tertiary)
+                                .accessibilityHidden(true)
                         }
                         .padding(.vertical, 6)
                         .padding(.horizontal, 8)
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityValue(MacSettingsStrings.boolLabel(item.isOn, language: l10n.language))
+                    .accessibilityAddTraits(item.isOn ? .isSelected : [])
                 }
             }
         }
@@ -318,7 +331,7 @@ struct SettingsDomainLinkRow: View {
                                 .foregroundStyle(.primary)
                             if let badge {
                                 Text(badge)
-                                    .font(.system(size: 8, weight: .bold))
+                                    .font(.system(size: 10, weight: .bold))
                                     .foregroundStyle(Color.white)
                                     .padding(.horizontal, 5)
                                     .padding(.vertical, 1)

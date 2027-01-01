@@ -227,6 +227,8 @@ struct UninstallerView: View {
                 Image(systemName: "xmark.circle.fill").font(.system(size: 16)).foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
+            .help(l10n.s.menuClose)
+            .accessibilityLabel(l10n.s.menuClose)
             .disabled(uninstaller.isRemovingWithHomebrew)
         }
         .padding(16)
@@ -234,7 +236,7 @@ struct UninstallerView: View {
 
     private func row(_ item: AppUninstaller.Leftover) -> some View {
         HStack(spacing: 10) {
-            Toggle("", isOn: includeBinding(item)).labelsHidden().toggleStyle(.checkbox)
+            Toggle(item.name, isOn: includeBinding(item)).labelsHidden().toggleStyle(.checkbox)
             Image(nsImage: NSWorkspace.shared.icon(forFile: item.url.path))
                 .resizable().frame(width: 22, height: 22)
             VStack(alignment: .leading, spacing: 1) {

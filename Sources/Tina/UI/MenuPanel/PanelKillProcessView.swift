@@ -73,7 +73,9 @@ struct PanelKillProcessView: View {
                     .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
-            .help(l10n.s.uninstallerCancel)
+            .keyboardShortcut(.cancelAction)
+            .help(l10n.s.menuClose)
+            .accessibilityLabel(l10n.s.menuClose)
         }
     }
 
@@ -128,16 +130,23 @@ struct PanelKillProcessView: View {
     }
 
     private var emptyState: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 6) {
             Image(systemName: "xmark.octagon")
                 .font(.system(size: 16))
                 .foregroundStyle(.tertiary)
             Text(strings.emptyStateTitle)
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(.secondary)
+            if !service.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Button(l10n.s.shortcutClear) {
+                    service.query = ""
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+            }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 72)
+        .frame(minHeight: 72)
         .panelCard()
     }
 
@@ -164,7 +173,7 @@ struct PanelKillProcessView: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
                 Text(String(format: strings.pidLabelFormat, entry.pid))
-                    .font(.system(size: 8.5, design: .monospaced))
+                    .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
             }
@@ -175,6 +184,7 @@ struct PanelKillProcessView: View {
                     .disabled(entry.isProtected)
                 Button { confirmTermination(entry, force: true) } label: { Image(systemName: "bolt.fill") }
                     .buttonStyle(.bordered).controlSize(.mini)
+                    .help(strings.forceKillButton)
                     .accessibilityLabel(strings.forceKillButton)
                     .disabled(entry.isProtected)
             }

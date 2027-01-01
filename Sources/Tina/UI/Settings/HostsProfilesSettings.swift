@@ -27,6 +27,7 @@ struct HostsProfilesSettings: View {
     @State private var selection: HostsSidebarSelection = .system
     @State private var drafts: [UUID: HostsProfileDraft] = [:]
     @State private var pendingDelete: HostsProfile?
+    @State private var pendingUnsavedToggle: (profile: HostsProfile, enabled: Bool)?
     @State private var wrapsLines = true
     @State private var copiedSystemHosts = false
     @State private var recentlySavedProfileID: UUID?
@@ -73,6 +74,38 @@ struct HostsProfilesSettings: View {
             }
         } message: {
             Text(strings.deleteConfirmMessage)
+        }
+        .confirmationDialog(
+            strings.unsaved,
+            isPresented: Binding(get: { pendingUnsavedToggle != nil },
+                                 set: { if !$0 { pendingUnsavedToggle = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button(strings.save + " & " + strings.apply) {
+                if let pending = pendingUnsavedToggle {
+                    let draft = drafts[pending.profile.id]
+                    service.setEnabled(pending.profile.id,
+                                       pending.enabled,
+                                       pendingName: draft?.name,
+                                       pendingContent: draft?.content) { ok in
+                        if ok {
+                            drafts.removeValue(forKey: pending.profile.id)
+                        }
+                    }
+                }
+                pendingUnsavedToggle = nil
+            }
+            Button(strings.apply) {
+                if let pending = pendingUnsavedToggle {
+                    service.setEnabled(pending.profile.id, pending.enabled)
+                }
+                pendingUnsavedToggle = nil
+            }
+            Button(l10n.s.uninstallerCancel, role: .cancel) { pendingUnsavedToggle = nil }
+        } message: {
+            if let pending = pendingUnsavedToggle {
+                Text(effectiveName(for: pending.profile))
+            }
         }
     }
 
@@ -264,24 +297,19 @@ struct HostsProfilesSettings: View {
             }
             .buttonStyle(.plain)
 
-            Toggle("", isOn: Binding(
+            Toggle(displayName.isEmpty ? strings.newProfileName : displayName, isOn: Binding(
                 get: { profile.isEnabled },
                 set: { newValue in
-                    let pending = drafts[profile.id]
-                    service.setEnabled(profile.id,
-                                       newValue,
-                                       pendingName: pending?.name,
-                                       pendingContent: pending?.content) { ok in
-                        if ok {
-                            drafts.removeValue(forKey: profile.id)
-                        }
+                    if isDirty(profile) {
+                        pendingUnsavedToggle = (profile, newValue)
+                        return
                     }
+                    service.setEnabled(profile.id, newValue)
                 }))
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.mini)
             .disabled(service.isWorking)
-            .accessibilityLabel(displayName.isEmpty ? strings.newProfileName : displayName)
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 6)

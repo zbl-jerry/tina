@@ -218,7 +218,8 @@ private struct SnippetRow: View {
             Text(modeLabel)
                 .font(.caption2)
                 .foregroundStyle(.tertiary)
-            Toggle("", isOn: Binding(get: { snippet.enabled }, set: toggle))
+            Toggle(snippet.name.isEmpty ? snippet.trigger : snippet.name,
+                   isOn: Binding(get: { snippet.enabled }, set: toggle))
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.small)
@@ -398,6 +399,7 @@ private struct SnippetEditor: View {
                 }
                 Spacer()
                 Button(l10n.s.uninstallerCancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 Button(text.saveButton) {
                     var saved = snippet
                     saved.trigger = sanitizedTrigger
@@ -407,6 +409,7 @@ private struct SnippetEditor: View {
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
                 .disabled(triggerTooShort || duplicateTrigger || snippet.replacement.isEmpty)
             }
         }

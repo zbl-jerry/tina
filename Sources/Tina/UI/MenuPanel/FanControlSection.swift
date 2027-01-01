@@ -94,6 +94,8 @@ struct FanControlCardContent: View {
     let authorize: () -> Void
     let applyConfiguration: (FanControlConfiguration) -> Void
     let stopCooling: () -> Void
+    @SwiftUI.Environment(\.colorScheme) private var colorScheme
+    @SwiftUI.Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -111,9 +113,10 @@ struct FanControlCardContent: View {
             }
 
             if let message = stateMessage {
+                let errorColor: Color = colorScheme == .light ? Color(red: 0.68, green: 0.08, blue: 0.10) : .red
                 Text(message)
                     .font(.system(size: 10))
-                    .foregroundStyle(messageIsError ? Color.red : Color.secondary)
+                    .foregroundStyle(messageIsError ? errorColor : Color.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
 
@@ -147,14 +150,8 @@ struct FanControlCardContent: View {
                     .toggleStyle(.switch)
                     .controlSize(.mini)
             }
-
-            if controlsCanAppear {
-                Text(strings.safetyCaption)
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(Color.secondary.opacity(0.84))
-                    .fixedSize(horizontal: false, vertical: true)
-            }
         }
+        .help(controlsCanAppear ? strings.safetyCaption : "")
     }
 
     @ViewBuilder
@@ -220,12 +217,13 @@ struct FanControlCardContent: View {
 
     private var statusHeader: some View {
         let cooling = snapshot.isCooling && !systemControlUnconfirmed
+        let coolingColor: Color = colorScheme == .light ? Color(red: 0.00, green: 0.43, blue: 0.54) : .cyan
         return HStack(spacing: 8) {
             Image(systemName: cooling ? "fanblades.fill" : "fanblades")
                 .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(cooling ? AnyShapeStyle(Color.cyan) : AnyShapeStyle(Color.secondary))
+                .foregroundStyle(cooling ? AnyShapeStyle(coolingColor) : AnyShapeStyle(Color.secondary))
                 .symbolEffect(.variableColor.iterative, options: .repeating,
-                              isActive: cooling)
+                              isActive: cooling && !reduceMotion)
                 .frame(width: 24)
 
             VStack(alignment: .leading, spacing: 1) {
@@ -233,7 +231,7 @@ struct FanControlCardContent: View {
                     Text(strings.title)
                         .font(.system(size: 12, weight: .semibold))
                     Text(betaLabel)
-                        .font(.system(size: 7.5, weight: .bold))
+                        .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(Color.white)
                         .padding(.horizontal, 4)
                         .padding(.vertical, 1)
@@ -241,7 +239,7 @@ struct FanControlCardContent: View {
                 }
                 Text(statusText)
                     .font(.system(size: 10).monospacedDigit())
-                    .foregroundStyle(cooling ? Color.cyan : Color.secondary)
+                    .foregroundStyle(cooling ? coolingColor : Color.secondary)
                     .accessibilityIdentifier("fanControl.status")
             }
             Spacer()

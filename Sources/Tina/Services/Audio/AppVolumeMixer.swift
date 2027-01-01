@@ -1495,6 +1495,7 @@ final class AppVolumeMixer: ObservableObject {
         let status = Self.setDefaultDevice(device.audioObjectID,
                                            selector: kAudioHardwarePropertyDefaultOutputDevice)
         guard status == noErr else {
+            AppLog.warning(.audio, "output_device_switch_failed status=\(status) uid=\(device.uid)")
             outputSwitchError = "OSStatus \(status)"
             refreshApps()
             return false
@@ -1542,6 +1543,7 @@ final class AppVolumeMixer: ObservableObject {
             device.audioObjectID,
             selector: kAudioHardwarePropertyDefaultSystemOutputDevice)
         guard status == noErr else {
+            AppLog.warning(.audio, "system_sound_output_switch_failed status=\(status) uid=\(device.uid)")
             outputSwitchError = "OSStatus \(status)"
             refreshApps()
             return false

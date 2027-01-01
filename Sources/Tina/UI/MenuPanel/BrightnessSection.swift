@@ -450,6 +450,7 @@ struct SoftwareDimmingButton: View {
 struct DisplayPowerButton: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var service = BrightnessService.shared
+    @State private var confirmingTurnOff = false
     let display: BrightnessDisplay
     var compact = false
 
@@ -472,7 +473,11 @@ struct DisplayPowerButton: View {
                     .accessibilityLabel(label)
             } else {
                 Button {
-                    service.toggleDisplay(display)
+                    if display.isActive {
+                        confirmingTurnOff = true
+                    } else {
+                        service.toggleDisplay(display)
+                    }
                 } label: {
                     Image(systemName: display.isActive ? "power" : "power.circle.fill")
                         .font(.system(size: compact ? 10.5 : 12, weight: .semibold))
@@ -484,6 +489,16 @@ struct DisplayPowerButton: View {
                 .disabled(!enabled)
                 .help(label)
                 .accessibilityLabel(label)
+                .confirmationDialog(strings.turnOffDisplay,
+                                    isPresented: $confirmingTurnOff,
+                                    titleVisibility: .visible) {
+                    Button(strings.turnOffDisplay, role: .destructive) {
+                        service.toggleDisplay(display)
+                    }
+                    Button(l10n.s.uninstallerCancel, role: .cancel) {}
+                } message: {
+                    Text(display.name)
+                }
             }
         }
     }

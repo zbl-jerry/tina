@@ -1006,7 +1006,11 @@ extension NSAlert {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
-        alert.addButton(withTitle: action).hasDestructiveAction = destructive
+        let actionButton = alert.addButton(withTitle: action)
+        actionButton.hasDestructiveAction = destructive
+        if destructive {
+            actionButton.keyEquivalent = ""
+        }
         // Escape cancels in every language, like the dialog's cancel role.
         alert.addButton(withTitle: cancel).keyEquivalent = "\u{1b}"
         return alert.runAboveIsland() == .alertFirstButtonReturn

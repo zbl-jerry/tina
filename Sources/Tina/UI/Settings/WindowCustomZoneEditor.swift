@@ -11,6 +11,7 @@ struct WindowCustomZoneEditor: View {
     let screen: NSScreen
     @Binding var storageValue: String
     @State private var selectedIndex = 0
+    @State private var pendingPreset: (name: String, zones: [WindowCustomZone])?
 
     private var text: WindowCustomZoneStrings { .localized(l10n.language) }
     private var displayID: String { WindowCustomZoneLayouts.id(for: screen) }
@@ -29,11 +30,23 @@ struct WindowCustomZoneEditor: View {
                     .font(.headline)
                 Spacer()
                 Menu(text.preset) {
-                    Button(text.twoColumns) { save(WindowCustomZoneLayouts.columns(2)) }
-                    Button(text.threeColumns) { save(WindowCustomZoneLayouts.columns(3)) }
-                    Button(text.fourColumns) { save(WindowCustomZoneLayouts.columns(4)) }
-                    Button(text.fourTiles) { save(WindowCustomZoneLayouts.grid(columns: 2, rows: 2)) }
-                    Button(text.sixTiles) { save(WindowCustomZoneLayouts.grid(columns: 3, rows: 2)) }
+                    Button(text.twoColumns) { requestPreset(text.twoColumns, WindowCustomZoneLayouts.columns(2)) }
+                    Button(text.threeColumns) { requestPreset(text.threeColumns, WindowCustomZoneLayouts.columns(3)) }
+                    Button(text.fourColumns) { requestPreset(text.fourColumns, WindowCustomZoneLayouts.columns(4)) }
+                    Button(text.fourTiles) { requestPreset(text.fourTiles, WindowCustomZoneLayouts.grid(columns: 2, rows: 2)) }
+                    Button(text.sixTiles) { requestPreset(text.sixTiles, WindowCustomZoneLayouts.grid(columns: 3, rows: 2)) }
+                }
+                .confirmationDialog(
+                    pendingPreset?.name ?? text.preset,
+                    isPresented: Binding(get: { pendingPreset != nil },
+                                         set: { if !$0 { pendingPreset = nil } }),
+                    titleVisibility: .visible
+                ) {
+                    Button(pendingPreset?.name ?? text.preset, role: .destructive) {
+                        if let preset = pendingPreset { save(preset.zones) }
+                        pendingPreset = nil
+                    }
+                    Button(l10n.s.uninstallerCancel, role: .cancel) { pendingPreset = nil }
                 }
             }
             GeometryReader { geometry in
@@ -132,6 +145,11 @@ struct WindowCustomZoneEditor: View {
                 changed[selectedIndex] = zone
                 save(changed)
             })
+    }
+
+    private func requestPreset(_ name: String, _ preset: [WindowCustomZone]) {
+        if zones == preset { return }
+        pendingPreset = (name, preset)
     }
 
     private func save(_ zones: [WindowCustomZone]) {

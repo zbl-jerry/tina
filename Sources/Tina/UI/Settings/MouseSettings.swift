@@ -76,6 +76,11 @@ struct MouseSettings: View {
                 if !legendFeatures.isEmpty {
                     legendCard
                 }
+                if accessibilityNoteVisible {
+                    SettingsCard(title: l10n.s.permissionRequired) {
+                        PermissionRow(kind: .accessibility)
+                    }
+                }
                 if AppFeature.scrollInverter.isAvailable || AppFeature.scrollHorizontal.isAvailable {
                     scrollCard
                         .settingsSectionAnchor(.scrollDirection, cornerRadius: 16)
@@ -118,11 +123,6 @@ struct MouseSettings: View {
                 if AppFeature.middleClick.isAvailable {
                     middleClickCard
                         .settingsSectionAnchor(.middleClick, cornerRadius: 16)
-                }
-                if accessibilityNoteVisible {
-                    SettingsCard(title: l10n.s.permissionRequired) {
-                        PermissionRow(kind: .accessibility)
-                    }
                 }
             }
             .frame(maxWidth: 760)
@@ -233,10 +233,12 @@ struct MouseSettings: View {
         SettingsCard(title: l10n.s.zoomSection) {
             scrollZoomControl(l10n.s.pinchZoom, enabled: $pinchZoomEnabled,
                               modifier: $pinchZoomModifier)
-            Text(l10n.s.zoomControlNote)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
+            if pinchZoomModifier == ScrollHorizontalModifier.control.rawValue {
+                Text(l10n.s.zoomControlNote)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if !AppFeature.scrollInverter.isAvailable && !AppFeature.scrollHorizontal.isAvailable,
                scrollDirectionEnabled {
                 MouseExceptionsList(scope: .scrollDirection)

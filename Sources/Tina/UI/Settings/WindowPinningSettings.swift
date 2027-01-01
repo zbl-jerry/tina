@@ -46,10 +46,18 @@ struct WindowPinningSettings: View {
                 Button(text.pinWindow) {
                     WindowPinningService.shared.showPicker()
                 }
-                .disabled(!permissions.screenRecording)
-                Label(text.permissionNote, systemImage: "hand.raised")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                .disabled(!enabled || !permissions.screenRecording)
+                if enabled && (!permissions.screenRecording || !permissions.accessibility) {
+                    Label(text.permissionNote, systemImage: "hand.raised")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    if !permissions.screenRecording {
+                        PermissionRow(kind: .screenRecording)
+                    }
+                    if !permissions.accessibility {
+                        PermissionRow(kind: .accessibility)
+                    }
+                }
             }
 
             if enabled {
@@ -99,17 +107,6 @@ struct WindowPinningSettings: View {
                         .foregroundStyle(.secondary)
                 }
 
-                if !permissions.screenRecording {
-                    Section(l10n.s.permissionRequired) {
-                        PermissionRow(kind: .screenRecording)
-                    }
-                }
-                if !permissions.accessibility {
-                    Section(l10n.s.permissionRequired) {
-                        PermissionRow(kind: .accessibility)
-                    }
-                }
-
                 if !service.pins.isEmpty {
                     Section(text.title) {
                         ForEach(service.pins) { pin in
@@ -122,6 +119,7 @@ struct WindowPinningSettings: View {
                 }
             }
         }
+        .formStyle(.grouped)
     }
 
     private func pinRow(_ pin: WindowPinSummary) -> some View {

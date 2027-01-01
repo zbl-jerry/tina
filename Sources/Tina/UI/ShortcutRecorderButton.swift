@@ -430,13 +430,14 @@ struct ShortcutPreferenceRow: View {
                 }
             }
 
+            let macOSConflictText = String(format: l10n.s.shortcutConflictFormat, "macOS")
             if registrationFailed {
                 Text(l10n.s.shortcutUnavailable)
                     .font(.caption)
                     .foregroundStyle(.orange)
             }
-            if macOSConflict {
-                Text(String(format: l10n.s.shortcutConflictFormat, "macOS"))
+            if macOSConflict, errorText != macOSConflictText {
+                Text(macOSConflictText)
                     .font(.caption)
                     .foregroundStyle(.orange)
             }

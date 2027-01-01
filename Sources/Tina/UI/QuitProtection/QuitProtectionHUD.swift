@@ -58,6 +58,17 @@ final class QuitProtectionHUD {
         // Event taps can arrive between normal AppKit drawing passes. Draw now
         // so a short confirmation never waits for another app event to appear.
         panel?.display()
+        let announcement = [title, detail].filter { !$0.isEmpty }.joined(separator: ". ")
+        if !announcement.isEmpty {
+            NSAccessibility.post(
+                element: NSApp as Any,
+                notification: .announcementRequested,
+                userInfo: [
+                    .announcement: announcement,
+                    .priority: NSAccessibilityPriorityLevel.high.rawValue,
+                ]
+            )
+        }
     }
 
     func hide() {
@@ -165,7 +176,8 @@ final class QuitProtectionHUD {
                                     yRadius: body.height / 2)
             NSColor(calibratedWhite: 0.09, alpha: 0.95).setFill()
             path.fill()
-            NSColor.white.withAlphaComponent(0.16).setStroke()
+            let strokeAlpha: CGFloat = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 0.45 : 0.16
+            NSColor.white.withAlphaComponent(strokeAlpha).setStroke()
             path.lineWidth = 1
             path.stroke()
         }

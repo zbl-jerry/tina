@@ -14,33 +14,57 @@ struct ScreenshotAnnotationControls: View {
     private var labels: ScreenshotAnnotationStrings { .current }
 
     var body: some View {
-        HStack {
+        HStack(spacing: 8) {
             if model.outputBlocked {
-                Button(strings.cancel) { controller.cancelRefresh() }
-                if model.refreshing {
-                    ProgressView().controlSize(.small)
-                } else if let old = model.previousFrame {
-                    Button("◧") { comparing.toggle() }
+                HStack(spacing: 8) {
+                    if model.refreshing {
+                        ProgressView().controlSize(.small)
+                    } else if let old = model.previousFrame {
+                        Image(systemName: "eye.trianglebadge.exclamationmark")
+                            .foregroundStyle(.orange)
+                            .accessibilityHidden(true)
+                        Text(labels.reviewBanner)
+                            .font(.system(size: 11.5, weight: .medium))
+                            .lineLimit(1)
+                            .help("\(labels.reviewBanner) (\(old.image.width)×\(old.image.height) → \(model.baseImage.width)×\(model.baseImage.height))")
+                        Button { comparing.toggle() } label: {
+                            Image(systemName: "rectangle.lefthalf.inset.filled")
+                        }
+                        .help(labels.compare)
+                        .accessibilityLabel(labels.compare)
                         .popover(isPresented: $comparing) {
                             if let original = model.previousPreview() {
                                 Image(decorative: original, scale: 1).resizable().scaledToFit()
                                     .frame(width: 440, height: 300)
                             }
                         }
-                    Text("\(old.image.width)×\(old.image.height) → \(model.baseImage.width)×\(model.baseImage.height)")
-                    if let id = model.review.remaining.first {
-                        Button("←") { model.nudgeReview(-1, 0) }
-                        Button("→") { model.nudgeReview(1, 0) }
-                        Button("↑") { model.nudgeReview(0, -1) }
-                        Button("↓") { model.nudgeReview(0, 1) }
-                        Button("\(labels.review) (\(model.review.remaining.count))") {
-                            model.review.approve(id)
-                            model.selectedID = model.review.remaining.first
+                        if let id = model.review.remaining.first {
+                            HStack(spacing: 2) {
+                                Button { model.nudgeReview(-1, 0) } label: { Image(systemName: "arrow.left") }
+                                    .help("←").accessibilityLabel("←")
+                                Button { model.nudgeReview(1, 0) } label: { Image(systemName: "arrow.right") }
+                                    .help("→").accessibilityLabel("→")
+                                Button { model.nudgeReview(0, -1) } label: { Image(systemName: "arrow.up") }
+                                    .help("↑").accessibilityLabel("↑")
+                                Button { model.nudgeReview(0, 1) } label: { Image(systemName: "arrow.down") }
+                                    .help("↓").accessibilityLabel("↓")
+                            }
+                            Button("\(labels.review) (\(model.review.remaining.count))") {
+                                model.review.approve(id)
+                                model.selectedID = model.review.remaining.first
+                            }
+                            .buttonStyle(.borderedProminent)
+                        } else {
+                            Button(strings.done) { model.finishReview(accept: true) }
+                                .buttonStyle(.borderedProminent)
                         }
-                    } else {
-                        Button(strings.done) { model.finishReview(accept: true) }
                     }
+                    Button(strings.cancel) { controller.cancelRefresh() }
                 }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.orange.opacity(0.45), lineWidth: 1))
             } else {
                 Button { commit(); open.toggle() } label: { Image(systemName: "slider.horizontal.3") }
                     .accessibilityLabel(ScreenshotBrushStrings.current.styles)
@@ -49,8 +73,10 @@ struct ScreenshotAnnotationControls: View {
                 Button { commit(); model.hideNotes.toggle() } label: {
                     Image(systemName: model.hideNotes ? "eye.slash" : "eye")
                 }
+                .accessibilityLabel(ScreenshotBrushStrings.current.styles)
                 Button { commit(); controller.refresh() } label: { Image(systemName: "arrow.clockwise") }
                     .help("F5")
+                    .accessibilityLabel(labels.repair)
                 if controller.onConfirm != nil {
                     Button(strings.done) { commit(); controller.confirm() }.buttonStyle(.borderedProminent)
                 }

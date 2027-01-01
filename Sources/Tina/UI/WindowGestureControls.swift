@@ -266,7 +266,7 @@ private struct WindowEdgeSnapAreaButton: View {
         }
         .help(title)
         .accessibilityLabel("\(place): \(title)")
-        .accessibilityValue(isOn ? "1" : "0")
+        .accessibilityValue(MacSettingsStrings.boolLabel(isOn, language: L10n.shared.language))
         .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

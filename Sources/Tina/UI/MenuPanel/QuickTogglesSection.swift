@@ -57,7 +57,9 @@ struct PanelQuickTogglesView: View {
                     .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
-            .help(l10n.s.uninstallerCancel)
+            .keyboardShortcut(.cancelAction)
+            .help(l10n.s.menuClose)
+            .accessibilityLabel(l10n.s.menuClose)
         }
     }
 }
@@ -353,7 +355,7 @@ struct QuickTogglesList: View {
         case .dockAutoHide:
             systemSwitchRow(item, title: strings.dockAutoHideTitle,
                             caption: strings.dockAutoHideCaption,
-                            systemImage: "dock.rectangle",
+                            systemImage: "dock.arrow.down.rectangle",
                             isOn: { toggles.dockAutoHideEnabled })
         case .dockLock:
             systemSwitchRow(item, title: strings.dockLockTitle,
@@ -368,7 +370,7 @@ struct QuickTogglesList: View {
         case .menuBarAutoHide:
             systemSwitchRow(item, title: strings.menuBarAutoHideTitle,
                             caption: strings.menuBarAutoHideCaption,
-                            systemImage: "menubar.rectangle",
+                            systemImage: "menubar.arrow.up.rectangle",
                             isOn: { toggles.menuBarAutoHideEnabled })
         }
     }

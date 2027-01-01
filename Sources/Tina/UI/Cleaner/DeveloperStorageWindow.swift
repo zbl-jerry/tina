@@ -157,9 +157,15 @@ private struct DeveloperStorageView: View {
                 results(report).disabled(session.busy)
             } else if let run = session.run {
                 outcome(run)
-            } else {
-                ContentUnavailableView(session.busy ? labels.cleanerScanning : s.choose,
+            } else if session.busy {
+                ContentUnavailableView(labels.cleanerScanning,
                                        systemImage: "folder.badge.gearshape")
+            } else {
+                ContentUnavailableView {
+                    Label(s.title, systemImage: "folder.badge.gearshape")
+                } description: {
+                    Text(s.choose)
+                }
             }
         }
         .frame(minWidth: 670, minHeight: 420)
@@ -307,7 +313,10 @@ private struct DeveloperStorageView: View {
                 VStack(alignment: .leading) {
                     Text(entry.path)
                     if entry.outcome == .skipped { Text(s.skipped).foregroundStyle(.orange) }
-                    if entry.outcome == .failed { Text(labels.uninstallerSomeFailed).foregroundStyle(.red) }
+                    if entry.outcome == .failed {
+                        Text(FeatureStrings.quickToggles(l10n.language).actionFailed)
+                            .foregroundStyle(.red)
+                    }
                 }
             }
         }

@@ -77,6 +77,7 @@ private extension View {
 struct SwitcherView: View {
     @EnvironmentObject private var switcher: AppSwitcher
     @ObservedObject private var l10n = L10n.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(DefaultsKey.minimalWindowPreviews) private var minimalPreviews = false
     @AppStorage(DefaultsKey.switcherIconRowMode) private var iconRowMode = false
     @AppStorage(DefaultsKey.switcherSimpleMode) private var simpleMode = false
@@ -251,7 +252,7 @@ struct SwitcherView: View {
                         WindowCard(window: window,
                                    preview: window.previewWindowID.flatMap { switcher.previews[$0] },
                                    isSelected: index == switcher.selectedIndex,
-                                   animatesSelection: !instantSelection,
+                                   animatesSelection: !instantSelection && !reduceMotion,
                                    onCommit: {
                                        switcher.select(index: index)
                                        switcher.commitSession()
@@ -576,7 +577,7 @@ struct SwitcherView: View {
                                  windowCount: group.windowCount,
                                  showsWindowTitle: false,
                                  isSelected: group.pid == selectedWindow?.pid,
-                                 animatesSelection: !instantSelection,
+                                 animatesSelection: !instantSelection && !reduceMotion,
                                  onCommit: {
                                      switcher.select(index: index)
                                      switcher.commitSession()
@@ -618,7 +619,7 @@ struct SwitcherView: View {
                     windowCount: 1,
                     showsWindowTitle: true,
                     isSelected: index == switcher.selectedIndex,
-                    animatesSelection: !instantSelection,
+                    animatesSelection: !instantSelection && !reduceMotion,
                     onCommit: {
                         switcher.select(index: index)
                         switcher.commitSession()

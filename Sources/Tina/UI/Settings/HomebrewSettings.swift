@@ -230,7 +230,7 @@ struct HomebrewSettings: View {
                 Label(l10n.s.homebrewShellSetupButton, systemImage: "wrench.and.screwdriver")
             }
             .controlSize(.small)
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.bordered)
             Button {
                 homebrew.refreshShellConfigurationStatus()
             } label: {

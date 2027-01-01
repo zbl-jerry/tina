@@ -18,6 +18,7 @@ struct FeatureHubSettings: View {
     @State private var tab: Tab = .features
     @State private var searchQuery = ""
     @State private var confirmingPreset: FeaturePreset?
+    @State private var confirmingUninstallAll = false
     /// Tracks the feature-target request currently being revealed, so a
     /// delayed retry from an older request cannot act after a newer one has
     /// already taken over (same convention as `SettingsSectionFocusModifier`).
@@ -284,9 +285,20 @@ struct FeatureHubSettings: View {
                 }
                 .disabled(features.availableCount == features.installableCount)
                 Button(hub.uninstallAllButton) {
-                    FeatureRuntime.shared.setAllAvailable(false)
+                    confirmingUninstallAll = true
                 }
                 .disabled(features.availableCount == 0)
+                .confirmationDialog(hub.uninstallAllButton,
+                                    isPresented: $confirmingUninstallAll,
+                                    titleVisibility: .visible) {
+                    Button(hub.uninstallAllButton, role: .destructive) {
+                        FeatureRuntime.shared.setAllAvailable(false)
+                    }
+                    Button(l10n.s.uninstallerCancel, role: .cancel) {}
+                } message: {
+                    Text(String(format: hub.activeCountFormat,
+                                features.availableCount, features.installableCount))
+                }
             }
             InstalledShareBar(installed: features.availableCount, total: features.installableCount)
         }
@@ -944,7 +956,7 @@ private struct FeatureHubRow: View {
             .help(reason)
         } else {
             Button(hub.installButton) { flip(to: true) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .controlSize(.small)
                 .accessibilityLabel("\(hub.installButton) \(accessibilityTitle)")
         }

@@ -10,6 +10,7 @@ struct CleanerHistoryView: View {
     @ObservedObject var history: CleanerRunHistory
     @ObservedObject private var l10n = L10n.shared
     @Environment(\.dismiss) private var dismiss
+    @State private var confirmingClear = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -51,9 +52,17 @@ struct CleanerHistoryView: View {
                 .font(.headline)
             Spacer()
             Button(l10n.s.cleanerHistoryClear) {
-                history.clear()
+                confirmingClear = true
             }
             .disabled(history.runs.isEmpty)
+            .confirmationDialog(l10n.s.cleanerHistoryClear,
+                                isPresented: $confirmingClear,
+                                titleVisibility: .visible) {
+                Button(l10n.s.cleanerHistoryClear, role: .destructive) {
+                    history.clear()
+                }
+                Button(l10n.s.uninstallerCancel, role: .cancel) {}
+            }
             Button {
                 dismiss()
             } label: {
@@ -61,7 +70,9 @@ struct CleanerHistoryView: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(l10n.s.uninstallerCancel)
+            .keyboardShortcut(.cancelAction)
+            .help(l10n.s.menuClose)
+            .accessibilityLabel(l10n.s.menuClose)
         }
         .padding(12)
     }

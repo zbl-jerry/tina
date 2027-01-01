@@ -13,6 +13,7 @@ struct FinderNewFileSettings: View {
     @AppStorage(DefaultsKey.finderNewFileEnabled) private var enabled = false
     @AppStorage(DefaultsKey.finderNewFileItems) private var raw = ""
     @State private var editing: FinderNewFileItem?
+    @State private var pendingDelete: FinderNewFileItem?
     @State private var dragging: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -50,6 +51,18 @@ struct FinderNewFileSettings: View {
         }
         .settingsFormSectionAnchor(.finderNewFile)
         .onDisappear { dragging = nil }
+        .confirmationDialog(
+            pendingDelete.map { $0.displayName(strings) } ?? l10n.s.actionRemove,
+            isPresented: Binding(get: { pendingDelete != nil },
+                                 set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button(l10n.s.actionRemove, role: .destructive) {
+                if let item = pendingDelete { remove(item) }
+                pendingDelete = nil
+            }
+            Button(l10n.s.uninstallerCancel, role: .cancel) { pendingDelete = nil }
+        }
         .sheet(item: $editing) { item in
             FinderNewFileDocumentEditor(draft: item, isNew: !items.contains(where: { $0.id == item.id })) { saved in
                 guard editing?.id == saved.id, save(saved) else { return false }
@@ -90,7 +103,7 @@ struct FinderNewFileSettings: View {
             }
             Spacer()
             if item.canDelete {
-                Button { remove(item) } label: { Image(systemName: "trash") }
+                Button { pendingDelete = item } label: { Image(systemName: "trash") }
                     .buttonStyle(.plain)
                     .help(l10n.s.actionRemove)
                     .accessibilityLabel(l10n.s.actionRemove + ": " + item.displayName(strings))

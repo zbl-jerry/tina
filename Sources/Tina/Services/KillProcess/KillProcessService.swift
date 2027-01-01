@@ -244,6 +244,7 @@ final class KillProcessService: ObservableObject {
                            adminPromptProcessName: String) -> Set<pid_t> {
         var removed = Set<pid_t>()
         var needsAdmin: [AdminKillTarget] = []
+        var failedCount = 0
         for target in targets {
             guard !Self.isProtected(pid: target.pid), Self.identityMatches(target) else { continue }
             switch Self.attemptDirectKill(target: target, force: force) {
@@ -255,22 +256,37 @@ final class KillProcessService: ObservableObject {
                     needsAdmin.append(AdminKillTarget(target: target,
                                                       startDescription: description))
                 }
-            case .failed, .stale:
+            case .failed:
+                failedCount += 1
+            case .stale:
                 break
             }
         }
-        guard !needsAdmin.isEmpty else { return removed }
-
-        let signalFlag = force ? "-9" : "-15"
-        let command = needsAdmin.map { candidate in
-            let pid = candidate.target.pid
-            return "if [ \"$(LC_ALL=C /bin/ps -p \(pid) -o lstart= | /usr/bin/xargs)\" = '\(candidate.startDescription)' ]; then /bin/kill \(signalFlag) \(pid); fi"
-        }.joined(separator: "; ")
-        let prompt = String(format: FeatureStrings.killProcess(L10n.shared.language).adminPromptFormat,
-                            adminPromptProcessName)
-        if AdminShell.runSync(command, prompt: prompt) {
-            for candidate in needsAdmin where !Self.identityMatches(candidate.target) {
-                removed.insert(candidate.target.pid)
+        if !needsAdmin.isEmpty {
+            let signalFlag = force ? "-9" : "-15"
+            let command = needsAdmin.map { candidate in
+                let pid = candidate.target.pid
+                return "if [ \"$(LC_ALL=C /bin/ps -p \(pid) -o lstart= | /usr/bin/xargs)\" = '\(candidate.startDescription)' ]; then /bin/kill \(signalFlag) \(pid); fi"
+            }.joined(separator: "; ")
+            let prompt = String(format: FeatureStrings.killProcess(L10n.shared.language).adminPromptFormat,
+                                adminPromptProcessName)
+            if AdminShell.runSync(command, prompt: prompt) {
+                for candidate in needsAdmin {
+                    if !Self.identityMatches(candidate.target) {
+                        removed.insert(candidate.target.pid)
+                    } else {
+                        failedCount += 1
+                    }
+                }
+            } else {
+                failedCount += needsAdmin.count
+            }
+        }
+        if failedCount > 0 {
+            let processName = adminPromptProcessName
+            DispatchQueue.main.async {
+                let message = "\(processName): \(FeatureStrings.quickToggles(L10n.shared.language).actionFailed)"
+                QuickToolHUD.show(icon: "exclamationmark.triangle", message: message)
             }
         }
         return removed

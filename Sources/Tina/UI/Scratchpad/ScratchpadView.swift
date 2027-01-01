@@ -152,41 +152,43 @@ struct ScratchpadView: View {
         let selected = service.selectedPadID == pad.id
         let isHovered = hoveredPadID == pad.id
         let showClose = service.canClosePad && (isHovered || selected)
-        return Button {
-            service.selectPad(pad.id)
-        } label: {
-            HStack(spacing: 4) {
+        return HStack(spacing: 2) {
+            Button {
+                service.selectPad(pad.id)
+            } label: {
                 Text(pad.name)
                     .font(.system(size: 11, weight: selected ? .semibold : .regular))
                     .lineLimit(1)
                     .truncationMode(.tail)
-                if showClose {
-                    Button {
-                        requestClose(pad)
-                    } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 8, weight: .semibold))
-                            .foregroundStyle(Color.secondary)
-                            .frame(width: 14, height: 14)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(text.closePad)
-                    .accessibilityLabel(text.closePad)
-                }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
             }
-                .padding(.leading, 8)
-                .padding(.trailing, showClose ? 4 : 8)
-                .frame(minWidth: 46, maxWidth: 130)
-                .frame(height: 24)
-                .foregroundStyle(selected ? Color.primary : Color.secondary)
-                .background {
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .fill(selected ? Color.accentColor.opacity(0.16) : Color.clear)
+            .buttonStyle(.plain)
+            if showClose {
+                Button {
+                    requestClose(pad)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(Color.secondary)
+                        .frame(width: 20, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(text.closePad)
+                .accessibilityLabel("\(text.closePad): \(pad.name)")
+            }
+        }
+        .padding(.leading, 8)
+        .padding(.trailing, showClose ? 2 : 8)
+        .frame(minWidth: 46, maxWidth: 130)
+        .frame(height: 24)
+        .foregroundStyle(selected ? Color.primary : Color.secondary)
+        .background {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(selected ? Color.accentColor.opacity(0.16) : Color.clear)
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-        }
-        .buttonStyle(.plain)
         .onHover { hovering in
             if hovering {
                 hoveredPadID = pad.id

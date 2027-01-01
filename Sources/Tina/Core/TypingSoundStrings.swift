@@ -30,6 +30,28 @@ struct TypingSoundStrings {
     let removePack: String
     let removeHint: String
     let removeFailed: String
+
+    static func shortcutToggle(_ language: AppLanguage) -> String {
+        switch language {
+        case .zhHans: return "启用快捷键"
+        case .zhTW, .zhHK: return "啟用快速鍵"
+        case .ja: return "ショートカットを有効にする"
+        case .ko: return "단축키 사용"
+        case .de: return "Kurzbefehl aktivieren"
+        case .fr: return "Activer le raccourci"
+        case .es: return "Activar atajo"
+        case .it: return "Abilita abbreviazione"
+        case .ptBR: return "Ativar atalho"
+        case .ru: return "Включить сочетание клавиш"
+        case .uk: return "Увімкнути комбінацію клавіш"
+        case .tr: return "Kısayolu etkinleştir"
+        case .nl: return "Sneltoets inschakelen"
+        case .cs: return "Povolit klávesovou zkratku"
+        case .sk: return "Povoliť klávesovú skratku"
+        case .ca: return "Activa la drecera"
+        case .enUS: return "Enable shortcut"
+        }
+    }
 }
 
 extension TypingSoundStrings {

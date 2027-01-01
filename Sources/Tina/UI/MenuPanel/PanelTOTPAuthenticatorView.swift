@@ -83,7 +83,9 @@ struct PanelTOTPAuthenticatorView: View {
                     .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
-            .help(l10n.s.uninstallerCancel)
+            .keyboardShortcut(.cancelAction)
+            .help(l10n.s.menuClose)
+            .accessibilityLabel(l10n.s.menuClose)
         }
     }
 
@@ -157,7 +159,8 @@ private struct TOTPPanelRow: View {
               ? account.displayName
               : (revealsCode ? strings.copyHint : strings.revealHint))
         .accessibilityLabel(account.displayName)
-        .accessibilityValue(revealsCode ? strings.copyHint : strings.revealHint)
+        .accessibilityValue(service.code(for: account, at: date).map { TOTPSupport.grouped($0) } ?? strings.noSecret)
+        .accessibilityHint(strings.copyHint)
         .panelCard()
     }
 

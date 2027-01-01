@@ -143,7 +143,7 @@ struct AdvancedSettings: View {
             Text(l10n.s.advancedUninstallConfirmBody)
         }
         .alert(l10n.s.advancedUninstallFailedTitle, isPresented: $uninstallFailed) {
-            Button("OK", role: .cancel) {}
+            Button(l10n.s.menuClose, role: .cancel) {}
         } message: {
             Text(uninstallFailedBody)
         }

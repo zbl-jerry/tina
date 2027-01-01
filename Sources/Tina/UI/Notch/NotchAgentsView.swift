@@ -171,9 +171,7 @@ struct NotchAgentsView: View {
     }
 
     private var claudeAccountName: String {
-        let name = usage.claudeProfile.name(defaultName: FeatureStrings.claudeAccount(l10n.language).defaultAccount)
-        guard let email = usage.claudeAccountIdentity?.email else { return name }
-        return usage.claudeProfile.isDefault ? email : name + " · " + email
+        usage.claudeProfile.name(defaultName: FeatureStrings.claudeAccount(l10n.language).defaultAccount)
     }
 }
 
@@ -183,7 +181,7 @@ private struct NotchAgentChip: View {
 
     var body: some View {
         Text(text)
-            .font(.system(size: 9, weight: .semibold))
+            .font(.system(size: 10, weight: .semibold))
             .foregroundStyle(tint.opacity(0.9))
             .lineLimit(1)
             .padding(.horizontal, 5)
@@ -326,9 +324,10 @@ private struct NotchAgentLimitsCard: View {
                     // What went wrong since the reading shown, or how old it is.
                     if let note = notes.caption {
                         Text(note)
-                            .font(.system(size: 8.5))
+                            .font(.system(size: 10))
                             .foregroundStyle(account.failure == nil && !stale ? Color.secondary : Color.orange)
-                            .lineLimit(1)
+                            .lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 } else if windows.isEmpty {
                     estimate

@@ -27,15 +27,12 @@ struct KeyboardDebounceSettings: View {
                         KeyboardDebounceService.shared.syncWithPreferences()
                         guard value, !permissions.accessibility else { return }
                         permissions.requestAccessibility()
-                        permissions.openAccessibilitySettings()
                     }
                 Text(l10n.s.keyDebounceCaption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if enabled, debounce.isRunning {
-                    Label(l10n.s.keyDebounceActiveNow, systemImage: "checkmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.green)
+                if enabled, !permissions.accessibility {
+                    PermissionRow(kind: .accessibility)
                 }
                 Stepper(value: globalWindowBinding,
                         in: Defaults.allowedKeyboardDebounceWindowRange,
@@ -106,12 +103,6 @@ struct KeyboardDebounceSettings: View {
                 }
             }
             .disabled(!enabled)
-
-            if enabled, !permissions.accessibility {
-                Section(l10n.s.permissionRequired) {
-                    PermissionRow(kind: .accessibility)
-                }
-            }
         }
         .formStyle(.grouped)
         .onAppear {

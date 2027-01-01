@@ -12,6 +12,7 @@ struct FeedbackView: View {
     @State private var includeDiagnostics = false
     @State private var isSending = false
     @State private var wasSent = false
+    @State private var confirmingDiscard = false
     @State private var errorMessage: String?
 
     private let diagnostics = FeedbackDiagnostics.current()
@@ -23,9 +24,11 @@ struct FeedbackView: View {
 
     private var strings: FeedbackStrings { FeatureStrings.feedback(l10n.language) }
     private var count: Int { message.utf16.count }
+    private var trimmedCount: Int {
+        message.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count
+    }
     private var canSend: Bool {
-        let trimmedCount = message.trimmingCharacters(in: .whitespacesAndNewlines).utf16.count
-        return trimmedCount >= 10 && count <= 2_000 && !isSending
+        trimmedCount >= 10 && count <= 2_000 && !isSending
     }
 
     var body: some View {
@@ -39,6 +42,20 @@ struct FeedbackView: View {
             }
         }
         .frame(width: 600, height: 650)
+        .confirmationDialog(strings.done,
+                            isPresented: $confirmingDiscard,
+                            titleVisibility: .visible) {
+            Button(strings.done, role: .destructive, action: onClose)
+            Button(l10n.s.uninstallerCancel, role: .cancel) {}
+        }
+    }
+
+    private func requestClose() {
+        if !wasSent && trimmedCount > 0 {
+            confirmingDiscard = true
+        } else {
+            onClose()
+        }
     }
 
     private var header: some View {
@@ -46,10 +63,11 @@ struct FeedbackView: View {
             Image(systemName: "bubble.left.and.text.bubble.right.fill")
                 .font(.title2)
                 .foregroundStyle(.tint)
-            Text(strings.windowTitle)
+            Text(kind == .bug ? strings.bugTitle : strings.featureTitle)
                 .font(.title2.weight(.semibold))
             Spacer()
-            Button(strings.done, action: onClose)
+            Button(strings.done, action: requestClose)
+                .keyboardShortcut(.cancelAction)
         }
         .padding(.horizontal, 24)
         .padding(.vertical, 18)
@@ -88,10 +106,17 @@ struct FeedbackView: View {
                             RoundedRectangle(cornerRadius: 9)
                                 .strokeBorder(.separator, lineWidth: 1)
                         }
-                        Text(String(format: strings.charactersFormat, count))
-                            .font(.caption.monospacedDigit())
-                            .foregroundStyle(count > 2_000 ? .red : .secondary)
-                            .frame(maxWidth: .infinity, alignment: .trailing)
+                        HStack {
+                            if trimmedCount > 0 && trimmedCount < 10 {
+                                Text("\(trimmedCount)/10")
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.orange)
+                            }
+                            Spacer()
+                            Text(String(format: strings.charactersFormat, count))
+                                .font(.caption.monospacedDigit())
+                                .foregroundStyle(count > 2_000 ? .red : .secondary)
+                        }
                     }
 
                     VStack(alignment: .leading, spacing: 5) {
@@ -200,6 +225,7 @@ struct FeedbackView: View {
             Button(strings.done, action: onClose)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
+                .keyboardShortcut(.defaultAction)
                 .padding(.top, 8)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

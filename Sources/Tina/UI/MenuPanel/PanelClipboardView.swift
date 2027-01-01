@@ -81,7 +81,9 @@ struct PanelClipboardView: View {
                     .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
-            .help(l10n.s.uninstallerCancel)
+            .keyboardShortcut(.cancelAction)
+            .help(l10n.s.menuClose)
+            .accessibilityLabel(l10n.s.menuClose)
         }
     }
 
@@ -129,7 +131,8 @@ struct PanelClipboardView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
-                .help(text.shortcut)
+                .help(text.title)
+                .accessibilityLabel(text.title)
             }
             if !history.collections.isEmpty {
                 panelCollectionFilterBar
@@ -330,6 +333,7 @@ struct PanelClipboardView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
                 .help(text.moveUp)
+                .accessibilityLabel(text.moveUp)
                 .disabled(!canReorderEntries || !history.canMove(entry, .up))
                 Button {
                     history.move(entry, .down)
@@ -340,6 +344,7 @@ struct PanelClipboardView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
                 .help(text.moveDown)
+                .accessibilityLabel(text.moveDown)
                 .disabled(!canReorderEntries || !history.canMove(entry, .down))
                 Button {
                     history.togglePin(entry)
@@ -350,6 +355,7 @@ struct PanelClipboardView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
                 .help(entry.isPinned ? text.unpin : text.pin)
+                .accessibilityLabel(entry.isPinned ? text.unpin : text.pin)
                 if !history.collections.isEmpty {
                     Menu {
                         ForEach(history.collections) { collection in
@@ -369,9 +375,10 @@ struct PanelClipboardView: View {
                     .menuIndicator(.hidden)
                     .fixedSize()
                     .help(collectionStrings.addToCollection)
+                    .accessibilityLabel(collectionStrings.addToCollection)
                 }
                 if AppFeature.screenshot.isAvailable {
-                    Button { history.pinEntry(entry) } label: { Image(systemName: "pin") }
+                    Button { history.pinEntry(entry) } label: { Image(systemName: "macwindow.on.rectangle") }
                         .buttonStyle(.plain)
                         .help(FeatureStrings.screenshot(L10n.shared.language).pinButton)
                         .accessibilityLabel(FeatureStrings.screenshot(L10n.shared.language).pinButton)
@@ -408,7 +415,7 @@ struct PanelClipboardView: View {
                           systemImage: copiedID == entry.id ? "checkmark" : "doc.on.doc")
                         .font(.system(size: 10, weight: .semibold))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .controlSize(.mini)
                 Button {
                     history.remove(entry)
@@ -419,6 +426,7 @@ struct PanelClipboardView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
                 .help(text.delete)
+                .accessibilityLabel(text.delete)
                 Spacer()
                 Text(entry.copiedAt, style: .time)
                     .font(.system(size: 9.5))

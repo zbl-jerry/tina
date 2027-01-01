@@ -1281,6 +1281,7 @@ struct UtilitiesSection: View {
         showHostsProfiles = true
         showAutoInputSource = true
         showKillProcess = true
+        showTOTP = true
     }
 
     private func grantAccessibility() {
@@ -1421,7 +1422,7 @@ struct QuickControlsSection: View {
     @AppStorage(DefaultsKey.panelControlSuperKey) private var showSuperKey = true
     @AppStorage(DefaultsKey.panelControlMouseAcceleration) private var showMouseAcceleration = true
     @AppStorage(DefaultsKey.panelControlMouseClickDebounce) private var showMouseClickDebounce = true
-    @AppStorage(DefaultsKey.panelControlWindowsExpanded) private var windowsExpanded = false
+    @AppStorage(DefaultsKey.panelControlWindowsExpanded) private var windowsExpanded = true
     @AppStorage(DefaultsKey.panelControlInputExpanded) private var inputExpanded = false
     @AppStorage(DefaultsKey.panelControlFilesExpanded) private var filesExpanded = false
     @AppStorage(DefaultsKey.panelControlOrder) private var controlOrderRaw = ""
@@ -2066,16 +2067,19 @@ struct QuickControlsSection: View {
         case .typingSounds:
             let strings = TypingSoundStrings(l10n.language)
             PanelToggleRow(title: strings.title,
-                           caption: caption(strings.description, needsAccessibility: true),
+                           caption: caption(strings.description,
+                                            needsAccessibility: typingSoundsEnabled),
                            systemImage: AppFeature.typingSounds.symbolName,
                            isOn: $typingSoundsEnabled,
                            isEditing: editing,
                            showsDragHandle: true,
                            visibility: $showTypingSounds,
-                           needsAttention: !permissions.accessibility,
+                           needsAttention: typingSoundsEnabled && !permissions.accessibility,
                            permissionButtonTitle: l10n.s.permissionRequest,
-                           permissionAction: { permissions.openAccessibilitySettings() },
-                           toggleDisabled: !permissions.accessibility)
+                           permissionAction: { permissions.openAccessibilitySettings() })
+                .onChange(of: typingSoundsEnabled) { _, enabled in
+                    requestAccessibilityIfNeeded(enabled)
+                }
         case .mouseClickDebounce:
             let debounceStrings = FeatureStrings.mouseClickDebounce(l10n.language)
             PanelToggleRow(title: debounceStrings.title,

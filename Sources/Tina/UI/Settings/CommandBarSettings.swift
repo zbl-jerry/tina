@@ -28,6 +28,7 @@ struct CommandBarSettings: View {
     @State private var showsFileOptions = false
     @State private var showsLayoutOptions = false
     @State private var showsAppShortcuts = false
+    @State private var confirmingForgetLearned = false
     /// The take-over the emoji key's toggle is asking about. Shown until the
     /// person accepts (the toggle arms with the take-over written) or declines
     /// (the toggle stays off: a key macOS answers is not taken quietly).
@@ -471,8 +472,16 @@ struct CommandBarSettings: View {
                             .controlSize(.mini)
                     }
                 }
-                Button(text.forgetAllButton) {
-                    CommandBarService.shared.forgetLearnedRanking()
+                Button(text.forgetAllButton, role: .destructive) {
+                    confirmingForgetLearned = true
+                }
+                .confirmationDialog(text.forgetAllButton,
+                                    isPresented: $confirmingForgetLearned,
+                                    titleVisibility: .visible) {
+                    Button(text.forgetAllButton, role: .destructive) {
+                        CommandBarService.shared.forgetLearnedRanking()
+                    }
+                    Button(l10n.s.uninstallerCancel, role: .cancel) {}
                 }
             } header: {
                 Text(text.hiddenTitle)

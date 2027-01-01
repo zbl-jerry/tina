@@ -59,7 +59,7 @@ struct WhatsAppDownloadsSettings: View {
             manager.setReviewVisible(true)
             retentionDays = WhatsAppDownloadSupport.sanitizedRetentionDays(retentionDays)
             organizerDelay = WhatsAppDownloadSupport.sanitizedOrganizerDelayMinutes(organizerDelay)
-            if manager.phase == .idle { manager.scan() }
+            if manager.phase == .idle && (automatic || organizerEnabled) { manager.scan() }
         }
         .onDisappear { manager.setReviewVisible(false) }
         .onChange(of: manager.phase) { _, phase in
@@ -92,7 +92,7 @@ struct WhatsAppDownloadsSettings: View {
             Text(String(format: text.firstMessageFormat, manager.eligibleCount))
         }
         .alert(organizerText.invalidDestination, isPresented: $showingInvalidDestination) {
-            Button("OK", role: .cancel) {}
+            Button(l10n.s.menuClose, role: .cancel) {}
         }
     }
 
@@ -560,7 +560,7 @@ struct WhatsAppDownloadsSettings: View {
 
     private func candidateRow(_ candidate: WhatsAppDownloadManager.Candidate) -> some View {
         HStack(spacing: 9) {
-            Toggle("", isOn: Binding(
+            Toggle(candidate.name, isOn: Binding(
                 get: { manager.candidates.first(where: { $0.id == candidate.id })?.include ?? false },
                 set: { manager.setInclude($0, for: candidate.id) }
             ))

@@ -11,6 +11,7 @@ struct UsageStatsSettings: View {
     @ObservedObject private var store = UsageStatsStore.shared
     @AppStorage(DefaultsKey.usageStatsEnabled) private var enabled = false
     @AppStorage(DefaultsKey.usageStatsRetentionDays) private var retentionDays = 30
+    @State private var confirmingClear = false
 
     private var text: UsageStatsStrings { FeatureStrings.usageStats(l10n.language) }
 
@@ -58,7 +59,7 @@ struct UsageStatsSettings: View {
             }
 
             if store.days.count > 1 {
-                Section(text.today) {
+                Section(String(format: text.retentionFormat, 7)) {
                     ForEach(store.recent(7)) { day in
                         LabeledContent(day.day, value: Self.duration(day.screenSeconds))
                     }
@@ -67,11 +68,19 @@ struct UsageStatsSettings: View {
 
             Section {
                 Button(role: .destructive) {
-                    UsageStatsService.shared.clear()
+                    confirmingClear = true
                 } label: {
                     Text(text.clear)
                 }
                 .disabled(store.days.isEmpty)
+                .confirmationDialog(text.clear,
+                                    isPresented: $confirmingClear,
+                                    titleVisibility: .visible) {
+                    Button(text.clear, role: .destructive) {
+                        UsageStatsService.shared.clear()
+                    }
+                    Button(l10n.s.uninstallerCancel, role: .cancel) {}
+                }
                 Text(text.privacy)
                     .font(.caption2)
                     .foregroundStyle(.secondary)

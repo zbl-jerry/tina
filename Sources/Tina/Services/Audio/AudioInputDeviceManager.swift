@@ -446,6 +446,7 @@ final class AudioInputDeviceManager: ObservableObject {
         }
         let device = applied.device
         guard applied.status == noErr else {
+            AppLog.warning(.audio, "input_device_switch_failed status=\(applied.status) uid=\(device.uid)")
             let message = "OSStatus \(applied.status)"
             if lastError != message {
                 lastError = message

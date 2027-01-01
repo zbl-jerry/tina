@@ -246,7 +246,8 @@ struct WhiteboardBar: View {
             }
             Text("\(s.toolBlur) / 🔍 · \(labels.source)").disabled(true)
             Toggle(s.blurStyleErase, isOn: $model.erasing)
-            Button("⌘D", systemImage: "plus.square.on.square") { model.pasteMarks(model.picked) }
+            Button("\(FeatureStrings.hostsProfiles(L10n.shared.language).duplicate)  (⌘D)",
+                   systemImage: "plus.square.on.square") { model.pasteMarks(model.picked) }
                 .disabled(model.picked.isEmpty)
             if !owner.transparent { Button(s.pastedImage, action: owner.importImage) }
             Divider()

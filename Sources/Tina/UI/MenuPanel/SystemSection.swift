@@ -289,7 +289,7 @@ struct SystemSection: View {
     }
 
     private func emptyBreakdownText(for kind: BreakdownKind) -> String {
-        kind == .energy ? l10n.s.energyAppsIdle : l10n.s.breakdownMeasuring
+        l10n.s.energyAppsIdle
     }
 
     private func breakdownValue(_ row: ProcessUsage, for kind: BreakdownKind) -> String {

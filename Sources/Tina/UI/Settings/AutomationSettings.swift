@@ -29,12 +29,18 @@ struct AutomationSettings: View {
             }
 
             Section {
+                if rules.isEmpty {
+                    Text(text.caption)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 ForEach(rules) { rule in
                     ruleRow(rule)
                 }
                 Button(text.addRule) { adding = true }
-                    .disabled(rules.count >= AutomationSupport.maximumRules || installedSwitches.isEmpty)
+                    .disabled(!enabled || rules.count >= AutomationSupport.maximumRules || installedSwitches.isEmpty)
             }
+            .disabled(!enabled)
 
             if !service.recentRuns.isEmpty {
                 Section(text.history) {
@@ -67,7 +73,7 @@ struct AutomationSettings: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
             Spacer()
-            Toggle("", isOn: Binding(
+            Toggle(triggerText(rule.trigger), isOn: Binding(
                 get: { rule.enabled },
                 set: { value in
                     if let index = rules.firstIndex(where: { $0.id == rule.id }) {
@@ -84,16 +90,21 @@ struct AutomationSettings: View {
                 Image(systemName: "trash")
             }
             .buttonStyle(.borderless)
+            .help(l10n.s.actionRemove)
+            .accessibilityLabel("\(l10n.s.actionRemove): \(triggerText(rule.trigger))")
         }
     }
 
     private func triggerText(_ trigger: AutomationTrigger) -> String {
         switch trigger {
         case .schedule(let hour, let minute, _):
-            return String(format: "⏰ %02d:%02d", hour, minute)
-        case .power(let connected): return connected ? "⚡ on" : "⚡ off"
-        case .display(let connected): return connected ? "🖥 +" : "🖥 −"
-        case .app(let bundleID): return "▶︎ \(bundleID)"
+            return String(format: "%02d:%02d", hour, minute)
+        case .power(let connected):
+            return "\(l10n.s.powerSection) · \(connected ? text.turnOn : text.turnOff)"
+        case .display(let connected):
+            return "\(FeatureStrings.brightness(l10n.language).pageTitle) · \(connected ? text.turnOn : text.turnOff)"
+        case .app(let bundleID):
+            return bundleID
         }
     }
 
@@ -163,10 +174,10 @@ private struct AddAutomationRuleView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(text.addRule).font(.headline)
             Picker(text.when, selection: $kind) {
-                Text("⏰").tag(TriggerKind.schedule)
-                Text("⚡").tag(TriggerKind.power)
-                Text("🖥").tag(TriggerKind.display)
-                Text("▶︎").tag(TriggerKind.app)
+                Label("00:00", systemImage: "clock").tag(TriggerKind.schedule)
+                Label(l10n.s.powerSection, systemImage: "bolt.fill").tag(TriggerKind.power)
+                Label(FeatureStrings.brightness(l10n.language).pageTitle, systemImage: "display").tag(TriggerKind.display)
+                Label("App", systemImage: "app").tag(TriggerKind.app)
             }
             .pickerStyle(.segmented)
 
@@ -196,9 +207,12 @@ private struct AddAutomationRuleView: View {
             HStack {
                 Spacer()
                 Button(l10n.s.uninstallerCancel, action: onCancel)
+                    .keyboardShortcut(.cancelAction)
                 Button(text.addRule) {
                     if let draft, !isDuplicate { onSave(draft) }
                 }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
                 .disabled(draft == nil || isDuplicate || existing.count >= AutomationSupport.maximumRules)
             }
             if isDuplicate {

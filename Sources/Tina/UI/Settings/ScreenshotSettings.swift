@@ -585,6 +585,7 @@ private struct ScreenshotSharedLinksView: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var sharing = ScreenshotShareService.shared
     @State private var deletingID: String?
+    @State private var pendingDelete: ScreenshotShareRecord?
     @State private var showingDeleteError = false
 
     private var strings: ScreenshotFeatureStrings {
@@ -619,6 +620,20 @@ private struct ScreenshotSharedLinksView: View {
         .onAppear { sharing.refresh() }
         .alert(strings.deleteFailedHUD, isPresented: $showingDeleteError) {
             Button(strings.done, role: .cancel) {}
+        }
+        .confirmationDialog(strings.deleteLink,
+                            isPresented: Binding(get: { pendingDelete != nil },
+                                                 set: { if !$0 { pendingDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button(strings.deleteLink, role: .destructive) {
+                if let record = pendingDelete { delete(record) }
+                pendingDelete = nil
+            }
+            Button(l10n.s.uninstallerCancel, role: .cancel) { pendingDelete = nil }
+        } message: {
+            if let record = pendingDelete {
+                Text(record.url.absoluteString)
+            }
         }
     }
 
@@ -656,7 +671,7 @@ private struct ScreenshotSharedLinksView: View {
             .buttonStyle(.borderless)
             .screenshotSafeHelp(strings.openLink)
             Button(role: .destructive) {
-                delete(record)
+                pendingDelete = record
             } label: {
                 if deletingID == record.id {
                     ProgressView()

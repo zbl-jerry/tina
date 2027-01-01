@@ -51,7 +51,7 @@ struct TypingSoundsSettings: View {
 
             Divider()
             HStack {
-                Toggle(l10n.s.hotkeyToggle, isOn: $shortcutEnabled)
+                Toggle(TypingSoundStrings.shortcutToggle(l10n.language), isOn: $shortcutEnabled)
                     .disabled(!permissions.accessibility)
                 Spacer()
                 Button(l10n.s.shortcutsPageTitle) {

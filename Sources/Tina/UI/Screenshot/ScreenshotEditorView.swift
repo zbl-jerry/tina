@@ -18,7 +18,7 @@ struct ScreenshotEditorView: View {
     @State private var drag = ScreenshotSupport.EditorDrag()
     @State private var dragCanvasArea: CGSize?
     @State private var appeared = false
-    @State private var warned = false
+    @AppStorage("tina.screenshot.maskWarningShown") private var warned = false
     @State private var showWarning = false
     @State private var backdropPopoverShown = false
     @State private var watermarkPopoverShown = false
@@ -875,6 +875,8 @@ struct ScreenshotEditorView: View {
                     .frame(width: 24, height: 24)
             }
             .buttonStyle(.borderless)
+            .screenshotSafeHelp("\(ScreenshotAnnotationStrings.undo(l10n.language))  (⌘Z)")
+            .accessibilityLabel(ScreenshotAnnotationStrings.undo(l10n.language))
             .disabled(!model.canUndo)
             Button {
                 commitEditingTextIfNeeded()
@@ -884,6 +886,8 @@ struct ScreenshotEditorView: View {
                     .frame(width: 24, height: 24)
             }
             .buttonStyle(.borderless)
+            .screenshotSafeHelp("\(ScreenshotAnnotationStrings.redo(l10n.language))  (⇧⌘Z)")
+            .accessibilityLabel(ScreenshotAnnotationStrings.redo(l10n.language))
             .disabled(!model.canRedo)
 
             if model.qrReading != nil {
@@ -911,6 +915,7 @@ struct ScreenshotEditorView: View {
                 commitEditingTextIfNeeded()
                 guard let url = controller.shareFile() else {
                     NSSound.beep()
+                    QuickToolHUD.show(icon: "exclamationmark.triangle", message: strings.shareFailedHUD)
                     return
                 }
                 shareAnchor.present([url]) { chosen in

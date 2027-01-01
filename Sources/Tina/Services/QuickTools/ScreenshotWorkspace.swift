@@ -227,7 +227,7 @@ enum ScreenshotWorkspaceAction: String, CaseIterable {
             guard AppFeature.screenshot.isAvailable else { completion?("cancelled"); return }
             if !removed {
                 QuickToolHUD.show(icon: "exclamationmark.triangle",
-                                  message: Self.clearHistory.title(language: language) + " ✗")
+                                  message: FeatureStrings.quickToggles(language).actionFailed)
             }
             completion?(removed ? "success" : "failed")
         }

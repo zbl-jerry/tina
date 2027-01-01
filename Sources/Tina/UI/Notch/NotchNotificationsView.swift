@@ -66,8 +66,10 @@ struct NotchClearNotificationsButton: View {
     static func confirmClearAboveIsland() {
         DispatchQueue.main.async {
             let l10n = L10n.shared
-            let title = FeatureStrings.notchNotifications(l10n.language).clearAll
-            guard NSAlert.confirmAboveIsland(title, message: "", action: title, destructive: true,
+            let text = FeatureStrings.notchNotifications(l10n.language)
+            let count = NotchNotificationService.shared.items.count
+            let detail = "\(text.title) (\(count))"
+            guard NSAlert.confirmAboveIsland(text.clearAll, message: detail, action: text.clearAll, destructive: true,
                                              cancel: l10n.s.uninstallerCancel) else { return }
             NotchNotificationService.shared.clearAll()
         }

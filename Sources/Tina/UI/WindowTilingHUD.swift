@@ -37,15 +37,30 @@ final class WindowTilingHUD {
         panel.alphaValue = 1
         panel.orderFrontRegardless()
         panel.display()
+        let announcement = [title, detail].filter { !$0.isEmpty }.joined(separator: ". ")
+        if !announcement.isEmpty {
+            NSAccessibility.post(
+                element: NSApp as Any,
+                notification: .announcementRequested,
+                userInfo: [
+                    .announcement: announcement,
+                    .priority: NSAccessibilityPriorityLevel.high.rawValue,
+                ]
+            )
+        }
 
         hideWorkItem?.cancel()
         let work = DispatchWorkItem { [weak panel] in
             guard let panel else { return }
-            NSAnimationContext.runAnimationGroup { context in
-                context.duration = 0.18
-                panel.animator().alphaValue = 0
-            } completionHandler: {
+            if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
                 panel.orderOut(nil)
+            } else {
+                NSAnimationContext.runAnimationGroup { context in
+                    context.duration = 0.18
+                    panel.animator().alphaValue = 0
+                } completionHandler: {
+                    panel.orderOut(nil)
+                }
             }
         }
         hideWorkItem = work

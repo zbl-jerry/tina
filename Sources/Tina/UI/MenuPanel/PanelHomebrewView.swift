@@ -86,7 +86,9 @@ struct PanelHomebrewView: View {
                     .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
-            .help(l10n.s.uninstallerCancel)
+            .keyboardShortcut(.cancelAction)
+            .help(l10n.s.menuClose)
+            .accessibilityLabel(l10n.s.menuClose)
         }
     }
 
@@ -161,7 +163,7 @@ struct PanelHomebrewView: View {
                         Label(l10n.s.homebrewShellSetupButton, systemImage: "wrench.and.screwdriver")
                             .font(.system(size: 10.5, weight: .medium))
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
                     Button {
                         homebrew.refreshShellConfigurationStatus()
@@ -190,8 +192,9 @@ struct PanelHomebrewView: View {
                     Image(systemName: "magnifyingglass")
                         .frame(width: 20, height: 18)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.bordered)
                 .controlSize(.small)
+                .accessibilityLabel(l10n.s.homebrewSearchButton)
                 .disabled(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || homebrew.isBusy)
             }
             Picker("", selection: $searchKind) {
@@ -200,12 +203,8 @@ struct PanelHomebrewView: View {
             }
             .labelsHidden()
             .pickerStyle(.segmented)
-            Text(l10n.s.homebrewKeyboardHint)
-                .font(.system(size: 9))
-                .foregroundStyle(.tertiary)
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
         }
+        .help(l10n.s.homebrewKeyboardHint)
         .panelCard()
     }
 
@@ -630,7 +629,7 @@ struct PanelHomebrewView: View {
 
     private var searchEmptyText: String {
         query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? l10n.s.homebrewNoSelection
+            ? l10n.s.homebrewSearchPlaceholder
             : l10n.s.homebrewSearchEmpty
     }
 
@@ -761,6 +760,12 @@ struct PanelHomebrewView: View {
     }
 
     private func presentConfirmation(_ action: HomebrewPendingAction) {
+        // Only destructive uninstall and bulk upgradeAll need confirmation;
+        // single installs, upgrades, and refreshes run directly.
+        guard action.action == .uninstall || action.action == .upgradeAll else {
+            run(action)
+            return
+        }
         // The dialog would hang from the island as a sheet; there it asks on its own.
         guard !inNotch else {
             DispatchQueue.main.async {

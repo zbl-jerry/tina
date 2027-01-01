@@ -35,15 +35,12 @@ struct LayoutFixSettings: View {
                         LayoutFixService.shared.syncWithPreferences()
                         guard value, !permissions.accessibility else { return }
                         permissions.requestAccessibility()
-                        permissions.openAccessibilitySettings()
                     }
                 Text(text.enableCaption)
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                if enabled, service.isRunning {
-                    Label(text.activeNow, systemImage: "checkmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(.green)
+                if enabled, !permissions.accessibility {
+                    PermissionRow(kind: .accessibility)
                 }
             }
 
@@ -79,12 +76,6 @@ struct LayoutFixSettings: View {
 
             if enabled {
                 MouseExceptionsList(scope: .layoutFix)
-            }
-
-            if enabled, !permissions.accessibility {
-                Section(l10n.s.permissionRequired) {
-                    PermissionRow(kind: .accessibility)
-                }
             }
         }
         .formStyle(.grouped)

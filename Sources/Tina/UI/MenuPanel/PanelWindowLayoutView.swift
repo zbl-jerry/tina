@@ -15,6 +15,7 @@ struct PanelWindowLayoutView: View {
     @AppStorage(DefaultsKey.windowGestureModifiers) private var gestureModifiers = WindowGestureSupport.defaultModifierStorageValue
     @AppStorage(DefaultsKey.windowLayoutHiddenActions) private var hiddenActionsRaw = ""
     @State private var editingActions = false
+    @State private var showOptions = false
     @State private var systemTilingEnabled = WindowEdgeSnapSupport.isSystemTilingEnabled
 
     var onClose: () -> Void
@@ -31,7 +32,9 @@ struct PanelWindowLayoutView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             header
-            intro
+            if permissions.accessibilityIsPartial || !permissions.accessibility {
+                permissionBanner
+            }
             actionGroup(title: text.halves, actions: [.leftHalf, .rightHalf, .topHalf, .bottomHalf, .centerHalf])
             actionGroup(title: text.thirds, actions: [
                 .leftThird, .centerThird, .rightThird, .leftTwoThirds, .rightTwoThirds, .centerTwoThirds,
@@ -54,6 +57,7 @@ struct PanelWindowLayoutView: View {
                 .maximize, .marginMaximize, .fullScreen, .center, .makeLarger, .makeSmaller,
                 .previousDisplay, .nextDisplay, .restore, .minimize,
             ])
+            intro
             if let message = resultMessage {
                 Label(message, systemImage: resultSymbol)
                     .font(.system(size: 10.5, weight: .medium))
@@ -89,8 +93,8 @@ struct PanelWindowLayoutView: View {
                     .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
-            .help(l10n.s.menuSettings)
-            .accessibilityLabel(l10n.s.menuSettings)
+            .help(l10n.s.menuEdit)
+            .accessibilityLabel(l10n.s.menuEdit)
             Button(action: onClose) {
                 Image(systemName: "xmark.circle.fill")
                     .font(.system(size: 14))
@@ -98,7 +102,8 @@ struct PanelWindowLayoutView: View {
                     .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
-            .help(l10n.s.uninstallerCancel)
+            .keyboardShortcut(.cancelAction)
+            .help(l10n.s.menuClose)
             .accessibilityLabel(l10n.s.menuClose)
         }
     }
@@ -113,96 +118,14 @@ struct PanelWindowLayoutView: View {
         hiddenActionsRaw = WindowLayoutAction.hiddenActionsStorageValue(hidden)
     }
 
-    private var intro: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Toggle(text.edgeSnapEnable, isOn: $edgeSnapEnabled)
-                .toggleStyle(.checkbox)
-                .controlSize(.small)
-                .font(.system(size: 10.5, weight: .medium))
-                .onChange(of: edgeSnapEnabled) { _, _ in
-                    WindowLayoutService.shared.syncWithPreferences()
-                }
-            Text(text.edgeSnapCaption)
-                .font(.system(size: 9.5))
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
-            if edgeSnapEnabled {
-                WindowEdgeSnapZonePicker(disabledZonesStorage: $edgeSnapDisabledZones,
-                                         zoneActionsStorage: $edgeSnapZoneActions,
-                                         text: text,
-                                         resetTitle: l10n.s.shortcutReset,
-                                         compact: true)
-                    .onChange(of: edgeSnapDisabledZones) { _, _ in
-                        WindowLayoutService.shared.syncWithPreferences()
-                    }
-                    .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-            if systemTilingEnabled {
-                Label(text.edgeSnapSystemConflict, systemImage: "exclamationmark.triangle.fill")
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-                if edgeSnapEnabled {
-                    Text(text.edgeSnapWaitingForSystem)
-                        .font(.system(size: 9.5))
-                        .foregroundStyle(.tertiary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Button(text.edgeSnapOpenSystemSettings) {
-                    NSWorkspace.shared.open(WindowEdgeSnapSupport.desktopAndDockSettingsURL)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.mini)
-            }
-            Divider()
-            Text(text.caption)
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Toggle(text.shortcuts, isOn: $shortcutsEnabled)
-                .toggleStyle(.checkbox)
-                .controlSize(.small)
-                .font(.system(size: 10.5, weight: .medium))
-                .onChange(of: shortcutsEnabled) { _, _ in
-                    WindowLayoutService.shared.syncWithPreferences()
-                }
-            if shortcutsEnabled {
-                Text(text.shortcutsCaption)
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(.tertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            Divider()
-            Toggle(text.gestureEnable, isOn: $gestureEnabled)
-                .toggleStyle(.checkbox)
-                .controlSize(.small)
-                .font(.system(size: 10.5, weight: .medium))
-                .onChange(of: gestureEnabled) { _, _ in
-                    WindowLayoutService.shared.syncWithPreferences()
-                }
-            if gestureEnabled {
-                WindowGestureModifierPicker(storageValue: $gestureModifiers,
-                                            title: text.gestureModifiers,
-                                            compact: true)
-                    .onChange(of: gestureModifiers) { _, _ in
-                        WindowLayoutService.shared.syncWithPreferences()
-                    }
-                WindowGestureHints(modifierStorage: gestureModifiers,
-                                   moveText: text.gestureMove,
-                                   resizeText: text.gestureResize,
-                                   compact: true)
-                Text(text.gestureResizeHint)
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(.tertiary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+    private var permissionBanner: some View {
+        HStack(spacing: 8) {
             if permissions.accessibilityIsPartial {
                 Button(l10n.s.permissionOpenSettings) { permissions.openAccessibilitySettings() }
                     .controlSize(.mini)
-            } else if !permissions.accessibility {
+            } else {
                 Button {
                     Permissions.shared.requestAccessibility()
-                    Permissions.shared.openAccessibilitySettings()
                 } label: {
                     Label(text.missingPermission, systemImage: "hand.raised.fill")
                         .font(.system(size: 10, weight: .semibold))
@@ -210,7 +133,84 @@ struct PanelWindowLayoutView: View {
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
             }
+            Spacer(minLength: 0)
         }
+        .panelCard()
+    }
+
+    private var intro: some View {
+        DisclosureGroup(l10n.s.keepAwakeOptions, isExpanded: $showOptions) {
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle(text.edgeSnapEnable, isOn: $edgeSnapEnabled)
+                    .toggleStyle(.checkbox)
+                    .controlSize(.small)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .help(text.edgeSnapCaption)
+                    .onChange(of: edgeSnapEnabled) { _, _ in
+                        WindowLayoutService.shared.syncWithPreferences()
+                    }
+                if edgeSnapEnabled {
+                    WindowEdgeSnapZonePicker(disabledZonesStorage: $edgeSnapDisabledZones,
+                                             zoneActionsStorage: $edgeSnapZoneActions,
+                                             text: text,
+                                             resetTitle: l10n.s.shortcutReset,
+                                             compact: true)
+                        .onChange(of: edgeSnapDisabledZones) { _, _ in
+                            WindowLayoutService.shared.syncWithPreferences()
+                        }
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
+                if systemTilingEnabled {
+                    Label(text.edgeSnapSystemConflict, systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if edgeSnapEnabled {
+                        Text(text.edgeSnapWaitingForSystem)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.tertiary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Button(text.edgeSnapOpenSystemSettings) {
+                        NSWorkspace.shared.open(WindowEdgeSnapSupport.desktopAndDockSettingsURL)
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                }
+                Divider()
+                Toggle(text.shortcuts, isOn: $shortcutsEnabled)
+                    .toggleStyle(.checkbox)
+                    .controlSize(.small)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .help(text.shortcutsCaption)
+                    .onChange(of: shortcutsEnabled) { _, _ in
+                        WindowLayoutService.shared.syncWithPreferences()
+                    }
+                Divider()
+                Toggle(text.gestureEnable, isOn: $gestureEnabled)
+                    .toggleStyle(.checkbox)
+                    .controlSize(.small)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .help(text.gestureResizeHint)
+                    .onChange(of: gestureEnabled) { _, _ in
+                        WindowLayoutService.shared.syncWithPreferences()
+                    }
+                if gestureEnabled {
+                    WindowGestureModifierPicker(storageValue: $gestureModifiers,
+                                                title: text.gestureModifiers,
+                                                compact: true)
+                        .onChange(of: gestureModifiers) { _, _ in
+                            WindowLayoutService.shared.syncWithPreferences()
+                        }
+                    WindowGestureHints(modifierStorage: gestureModifiers,
+                                       moveText: text.gestureMove,
+                                       resizeText: text.gestureResize,
+                                       compact: true)
+                }
+            }
+            .padding(.top, 6)
+        }
+        .font(.system(size: 10.5, weight: .medium))
         .panelCard()
     }
 

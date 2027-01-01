@@ -331,7 +331,12 @@ private struct NotchOutputDeviceMenu: View {
         mixer.outputDevices.first(where: { $0.uid == mixer.currentOutputDeviceUID })?.name ?? l10n.s.mixerOutputUnavailable
     }
 
-    private var current: String { mixer.outputSwitchError ?? deviceName }
+    private var current: String { deviceName }
+    private var readableSwitchError: String? {
+        guard let error = mixer.outputSwitchError else { return nil }
+        return error.hasPrefix("OSStatus ") ? l10n.s.mixerOutputUnavailable : error
+    }
+    private var helpText: String { readableSwitchError ?? deviceName }
     private var items: [NotchMenuItem] {
         mixer.outputDevices.filter(\.canBeDefaultOutput).map { device in
             NotchMenuItem(title: device.name, checked: device.uid == mixer.currentOutputDeviceUID) {
@@ -342,15 +347,34 @@ private struct NotchOutputDeviceMenu: View {
 
     var body: some View {
         if inBand {
-            NotchMenuButton(title: l10n.s.mixerSystemOutputTitle, items: items, cornerRadius: 9) {
-                NotchBandMenuLabel(title: current)
+            HStack(spacing: 4) {
+                if let error = readableSwitchError {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.orange)
+                        .help(mixer.outputSwitchError ?? error)
+                        .accessibilityLabel(error)
+                }
+                NotchMenuButton(title: l10n.s.mixerSystemOutputTitle, items: items, cornerRadius: 9) {
+                    NotchBandMenuLabel(title: current)
+                }
+                .help(helpText)
+                .accessibilityValue(current)
             }
-            .help(current)
-            .accessibilityValue(current)
         } else {
-            NotchDeviceMenu(title: l10n.s.mixerSystemOutputTitle, current: current,
-                            width: width, lines: lines, alignment: lines > 1 ? .center : .trailing,
-                            items: items)
+            VStack(alignment: .trailing, spacing: 3) {
+                NotchDeviceMenu(title: l10n.s.mixerSystemOutputTitle, current: current,
+                                width: width, lines: lines, alignment: lines > 1 ? .center : .trailing,
+                                items: items)
+                if let error = readableSwitchError {
+                    Label(error, systemImage: "exclamationmark.triangle.fill")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.orange)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help(mixer.outputSwitchError ?? error)
+                }
+            }
         }
     }
 }

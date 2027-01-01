@@ -64,7 +64,7 @@ struct ClaudeAccountSettings: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
         .onDisappear { readID = UUID() }
         .alert(text.title, isPresented: $invalidFolder) {
-            Button("OK", role: .cancel) {}
+            Button(l10n.s.menuClose, role: .cancel) {}
         } message: { Text(text.invalidFolder) }
     }
 

@@ -104,9 +104,10 @@ final class PermissionGuideOverlay {
                 // polling this card asked for stops here, whether the card
                 // leaves or stays.
                 if let self { Permissions.shared.setActivePermissionSurface(self.pollingDemandID, visible: false) }
-                // Screen Recording applies to a fresh process only, so the
-                // card stays with a Relaunch button instead of leaving.
-                if kind == .accessibility { self?.scheduleDismiss() }
+                // Screen Recording applies to a fresh process only, and a
+                // partial Accessibility grant still needs user action, so only
+                // auto-dismiss when Accessibility is fully granted.
+                if kind == .accessibility && !model.partial { self?.scheduleDismiss() }
             }
     }
 
@@ -169,7 +170,9 @@ private struct PermissionGuideCard: View {
                         .foregroundStyle(.tertiary)
                 }
                 .buttonStyle(.plain)
+                .keyboardShortcut(.cancelAction)
                 .help(guide.closeHelp)
+                .accessibilityLabel(guide.closeHelp)
             }
 
             VStack(alignment: .leading, spacing: 6) {

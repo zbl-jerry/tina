@@ -337,7 +337,8 @@ struct PanelSection<Content: View>: View {
             RoundedRectangle(cornerRadius: 7, style: .continuous)
                 .fill(Color.primary.opacity(0.07))
         )
-        .help(l10n.s.mixerOutputDefault)
+        .help(l10n.s.shortcutReset)
+        .accessibilityLabel(l10n.s.shortcutReset)
     }
 
     private var isEditing: Bool { supportsEditing && editButtonVisible && editing }

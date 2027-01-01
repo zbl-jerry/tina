@@ -83,13 +83,15 @@ struct RecorderEditorView: View {
             }
             .buttonStyle(RecorderToolbarButtonStyle(compact: true))
             .disabled(!model.canUndo)
-            .screenshotSafeHelp("⌘Z")
+            .screenshotSafeHelp("\(ScreenshotAnnotationStrings.undo(l10n.language))  (⌘Z)")
+            .accessibilityLabel(ScreenshotAnnotationStrings.undo(l10n.language))
             Button(action: model.redo) {
                 Image(systemName: "arrow.uturn.forward")
             }
             .buttonStyle(RecorderToolbarButtonStyle(compact: true))
             .disabled(!model.canRedo)
-            .screenshotSafeHelp("⇧⌘Z")
+            .screenshotSafeHelp("\(ScreenshotAnnotationStrings.redo(l10n.language))  (⇧⌘Z)")
+            .accessibilityLabel(ScreenshotAnnotationStrings.redo(l10n.language))
             presetsMenu
 
             Spacer(minLength: 10)
@@ -112,7 +114,7 @@ struct RecorderEditorView: View {
                 .accessibilityLabel(strings.discardButton)
 
                 Button(action: controller.copyAndDelete) {
-                    Label(strings.copyAndDeleteButton, systemImage: "doc.on.doc")
+                    Label(strings.copyAndDeleteButton, systemImage: "scissors")
                 }
                 .buttonStyle(RecorderToolbarButtonStyle())
                 .disabled(model.isExporting)

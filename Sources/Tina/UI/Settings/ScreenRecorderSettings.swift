@@ -311,7 +311,7 @@ struct ScreenRecordingCaptureSettings: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            if !permissions.inputMonitoring {
+            if keystrokesEnabled && !permissions.inputMonitoring {
                 Text(strings.keystrokePermissionExplain)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -463,6 +463,7 @@ private struct RecorderSharedLinksView: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var sharing = RecordingShareService.shared
     @State private var deletingID: String?
+    @State private var pendingDelete: RecordingShareRecord?
     @State private var showingDeleteError = false
 
     private var strings: ScreenshotFeatureStrings {
@@ -497,6 +498,20 @@ private struct RecorderSharedLinksView: View {
         .onAppear { sharing.refresh() }
         .alert(strings.deleteFailedHUD, isPresented: $showingDeleteError) {
             Button(strings.done, role: .cancel) {}
+        }
+        .confirmationDialog(strings.deleteLink,
+                            isPresented: Binding(get: { pendingDelete != nil },
+                                                 set: { if !$0 { pendingDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button(strings.deleteLink, role: .destructive) {
+                if let record = pendingDelete { delete(record) }
+                pendingDelete = nil
+            }
+            Button(l10n.s.uninstallerCancel, role: .cancel) { pendingDelete = nil }
+        } message: {
+            if let record = pendingDelete {
+                Text(record.url.absoluteString)
+            }
         }
     }
 
@@ -534,7 +549,7 @@ private struct RecorderSharedLinksView: View {
             .buttonStyle(.borderless)
             .screenshotSafeHelp(strings.openLink)
             Button(role: .destructive) {
-                delete(record)
+                pendingDelete = record
             } label: {
                 if deletingID == record.id {
                     ProgressView()

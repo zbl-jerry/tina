@@ -1367,38 +1367,38 @@ struct CommandBarView: View {
     private var footer: some View {
         HStack(spacing: 5) {
             Image(systemName: "keyboard")
-                .font(.system(size: 8.5))
+                .font(.system(size: 10))
                 .foregroundStyle(.tertiary)
             Text(GlobalShortcut.saved(for: DefaultsKey.commandBarShortcut,
                                       fallback: .commandBarDefault).displayString)
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .foregroundStyle(.tertiary)
             Spacer()
             if service.canOpenActions {
                 Text("⌘K")
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
                     .foregroundStyle(.tertiary)
                 Text(text.actionsHint)
-                    .font(.system(size: 9))
+                    .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
                     .padding(.trailing, 4)
             }
             Text(service.isShowingSuggestions && !service.categoryChips.isEmpty ? "⌃P ⌃N ↑↓ ←→" : "⌃P ⌃N ↑↓")
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .foregroundStyle(.tertiary)
             if service.selectedEntry?.reusableExpression != nil {
                 Text("⇥")
-                    .font(.system(size: 9, weight: .semibold, design: .rounded))
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
                     .foregroundStyle(.tertiary)
                 Text(text.reuseHint)
-                    .font(.system(size: 9))
+                    .font(.system(size: 10))
                     .foregroundStyle(.tertiary)
             }
             Image(systemName: "return")
-                .font(.system(size: 8))
+                .font(.system(size: 10))
                 .foregroundStyle(.tertiary)
             Text("Esc")
-                .font(.system(size: 9, weight: .semibold, design: .rounded))
+                .font(.system(size: 10, weight: .semibold, design: .rounded))
                 .foregroundStyle(.tertiary)
         }
         .padding(.horizontal, 16)

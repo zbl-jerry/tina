@@ -2580,6 +2580,14 @@ final class CommandBarService: ObservableObject {
         restartURL = nil
     }
 
+    private func configureDestructiveAlert(_ alert: NSAlert, actionTitle: String) {
+        let destructive = alert.addButton(withTitle: actionTitle)
+        destructive.hasDestructiveAction = true
+        destructive.keyEquivalent = ""
+        let cancel = alert.addButton(withTitle: L10n.shared.s.uninstallerCancel)
+        cancel.keyEquivalent = "\u{1b}"
+    }
+
     private func confirmForceQuit(_ app: NSRunningApplication, name: String) {
         hide()
         let bar = FeatureStrings.commandBar(L10n.shared.language)
@@ -2587,9 +2595,10 @@ final class CommandBarService: ObservableObject {
         alert.alertStyle = .critical
         alert.messageText = String(format: bar.forceQuitAppConfirmFormat, name)
         let actionTitle = String(format: bar.forceQuitAppFormat, name)
-        alert.addButton(withTitle: actionTitle.hasSuffix("…")
-                        ? String(actionTitle.dropLast()) : actionTitle)
-        alert.addButton(withTitle: L10n.shared.s.uninstallerCancel)
+        configureDestructiveAlert(
+            alert,
+            actionTitle: actionTitle.hasSuffix("…") ? String(actionTitle.dropLast()) : actionTitle
+        )
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         guard let running = NSRunningApplication(processIdentifier: app.processIdentifier),
@@ -2606,8 +2615,7 @@ final class CommandBarService: ObservableObject {
         alert.alertStyle = .critical
         alert.messageText = String(format: killStrings.confirmForceKillFormat, process.name)
         alert.informativeText = process.path
-        alert.addButton(withTitle: killStrings.forceKillButton)
-        alert.addButton(withTitle: L10n.shared.s.uninstallerCancel)
+        configureDestructiveAlert(alert, actionTitle: killStrings.forceKillButton)
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         KillProcessService.shared.kill(process, force: true)
@@ -2619,8 +2627,7 @@ final class CommandBarService: ObservableObject {
         let alert = NSAlert()
         alert.alertStyle = .critical
         alert.messageText = String(format: killStrings.confirmKillAllFormat, process.name)
-        alert.addButton(withTitle: killStrings.killButton)
-        alert.addButton(withTitle: L10n.shared.s.uninstallerCancel)
+        configureDestructiveAlert(alert, actionTitle: killStrings.killButton)
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         KillProcessService.shared.killAll(named: process.name, force: false)
@@ -2633,8 +2640,7 @@ final class CommandBarService: ObservableObject {
         alert.alertStyle = .critical
         alert.messageText = String(format: killStrings.confirmKillTreeFormat, process.name)
         alert.informativeText = process.path
-        alert.addButton(withTitle: killStrings.killTreeButton)
-        alert.addButton(withTitle: L10n.shared.s.uninstallerCancel)
+        configureDestructiveAlert(alert, actionTitle: killStrings.killTreeButton)
         NSApp.activate(ignoringOtherApps: true)
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         KillProcessService.shared.killTree(process, force: false)

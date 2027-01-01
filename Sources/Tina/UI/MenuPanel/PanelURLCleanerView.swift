@@ -46,7 +46,9 @@ struct PanelURLCleanerView: View {
                     .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
-            .help(l10n.s.uninstallerCancel)
+            .keyboardShortcut(.cancelAction)
+            .help(l10n.s.menuClose)
+            .accessibilityLabel(l10n.s.menuClose)
         }
     }
 
@@ -55,18 +57,10 @@ struct PanelURLCleanerView: View {
             Toggle(l10n.s.urlCleanerEnable, isOn: $autoClean)
                 .toggleStyle(.checkbox)
                 .font(.system(size: 11.5, weight: .medium))
+                .help(l10n.s.urlCleanerEnableCaption)
                 .onChange(of: autoClean) { _, _ in
                     URLCleanerService.shared.syncWithPreferences()
                 }
-            Text(l10n.s.urlCleanerEnableCaption)
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            if autoClean, cleaner.isRunning {
-                Label(l10n.s.urlCleanerActiveNow, systemImage: "checkmark.circle.fill")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.green)
-            }
         }
         .panelCard()
     }

@@ -17,7 +17,8 @@ struct TOTPAuthenticatorSettings: View {
     @State private var showsAddSheet = false
     @State private var pendingRename: TOTPAccount?
     @State private var pendingDelete: TOTPAccount?
-    @State private var backupStatus: (message: String, isError: Bool)?
+    @State private var confirmingExport = false
+    @State private var backupStatus: (message: String, isError: Bool, fileURL: URL?)?
 
     private var strings: TOTPAuthenticatorStrings { FeatureStrings.totpAuthenticator(l10n.language) }
     private var hasConfiguredShortcuts: Bool {
@@ -33,7 +34,9 @@ struct TOTPAuthenticatorSettings: View {
                 Divider()
             }
             if let backupStatus {
-                backupStatusBanner(backupStatus.message, isError: backupStatus.isError)
+                backupStatusBanner(backupStatus.message,
+                                   isError: backupStatus.isError,
+                                   fileURL: backupStatus.fileURL)
                 Divider()
             }
             content
@@ -64,6 +67,14 @@ struct TOTPAuthenticatorSettings: View {
         } message: {
             Text(strings.deleteConfirmMessage)
         }
+        .alert(strings.exportBackup, isPresented: $confirmingExport) {
+            Button(l10n.s.uninstallerCancel, role: .cancel) {}
+            Button(strings.exportBackup, role: .destructive) {
+                exportBackup()
+            }
+        } message: {
+            Text(strings.localOnlyNote)
+        }
     }
 
     private var header: some View {
@@ -88,7 +99,7 @@ struct TOTPAuthenticatorSettings: View {
                 .buttonStyle(.bordered)
 
                 Button {
-                    exportBackup()
+                    confirmingExport = true
                 } label: {
                     Label(strings.exportBackup, systemImage: "square.and.arrow.up")
                 }
@@ -107,7 +118,7 @@ struct TOTPAuthenticatorSettings: View {
         .padding(.vertical, 11)
     }
 
-    private func backupStatusBanner(_ message: String, isError: Bool) -> some View {
+    private func backupStatusBanner(_ message: String, isError: Bool, fileURL: URL?) -> some View {
         HStack(spacing: 8) {
             Image(systemName: isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
                 .font(.system(size: 12))
@@ -117,6 +128,12 @@ struct TOTPAuthenticatorSettings: View {
                 .foregroundStyle(isError ? .orange : .secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
+            if let fileURL {
+                Button(l10n.s.cleanerRevealInFinder) {
+                    NSWorkspace.shared.activateFileViewerSelecting([fileURL])
+                }
+                .controlSize(.small)
+            }
             Button {
                 backupStatus = nil
             } label: {
@@ -125,6 +142,7 @@ struct TOTPAuthenticatorSettings: View {
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(l10n.s.menuClose)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 8)
@@ -214,11 +232,12 @@ struct TOTPAuthenticatorSettings: View {
               let document = try? JSONDecoder().decode(TOTPBackupDocument.self, from: data),
               !document.accounts.isEmpty
         else {
-            backupStatus = (strings.exportFailed, true)
+            backupStatus = (strings.exportFailed, true, nil)
             return
         }
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "Tina Verification Codes.json"
+        panel.message = strings.localOnlyNote
         panel.allowedContentTypes = [.json]
         panel.canCreateDirectories = true
         NSApp.activate(ignoringOtherApps: true)
@@ -226,9 +245,9 @@ struct TOTPAuthenticatorSettings: View {
         do {
             try data.write(to: url, options: .atomic)
             try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
-            backupStatus = (String(format: strings.exportSuccessFormat, document.accounts.count), false)
+            backupStatus = (String(format: strings.exportSuccessFormat, document.accounts.count), false, url)
         } catch {
-            backupStatus = (strings.exportFailed, true)
+            backupStatus = (strings.exportFailed, true, nil)
         }
     }
 
@@ -240,7 +259,7 @@ struct TOTPAuthenticatorSettings: View {
         NSApp.activate(ignoringOtherApps: true)
         guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let data = readBackupFile(at: url) else {
-            backupStatus = (strings.importFailed, true)
+            backupStatus = (strings.importFailed, true, nil)
             return
         }
         let result = service.importBackup(from: data) { shortcut in
@@ -252,18 +271,18 @@ struct TOTPAuthenticatorSettings: View {
             hotkeyService.refreshSuggestedShortcut()
             if summary.imported > 0 && summary.skipped > 0 {
                 backupStatus = (String(format: strings.importWithSkippedFormat,
-                                       summary.imported, summary.skipped), false)
+                                       summary.imported, summary.skipped), false, nil)
             } else if summary.imported > 0 {
-                backupStatus = (String(format: strings.importSuccessFormat, summary.imported), false)
+                backupStatus = (String(format: strings.importSuccessFormat, summary.imported), false, nil)
             } else if summary.skipped > 0 {
-                backupStatus = (String(format: strings.importAllSkippedFormat, summary.skipped), false)
+                backupStatus = (String(format: strings.importAllSkippedFormat, summary.skipped), false, nil)
             } else {
-                backupStatus = (strings.importFailed, true)
+                backupStatus = (strings.importFailed, true, nil)
             }
         case .failure(.noAccounts):
-            backupStatus = (strings.importNoAccounts, true)
+            backupStatus = (strings.importNoAccounts, true, nil)
         case .failure(.invalidFile), .failure(.unsupportedVersion):
-            backupStatus = (strings.importInvalidFile, true)
+            backupStatus = (strings.importInvalidFile, true, nil)
         }
     }
 
@@ -446,24 +465,28 @@ private struct TOTPAccountRow: View {
     }
 
     private var codeButton: some View {
-        Group {
-            if let code = service.code(for: account, at: date) {
-                Text(revealsCode ? TOTPSupport.grouped(code) : TOTPSupport.maskedCode(digits: account.digits))
-                    .font(.system(size: 14.5, weight: .medium, design: .monospaced))
-                    .foregroundStyle(revealsCode ? .primary : .secondary)
-            } else {
-                Text(strings.noSecret)
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.orange)
+        let code = service.code(for: account, at: date)
+        return Button(action: copy) {
+            Group {
+                if let code {
+                    Text(revealsCode ? TOTPSupport.grouped(code) : TOTPSupport.maskedCode(digits: account.digits))
+                        .font(.system(size: 14.5, weight: .medium, design: .monospaced))
+                        .foregroundStyle(revealsCode ? .primary : .secondary)
+                } else {
+                    Text(strings.noSecret)
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.orange)
+                }
             }
+            .frame(width: 128, alignment: .trailing)
+            .contentShape(Rectangle())
         }
-        .frame(width: 128, alignment: .trailing)
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
         .onHover { revealsCode = $0 }
-        .onTapGesture { copy() }
         .help(revealsCode ? strings.copyHint : strings.revealHint)
         .accessibilityLabel(account.displayName)
-        .accessibilityValue(revealsCode ? strings.copyHint : strings.revealHint)
+        .accessibilityValue(code.map { TOTPSupport.grouped($0) } ?? strings.noSecret)
+        .accessibilityHint(strings.copyHint)
     }
 
     private var countdown: some View {

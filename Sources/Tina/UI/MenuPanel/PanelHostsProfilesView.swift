@@ -61,7 +61,9 @@ struct PanelHostsProfilesView: View {
                     .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
-            .help(l10n.s.uninstallerCancel)
+            .keyboardShortcut(.cancelAction)
+            .help(l10n.s.menuClose)
+            .accessibilityLabel(l10n.s.menuClose)
         }
     }
 
@@ -105,12 +107,25 @@ struct PanelHostsProfilesView: View {
     @ViewBuilder
     private var profiles: some View {
         if service.profiles.isEmpty {
-            HStack(spacing: 8) {
-                Image(systemName: "network").foregroundStyle(.secondary)
-                Text(strings.emptyProfiles)
-                    .font(.system(size: 11))
-                    .foregroundStyle(.secondary)
-                Spacer()
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "network").foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(strings.emptyProfiles)
+                            .font(.system(size: 11, weight: .medium))
+                        Text(strings.emptyProfilesHint)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer()
+                }
+                Button(strings.addProfile) {
+                    SettingsRouter.shared.request(.hostsProfiles)
+                    appDelegate()?.openSettingsWindow()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
             .panelCard()
         } else {

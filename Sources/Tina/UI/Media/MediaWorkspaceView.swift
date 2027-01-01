@@ -283,9 +283,11 @@ struct MediaWorkspaceView: View {
             Label(l10n.s.mediaName, systemImage: "photo.on.rectangle.angled")
                 .font(.system(size: compact ? 12 : 16, weight: .semibold))
             Spacer(minLength: 0)
-            Text(l10n.s.mediaLocalNote)
-                .font(.system(size: compact ? 9.5 : 11, weight: .medium))
-                .foregroundStyle(.secondary)
+            if !compact {
+                Text(l10n.s.mediaLocalNote)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
             if let onClose {
                 Button(action: onClose) {
                     Image(systemName: "xmark.circle.fill")
@@ -294,7 +296,9 @@ struct MediaWorkspaceView: View {
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.plain)
-                .help(l10n.s.uninstallerCancel)
+                .keyboardShortcut(.cancelAction)
+                .help(l10n.s.menuClose)
+                .accessibilityLabel(l10n.s.menuClose)
             }
         }
     }

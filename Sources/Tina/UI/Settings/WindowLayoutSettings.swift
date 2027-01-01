@@ -524,12 +524,8 @@ private struct WindowLayoutActionRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                Button {
-                    WindowLayoutService.shared.apply(action)
-                } label: {
-                    Label(title, systemImage: symbol)
-                }
-                .disabled(!applyEnabled)
+                Label(title, systemImage: symbol)
+                    .foregroundStyle(applyEnabled ? .primary : .secondary)
                 Spacer()
                 ShortcutRecorderButton(shortcut: pendingTakeOver
                                            ?? shortcut

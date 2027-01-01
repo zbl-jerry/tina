@@ -50,7 +50,7 @@ struct NightWarmthPanelBlock: View {
                         .menuStyle(.borderlessButton)
                         .menuIndicator(.hidden)
                         .fixedSize()
-                        .accessibilityLabel(strings.pauseHour)
+                        .accessibilityLabel(strings.pausedPhase)
                     }
                 }
                 .font(.system(size: 10.5, weight: .medium))

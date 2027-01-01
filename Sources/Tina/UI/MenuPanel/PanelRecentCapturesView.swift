@@ -86,8 +86,9 @@ struct RecentCapturesView: View {
                         .frame(width: 22, height: 22)
                 }
                 .buttonStyle(.plain)
-                .help(l10n.s.uninstallerCancel)
-                .accessibilityLabel(l10n.s.uninstallerCancel)
+                .keyboardShortcut(.cancelAction)
+                .help(l10n.s.menuClose)
+                .accessibilityLabel(l10n.s.menuClose)
             }
         }
     }
@@ -97,7 +98,9 @@ struct RecentCapturesView: View {
         DispatchQueue.main.async {
             let l10n = L10n.shared
             let text = FeatureStrings.recentCaptures(l10n.language)
-            guard NSAlert.confirmAboveIsland(text.clear, message: "", action: text.clear, destructive: true,
+            let count = RecentCaptureService.shared.entries.count
+            let detail = "\(text.title) (\(count))"
+            guard NSAlert.confirmAboveIsland(text.clear, message: detail, action: text.clear, destructive: true,
                                              cancel: l10n.s.uninstallerCancel) else { return }
             RecentCaptureService.shared.clear()
         }

@@ -643,6 +643,7 @@ final class LaunchpadService: NSObject, ObservableObject {
                 else { self.hide() }
                 return nil
             case kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow:
+                guard self.pendingDelete == nil else { return event }
                 let key = Int(event.keyCode)
                 if !self.query.isEmpty, self.folderEditor == nil {
                     // Arrows walk the results the way they walk the system's.
@@ -656,6 +657,7 @@ final class LaunchpadService: NSObject, ObservableObject {
                 self.setPage(self.page + (key == kVK_LeftArrow ? -1 : 1), pageCount: self.pageCount)
                 return nil
             case kVK_Return, kVK_ANSI_KeypadEnter:
+                guard self.pendingDelete == nil else { return nil }
                 let results = self.searchResults
                 guard self.folderEditor == nil, !self.query.isEmpty, results.indices.contains(self.selection)
                 else { return event }

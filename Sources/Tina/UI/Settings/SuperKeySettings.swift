@@ -22,12 +22,15 @@ struct SuperKeySettings: View {
         var id: String { name }
     }
 
-    private let modifierChoices = [
-        ModifierChoice(modifier: .shift, symbol: "⇧", name: "Shift"),
-        ModifierChoice(modifier: .control, symbol: "⌃", name: "Control"),
-        ModifierChoice(modifier: .option, symbol: "⌥", name: "Option"),
-        ModifierChoice(modifier: .command, symbol: "⌘", name: "Command"),
-    ]
+    private var modifierChoices: [ModifierChoice] {
+        let modifierStrings = FeatureStrings.quitProtection(l10n.language)
+        return [
+            ModifierChoice(modifier: .shift, symbol: "⇧", name: modifierStrings.shiftKey),
+            ModifierChoice(modifier: .control, symbol: "⌃", name: modifierStrings.controlKey),
+            ModifierChoice(modifier: .option, symbol: "⌥", name: modifierStrings.optionKey),
+            ModifierChoice(modifier: .command, symbol: "⌘", name: l10n.s.scrollHorizontalCommandKey),
+        ]
+    }
 
     var body: some View {
         Form {
@@ -37,8 +40,11 @@ struct SuperKeySettings: View {
                         SuperKeyService.shared.syncWithPreferences()
                         guard value, !permissions.accessibility else { return }
                         permissions.requestAccessibility()
-                        permissions.openAccessibilitySettings()
                     }
+                if enabled, !permissions.accessibility
+                    || (permissions.accessibilityIsPartial && superKey.mappingFailure == .keyboardTapRefused) {
+                    PermissionRow(kind: .accessibility)
+                }
                 Picker(text.sourceKey, selection: sourceBinding) {
                     ForEach(SuperKeySource.allCases) { source in
                         Text(text.sourceLabel(source)).tag(source)
@@ -88,13 +94,6 @@ struct SuperKeySettings: View {
 
             if enabled {
                 MouseExceptionsList(scope: .superKey)
-            }
-
-            if enabled, !permissions.accessibility
-                || (permissions.accessibilityIsPartial && superKey.mappingFailure == .keyboardTapRefused) {
-                Section(l10n.s.permissionRequired) {
-                    PermissionRow(kind: .accessibility)
-                }
             }
         }
         .formStyle(.grouped)

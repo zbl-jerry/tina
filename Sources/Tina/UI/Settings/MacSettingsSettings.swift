@@ -12,6 +12,8 @@ struct MacSettingsSettings: View {
     @State private var current: [String: MacSettingValue] = [:]
     @State private var name = ""
     @State private var errorText: String?
+    @State private var pendingApply: MacSettingsProfile?
+    @State private var pendingDelete: MacSettingsProfile?
 
     private var text: MacSettingsStrings { FeatureStrings.macSettings(l10n.language) }
 
@@ -25,9 +27,13 @@ struct MacSettingsSettings: View {
 
             Section(text.current) {
                 ForEach(MacSetting.allCases) { setting in
-                    LabeledContent(setting.key,
-                                   value: current[setting.rawValue]?.displayString ?? "—")
-                        .font(.caption)
+                    LabeledContent {
+                        Text(displayValue(current[setting.rawValue]))
+                    } label: {
+                        Label(displayName(for: setting), systemImage: symbol(for: setting))
+                    }
+                    .font(.caption)
+                    .help("\(setting.domain) · \(setting.key)")
                 }
             }
 
@@ -74,6 +80,39 @@ struct MacSettingsSettings: View {
         }
         .formStyle(.grouped)
         .onAppear(perform: refresh)
+        .alert(
+            pendingApply.map { "\(text.apply): \($0.name)" } ?? text.apply,
+            isPresented: Binding(get: { pendingApply != nil },
+                                 set: { if !$0 { pendingApply = nil } })
+        ) {
+            Button(l10n.s.uninstallerCancel, role: .cancel) { pendingApply = nil }
+            Button(text.apply) {
+                if let profile = pendingApply {
+                    errorText = nil
+                    if !store.apply(profile) {
+                        errorText = text.failed
+                    }
+                    refresh()
+                }
+                pendingApply = nil
+            }
+        } message: {
+            if let profile = pendingApply {
+                Text(applyPreviewMessage(for: profile))
+            }
+        }
+        .confirmationDialog(
+            pendingDelete?.name ?? l10n.s.actionRemove,
+            isPresented: Binding(get: { pendingDelete != nil },
+                                 set: { if !$0 { pendingDelete = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button(l10n.s.actionRemove, role: .destructive) {
+                if let profile = pendingDelete { store.delete(profile.id) }
+                pendingDelete = nil
+            }
+            Button(l10n.s.uninstallerCancel, role: .cancel) { pendingDelete = nil }
+        }
     }
 
     private func profileSection(_ profile: MacSettingsProfile) -> some View {
@@ -81,8 +120,13 @@ struct MacSettingsSettings: View {
             DisclosureGroup {
                 ForEach(MacSetting.allCases) { setting in
                     if let value = profile.values[setting.rawValue] {
-                        LabeledContent(setting.key, value: value.displayString)
-                            .font(.caption2)
+                        LabeledContent {
+                            Text(displayValue(value))
+                        } label: {
+                            Label(displayName(for: setting), systemImage: symbol(for: setting))
+                        }
+                        .font(.caption2)
+                        .help("\(setting.domain) · \(setting.key)")
                     }
                 }
             } label: {
@@ -90,18 +134,17 @@ struct MacSettingsSettings: View {
                     Text(profile.name)
                     Spacer()
                     Button(text.apply) {
-                        errorText = nil
-                        if !store.apply(profile) {
-                            errorText = text.failed
-                        }
                         refresh()
+                        pendingApply = profile
                     }
                     Button(role: .destructive) {
-                        store.delete(profile.id)
+                        pendingDelete = profile
                     } label: {
                         Image(systemName: "trash")
                     }
                     .buttonStyle(.borderless)
+                    .help(l10n.s.actionRemove)
+                    .accessibilityLabel("\(l10n.s.actionRemove): \(profile.name)")
                 }
             }
         }
@@ -109,5 +152,61 @@ struct MacSettingsSettings: View {
 
     private func refresh() {
         current = store.readCurrent()
+    }
+
+    private func displayValue(_ value: MacSettingValue?) -> String {
+        guard let value else { return "—" }
+        switch value {
+        case .bool(let flag):
+            return MacSettingsStrings.boolLabel(flag, language: l10n.language)
+        case .number(let number):
+            return String(number)
+        case .text(let raw):
+            return raw
+        }
+    }
+
+    private func applyPreviewMessage(for profile: MacSettingsProfile) -> String {
+        let changed = MacSetting.allCases.filter { setting in
+            guard let wanted = profile.values[setting.rawValue] else { return false }
+            return current[setting.rawValue] != wanted
+        }
+        guard !changed.isEmpty else {
+            return text.caption
+        }
+        let lines = changed.map { setting in
+            let from = displayValue(current[setting.rawValue])
+            let to = displayValue(profile.values[setting.rawValue])
+            return "• \(displayName(for: setting)): \(from) → \(to)"
+        }
+        let components = MacSettingsSupport.components(for: changed)
+        var summary = lines.joined(separator: "\n")
+        if !components.isEmpty {
+            let names = [
+                components.contains(.dock) ? "Dock" : nil,
+                components.contains(.finder) ? "Finder" : nil
+            ].compactMap { $0 }.joined(separator: ", ")
+            summary += "\n\n↻ \(names)"
+        }
+        return summary
+    }
+
+    private func symbol(for setting: MacSetting) -> String {
+        switch setting {
+        case .dockAutoHide: return "dock.arrow.down.rectangle"
+        case .dockOrientation: return "dock.rectangle"
+        case .dockMinimizeEffect: return "rectangle.compress.vertical"
+        case .finderShowHidden: return "eye"
+        case .finderShowExtensions: return "doc.badge.ellipsis"
+        case .finderShowPathBar: return "folder"
+        case .keyboardRepeatRate: return "keyboard"
+        case .keyboardRepeatDelay: return "timer"
+        case .screenshotLocation: return "folder.badge.gearshape"
+        case .screenshotFormat: return "photo"
+        }
+    }
+
+    private func displayName(for setting: MacSetting) -> String {
+        MacSettingsStrings.settingName(for: setting, language: l10n.language)
     }
 }

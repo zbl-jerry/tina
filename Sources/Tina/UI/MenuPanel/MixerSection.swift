@@ -98,8 +98,11 @@ struct MixerSection: View {
     @ViewBuilder
     private var outputSwitchFeedback: some View {
         if let error = mixer.outputSwitchError {
+            let raw = error
+            let error = raw.hasPrefix("OSStatus ") ? l10n.s.mixerOutputUnavailable : raw
             inputMessage(String(format: l10n.s.mixerSystemOutputErrorFormat, error),
                          systemImage: "exclamationmark.triangle")
+                .help(raw)
         }
     }
 
@@ -377,8 +380,10 @@ struct MixerSection: View {
             } else if !audioPriority.inputPriorityEnabled, inputManager.preferredUnavailable {
                 inputMessage(l10n.s.mixerInputFallback, systemImage: "mic.badge.xmark")
             } else if let lastError = inputManager.lastError {
-                inputMessage(String(format: l10n.s.mixerInputErrorFormat, lastError),
+                let readable = lastError.hasPrefix("OSStatus ") ? l10n.s.mixerOutputUnavailable : lastError
+                inputMessage(String(format: l10n.s.mixerInputErrorFormat, readable),
                              systemImage: "exclamationmark.triangle")
+                    .help(lastError)
             }
             if let warning = micMute.warning {
                 inputMessage(warning.message, systemImage: "exclamationmark.triangle")
@@ -1021,6 +1026,7 @@ private struct MixerRow: View {
                         }
                         .buttonStyle(.plain)
                         .help(l10n.s.mixerResetTooltip)
+                        .accessibilityLabel(l10n.s.mixerResetTooltip)
                         .opacity(canResetVolume ? 1 : 0)
                         .disabled(!canResetVolume)
 
@@ -1035,6 +1041,9 @@ private struct MixerRow: View {
                                 .frame(width: 16)
                         }
                         .buttonStyle(.plain)
+                        .help(l10n.s.actionMute)
+                        .accessibilityLabel("\(app.name): \(l10n.s.actionMute)")
+                        .accessibilityValue(MacSettingsStrings.boolLabel(app.volume <= 0.001, language: l10n.language))
                     }
 
                     if app.supportsVolumeOverride {

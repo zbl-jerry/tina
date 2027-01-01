@@ -496,17 +496,19 @@ private struct UpdateShowcaseMediaSurface: View {
 
 private struct AnimatedFileGIF: NSViewRepresentable {
     let url: URL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeNSView(context: Context) -> NSImageView {
         let view = ShowcaseAnimatedImageView()
         view.imageAlignment = .alignCenter
         view.imageScaling = .scaleProportionallyUpOrDown
-        view.animates = true
+        view.animates = !reduceMotion
         view.wantsLayer = true
         return view
     }
 
     func updateNSView(_ view: NSImageView, context: Context) {
+        view.animates = !reduceMotion
         guard context.coordinator.url != url else { return }
         context.coordinator.url = url
         view.image = NSImage(contentsOf: url)
@@ -529,6 +531,7 @@ private final class ShowcaseAnimatedImageView: NSImageView {
 
 private struct ControlledVideoView: NSViewRepresentable {
     let url: URL
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeNSView(context: Context) -> AVPlayerView {
         let view = AVPlayerView()
@@ -543,7 +546,11 @@ private struct ControlledVideoView: NSViewRepresentable {
             let player = AVPlayer(url: url)
             player.isMuted = true
             view.player = player
-            player.play()
+            if !reduceMotion {
+                player.play()
+            }
+        } else if reduceMotion {
+            view.player?.pause()
         }
     }
 

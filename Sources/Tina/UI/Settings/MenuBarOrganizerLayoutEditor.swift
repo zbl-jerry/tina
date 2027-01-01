@@ -16,6 +16,7 @@ struct MenuBarOrganizerLayoutEditor: View {
     @ObservedObject private var permissions = Permissions.shared
     @AppStorage(DefaultsKey.menuBarOrganizerControlIcon) private var controlIcon = ""
     @StateObject private var coordinator = MenuBarLayoutBarCoordinator()
+    @State private var confirmingReset = false
 
     private static let stripHeight: CGFloat = 48
     private static let pinnedTinaID = "__tina_pinned_item__"
@@ -94,10 +95,18 @@ struct MenuBarOrganizerLayoutEditor: View {
 
                 if !organizer.savedLayout.isEmpty {
                     Button(text.layoutReset, role: .destructive) {
-                        organizer.clearSavedLayout()
+                        confirmingReset = true
                     }
                     .controlSize(.small)
                     .disabled(organizer.isApplyingLayout)
+                    .confirmationDialog(text.layoutReset,
+                                        isPresented: $confirmingReset,
+                                        titleVisibility: .visible) {
+                        Button(text.layoutReset, role: .destructive) {
+                            organizer.clearSavedLayout()
+                        }
+                        Button(l10n.s.uninstallerCancel, role: .cancel) {}
+                    }
                 }
 
                 Spacer()

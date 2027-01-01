@@ -32,10 +32,16 @@ struct InputRemapSettings: View {
                     Text(text.permission)
                         .font(.caption)
                         .foregroundStyle(.orange)
+                    PermissionRow(kind: .accessibility)
                 }
             }
 
             Section {
+                if rules.isEmpty {
+                    Text(text.caption)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
                 ForEach(rules) { rule in
                     ruleRow(rule)
                 }
@@ -45,13 +51,14 @@ struct InputRemapSettings: View {
                     failed = false
                     adding = true
                 }
-                .disabled(rules.count >= InputRemapSupport.maximumRules)
+                .disabled(!enabled || rules.count >= InputRemapSupport.maximumRules)
                 if failed {
                     Text(text.failed)
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
             }
+            .disabled(!enabled)
         }
         .formStyle(.grouped)
         .onAppear(perform: load)
@@ -69,7 +76,8 @@ struct InputRemapSettings: View {
             Text(shortcut(for: rule.targetKeyCode, rule.targetModifiers).displayString)
                 .foregroundStyle(.secondary)
             Spacer()
-            Toggle("", isOn: Binding(
+            let ruleLabel = "\(shortcut(for: rule.sourceKeyCode, rule.sourceModifiers).displayString) → \(shortcut(for: rule.targetKeyCode, rule.targetModifiers).displayString)"
+            Toggle(ruleLabel, isOn: Binding(
                 get: { rule.enabled },
                 set: { value in
                     if let index = rules.firstIndex(where: { $0.id == rule.id }) {
@@ -86,6 +94,8 @@ struct InputRemapSettings: View {
                 Image(systemName: "trash")
             }
             .buttonStyle(.borderless)
+            .help(l10n.s.actionRemove)
+            .accessibilityLabel("\(l10n.s.actionRemove): \(ruleLabel)")
         }
     }
 
@@ -128,6 +138,7 @@ struct InputRemapSettings: View {
             HStack {
                 Spacer()
                 Button(l10n.s.uninstallerCancel) { adding = false }
+                    .keyboardShortcut(.cancelAction)
                 Button(text.addRule) {
                     guard let source = newSource, let target = newTarget,
                           let sourceCode = UInt16(exactly: source.keyCode),
@@ -136,6 +147,8 @@ struct InputRemapSettings: View {
                                               targetKeyCode: targetCode, targetModifiers: target.modifiers)
                     if save(rules + [rule]) { adding = false }
                 }
+                .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
                 .disabled(newSource == nil || newTarget == nil || newSource == newTarget)
             }
         }

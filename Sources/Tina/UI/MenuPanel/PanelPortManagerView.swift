@@ -6,6 +6,7 @@ import SwiftUI
 struct PanelPortManagerView: View {
     @ObservedObject private var l10n = L10n.shared
     @ObservedObject private var service = PortManagerService.shared
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.notchPresentation) private var inNotch
     @State private var pending: PortManagerEntry?
     @State private var force = false
@@ -19,11 +20,20 @@ struct PanelPortManagerView: View {
             header
             controls
             if service.refreshFailed {
-                Label(strings.loadFailed, systemImage: "exclamationmark.triangle")
-                    .font(.system(size: 10.5)).foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .panelCard()
+                HStack(spacing: 8) {
+                    Label(strings.loadFailed, systemImage: "exclamationmark.triangle")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(PanelMetricColor.orange(for: colorScheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 4)
+                    Button(strings.refresh) {
+                        service.refresh()
+                    }
+                    .buttonStyle(.bordered)
+                    .controlSize(.mini)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .panelCard()
             }
             entriesList
         }
@@ -70,7 +80,9 @@ struct PanelPortManagerView: View {
                     .frame(width: 22, height: 22)
             }
             .buttonStyle(.plain)
-            .help(l10n.s.uninstallerCancel)
+            .keyboardShortcut(.cancelAction)
+            .help(l10n.s.menuClose)
+            .accessibilityLabel(l10n.s.menuClose)
         }
     }
 
@@ -98,6 +110,7 @@ struct PanelPortManagerView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
+                .accessibilityLabel(strings.refresh)
                 .help(strings.refresh)
             }
         }
@@ -166,19 +179,19 @@ struct PanelPortManagerView: View {
                     Text(String(entry.port))
                         .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                     Text(entry.protocolName)
-                        .font(.system(size: 8.5, weight: .bold, design: .rounded))
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 4).padding(.vertical, 1.5)
                         .background(Color.primary.opacity(0.08), in: Capsule())
                     if PortManagerSupport.listensOnAllInterfaces(entry.address) {
-                        PortManagerAllInterfacesBadge(strings: strings, fontSize: 8.5, showsLabel: false)
+                        PortManagerAllInterfacesBadge(strings: strings, fontSize: 10, showsLabel: false)
                     }
                 }
                 Text(entry.processName)
                     .font(.system(size: 10.5))
                     .lineLimit(1)
                 Text("PID \(String(entry.pid))  •  \(entry.address)")
-                    .font(.system(size: 8.5, design: .monospaced))
+                    .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)

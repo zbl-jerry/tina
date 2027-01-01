@@ -69,7 +69,7 @@ struct RadialMenuSettings: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 if service.registrationFailed {
-                    Text(l10n.s.shortcutInvalid)
+                    Text(l10n.s.shortcutUnavailable)
                         .font(.caption)
                         .foregroundStyle(.orange)
                 }
@@ -926,6 +926,7 @@ private struct RadialItemEditor: View {
                 }
                 Spacer()
                 Button(l10n.s.uninstallerCancel) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 Button(text.saveButton) {
                     var saved = item
                     saved.name = item.name.trimmingCharacters(in: .whitespaces)
@@ -933,6 +934,7 @@ private struct RadialItemEditor: View {
                     dismiss()
                 }
                 .buttonStyle(.borderedProminent)
+                .keyboardShortcut(.defaultAction)
                 .disabled(saveDisabled)
             }
         }

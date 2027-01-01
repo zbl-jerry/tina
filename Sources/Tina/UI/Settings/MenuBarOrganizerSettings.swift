@@ -56,7 +56,7 @@ struct MenuBarOrganizerSettings: View {
                     PermissionRow(kind: .screenRecording)
                 }
                 Divider()
-                Toggle(l10n.s.hotkeyToggle, isOn: $shortcutEnabled)
+                Toggle(text.shortcut, isOn: $shortcutEnabled)
                 ShortcutPreferenceRow(role: role, isEnabled: shortcutEnabled, label: text.shortcut,
                                       registrationFailed: audit.isFailed(role.storageKey),
                                       additionalConflict: { shortcut in

@@ -1221,7 +1221,7 @@ final class LocalSendReceivePrompt {
         guard AppFeature.localSend.isAvailable, UserDefaults.standard.bool(forKey: DefaultsKey.localSendEnabled),
               offer.deadline > Date.now, let screen = NSScreen.main ?? NSScreen.screens.first else { return }
         let host = NSHostingView(rootView: LocalSendOfferCard(offer: offer).padding(16).frame(width: 390)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14)))
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous)))
         let size = host.fittingSize
         let area = screen.visibleFrame
         let frame = NSRect(x: area.maxX - size.width - 16, y: area.maxY - size.height - 16,

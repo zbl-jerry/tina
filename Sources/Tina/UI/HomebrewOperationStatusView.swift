@@ -330,6 +330,7 @@ private struct HomebrewOperationStatusView: View {
 }
 
 private struct HomebrewIndeterminateProgressBar: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset: CGFloat = -0.35
 
     var body: some View {
@@ -340,12 +341,13 @@ private struct HomebrewIndeterminateProgressBar: View {
                 Capsule()
                     .fill(Color.accentColor.opacity(0.72))
                     .frame(width: max(geometry.size.width * 0.34, 36))
-                    .offset(x: offset * geometry.size.width)
+                    .offset(x: (reduceMotion ? 0.33 : offset) * geometry.size.width)
             }
             .clipped()
         }
         .frame(height: 5)
         .onAppear {
+            guard !reduceMotion else { return }
             offset = -0.35
             withAnimation(.linear(duration: 1.15).repeatForever(autoreverses: false)) {
                 offset = 1.05

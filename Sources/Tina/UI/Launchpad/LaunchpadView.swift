@@ -430,15 +430,17 @@ struct LaunchpadCell: View, Equatable {
 private struct LaunchpadWiggle: ViewModifier {
     let active: Bool
     let seed: Int
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var tilted = false
 
     func body(content: Content) -> some View {
+        let shouldWiggle = active && !reduceMotion
         let angle = (tilted ? 1.5 : -1.5) * (seed.isMultiple(of: 2) ? 1.0 : -1.0)
         content
-            .rotationEffect(.degrees(active ? angle : 0))
-            .animation(active ? .easeInOut(duration: 0.12 + Double(seed) * 0.008).repeatForever() : .smooth(duration: 0.15),
+            .rotationEffect(.degrees(shouldWiggle ? angle : 0))
+            .animation(shouldWiggle ? .easeInOut(duration: 0.12 + Double(seed) * 0.008).repeatForever() : nil,
                        value: tilted)
-            .onChange(of: active, initial: true) { _, on in tilted = on }
+            .onChange(of: shouldWiggle, initial: true) { _, on in tilted = on }
     }
 }
 
@@ -1032,7 +1034,6 @@ struct LaunchpadDeleteConfirmation: View {
                         .keyboardShortcut(.cancelAction)
                         .frame(maxWidth: .infinity)
                     Button(strings.moveToTrash, role: .destructive) { service.deleteApp(path) }
-                        .keyboardShortcut(.defaultAction)
                         .frame(maxWidth: .infinity)
                 }
                 .controlSize(.large)

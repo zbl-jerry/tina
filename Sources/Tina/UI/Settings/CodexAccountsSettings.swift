@@ -12,6 +12,7 @@ struct CodexAccountsSettings: View {
     @ObservedObject private var service = CodexProfileLimitsService.shared
     @ObservedObject private var l10n = L10n.shared
     @State private var invalidFolder = false
+    @State private var findNotice: String?
     private var profiles: [CodexAccountProfile] { CodexAccountProfile.decode(saved) }
     private var text: CodexAccountStrings { FeatureStrings.codexAccounts(l10n.language) }
 
@@ -45,10 +46,14 @@ struct CodexAccountsSettings: View {
             HStack {
                 Button(text.find) {
                     var updated = profiles
+                    let beforeCount = updated.count
                     for profile in CodexAccountProfile.discover(defaultName: text.defaultName) where !updated.contains(where: {
                         $0.canonicalDirectory == profile.canonicalDirectory
                     }) { updated.append(profile) }
-                    save(Array(updated.prefix(CodexAccountProfile.maximum)))
+                    let finalProfiles = Array(updated.prefix(CodexAccountProfile.maximum))
+                    save(finalProfiles)
+                    let added = finalProfiles.count - beforeCount
+                    findNotice = added > 0 ? "+\(added)" : text.fallback
                 }
                 .disabled(profiles.count >= CodexAccountProfile.maximum)
                 Button(text.add) { addFolder() }
@@ -58,12 +63,18 @@ struct CodexAccountsSettings: View {
                         .disabled(!service.isEnabled || service.states.allSatisfy(\.checking))
                 }
             }
+            if let findNotice {
+                Text(findNotice)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(profiles.isEmpty ? text.fallback : text.resetsNote)
                 .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .onAppear { service.synchronize() }
         .alert(text.chooseFolder, isPresented: $invalidFolder) {
-            Button("OK", role: .cancel) {}
+            Button(l10n.s.menuClose, role: .cancel) {}
         } message: {
             Text(text.invalidFolder)
         }

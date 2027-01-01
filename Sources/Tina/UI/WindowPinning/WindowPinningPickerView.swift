@@ -35,7 +35,7 @@ struct WindowPinPickerView: View {
                             .foregroundStyle(.secondary)
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel(strings.close)
+                    .accessibilityLabel(L10n.shared.s.shortcutClear)
                 }
             }
             .padding(.horizontal, 10)
@@ -49,6 +49,9 @@ struct WindowPinPickerView: View {
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                     PermissionRow(kind: .screenRecording)
+                    if !permissions.accessibility {
+                        PermissionRow(kind: .accessibility)
+                    }
                 }
                 .padding(.vertical, 18)
                 Spacer(minLength: 0)
@@ -124,7 +127,7 @@ struct WindowPinPickerView: View {
                     .background(.quaternary.opacity(0.6), in: Capsule())
             } else {
                 Button(strings.pin) { model.pin(candidate) }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.bordered)
                     .controlSize(.small)
             }
         }

@@ -167,6 +167,14 @@ struct NotchAudioControls: View {
         HStack(spacing: 6) {
             mute
             slider
+            if let rawError = mixer.outputSwitchError {
+                let readable = rawError.hasPrefix("OSStatus ") ? l10n.s.mixerOutputUnavailable : rawError
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+                    .help(rawError)
+                    .accessibilityLabel(readable)
+            }
             NotchLevelChooser(title: l10n.s.mixerSystemOutputTitle, items: outputItems)
                 .accessibilityValue(deviceName)
         }

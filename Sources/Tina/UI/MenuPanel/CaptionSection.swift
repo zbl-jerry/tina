@@ -197,7 +197,7 @@ struct CaptionSection: View {
         switch service.phase {
         case .listening: return service.isPaused ? captionControls.paused : service.audioSourceLabel
         case .starting, .stopping: return strings.starting
-        case .failed: return strings.idle
+        case .failed: return service.notice ?? strings.idle
         case .idle: return strings.idle
         }
     }
@@ -212,8 +212,10 @@ struct CaptionSection: View {
         let alert = NSAlert()
         alert.messageText = strings.deleteSession
         alert.informativeText = strings.deleteConfirm
-        alert.addButton(withTitle: l10n.s.uninstallerRemove)
-        alert.addButton(withTitle: l10n.s.uninstallerCancel)
+        let remove = alert.addButton(withTitle: l10n.s.uninstallerRemove)
+        remove.hasDestructiveAction = true
+        remove.keyEquivalent = ""
+        alert.addButton(withTitle: l10n.s.uninstallerCancel).keyEquivalent = "\u{1b}"
         guard alert.runModal() == .alertFirstButtonReturn else { return }
         service.delete(session)
     }

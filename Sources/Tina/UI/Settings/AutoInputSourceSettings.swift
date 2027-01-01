@@ -62,6 +62,7 @@ struct AutoInputSourceSettings: View {
                     service.updateGlobal(firstActivation: false, behavior: behavior)
                 }
             }
+            .disabled(!enabled)
 
             Section {
                 if service.configuration.rules.isEmpty {
@@ -78,6 +79,7 @@ struct AutoInputSourceSettings: View {
                     showingRulePicker = true
                 }
             }
+            .disabled(!enabled)
 
             Section {
                 if service.configuration.excludedBundleIDs.isEmpty {
@@ -107,6 +109,7 @@ struct AutoInputSourceSettings: View {
                     showingExclusionPicker = true
                 }
             }
+            .disabled(!enabled)
 
             Section {
                 LabeledContent(strings.fileTitle) {
@@ -335,8 +338,9 @@ struct AutoInputSourceSettings: View {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try service.exportData().write(to: url, options: .atomic)
-            fileMessage = nil
+            fileMessage = "\(strings.exportJSON): \(url.lastPathComponent)"
             fileMessageIsError = false
+            QuickToolHUD.show(icon: "checkmark.circle.fill", message: url.lastPathComponent)
         } catch {
             fileMessage = strings.exportFailed
             fileMessageIsError = true

@@ -1766,7 +1766,20 @@ final class ScreenshotEditorController: NSObject, NSWindowDelegate {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
         let key = Int(event.keyCode)
         if model.outputBlocked {
-            if key == kVK_Escape { cancelRefresh() }
+            switch key {
+            case kVK_Escape:
+                cancelRefresh()
+            case kVK_LeftArrow where !model.review.remaining.isEmpty:
+                model.nudgeReview(-1, 0)
+            case kVK_RightArrow where !model.review.remaining.isEmpty:
+                model.nudgeReview(1, 0)
+            case kVK_UpArrow where !model.review.remaining.isEmpty:
+                model.nudgeReview(0, -1)
+            case kVK_DownArrow where !model.review.remaining.isEmpty:
+                model.nudgeReview(0, 1)
+            default:
+                break
+            }
             return true
         }
         let bindings = ScreenshotLocalShortcut.Bindings(

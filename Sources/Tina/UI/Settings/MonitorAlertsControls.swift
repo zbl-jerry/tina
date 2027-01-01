@@ -100,10 +100,17 @@ struct MonitorAlertsControls: View {
             }
             .disabled(!repeatSettingApplies)
             if notificationsDenied, anyAlertEnabled {
-                Text(text.notificationsDenied)
-                    .font(.caption)
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 8) {
+                    Text(text.notificationsDenied)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Button(l10n.s.permissionOpenSettings) {
+                        openNotificationSettings()
+                    }
+                    .controlSize(.small)
+                }
             }
             Text(text.caption)
                 .font(.caption)
@@ -199,15 +206,27 @@ struct MonitorAlertsControls: View {
             // for the app; without this line that state is invisible (the
             // user just never hears anything).
             if notificationsDenied, anyAlertEnabled {
-                Text(text.notificationsDenied)
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(text.notificationsDenied)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(l10n.s.permissionOpenSettings) {
+                        openNotificationSettings()
+                    }
+                    .controlSize(.mini)
+                }
             }
         }
         .toggleStyle(.checkbox)
         .controlSize(.small)
         .font(.system(size: 10.5))
+    }
+
+    private func openNotificationSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
+            NSWorkspace.shared.open(url)
+        }
     }
 
     private var anyAlertEnabled: Bool {

@@ -160,7 +160,7 @@ struct QuickLauncherView: View {
                         }
                         .buttonStyle(.plain)
                         .help(l10n.s.launcherEditHint)
-                        .accessibilityLabel(l10n.s.menuSettings)
+                        .accessibilityLabel(l10n.s.menuEdit)
                     }
                 }
             }

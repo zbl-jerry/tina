@@ -494,10 +494,26 @@ struct SettingsView: View {
 
     @ViewBuilder
     private func searchResultRows(_ searchResults: SearchResultsSnapshot) -> some View {
-        ForEach(searchResults.groups, id: \.parentSuggestion.id) { group in
-            searchPageRow(group, searchResults: searchResults)
-            ForEach(group.suggestions) { suggestion in
-                searchSuggestionRow(suggestion, searchResults: searchResults)
+        if searchResults.groups.isEmpty {
+            VStack(spacing: 8) {
+                Text(l10n.s.homebrewSearchEmpty)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                Button(l10n.s.shortcutClear) {
+                    searchQuery = ""
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 20)
+        } else {
+            ForEach(searchResults.groups, id: \.parentSuggestion.id) { group in
+                searchPageRow(group, searchResults: searchResults)
+                ForEach(group.suggestions) { suggestion in
+                    searchSuggestionRow(suggestion, searchResults: searchResults)
+                }
             }
         }
     }
