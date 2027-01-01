@@ -11,6 +11,20 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.26.6] - 2027-01-01
+
+### Changed
+- Destructive confirmation dialogs across Launchpad, Command Bar, Dynamic Island, Recent Captures and Live Captions no longer bind Return to the destructive action, and irreversible bulk or remote deletions now ask for confirmation first.
+- Verification Code backup export now warns that the JSON file contains unencrypted secrets before saving and offers Show in Finder after export.
+- macOS Settings Snapshot now displays localized setting names and previews changed values and Dock/Finder restarts before applying; Hosts Profiles now asks how to handle unsaved drafts before toggling a profile switch.
+- Screenshot redaction review now explains why export is paused, uses labeled controls and supports arrow keys for nudging covers; Dynamic Island AI Agents no longer exposes raw Claude email addresses in the header.
+- Improved keyboard navigation, VoiceOver labels, Reduce Motion support, font legibility and empty states across Settings, the menu bar panel, Dynamic Island, Switcher, Launchpad and HUDs.
+
+### Fixed
+- Fixed wrong or mismatched labels across Menu Bar Organizer, Typing Sounds, Usage Statistics, Radial Menu, Window Layout, Clipboard, Homebrew, Developer Storage, Night Warmth and Quick Toggles.
+- Fixed panel utility reset omitting Verification Codes, Typing Sounds showing an accessibility warning while disabled, System CPU/memory breakdowns getting stuck on Measuring, duplicate macOS shortcut conflict messages, silent export/discovery actions and accidental single-click display power-off.
+- Fixed Window Pinning settings layout, checkbox switches inside Settings cards, Window Layout settings buttons snapping the Settings window itself, nested Scratchpad tab close buttons and partial-permission guides dismissing too early.
+
 ## [3.26.5] - 2027-01-01
 
 ### Added
