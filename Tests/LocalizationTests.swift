@@ -367,7 +367,15 @@ enum LocalizationTests {
         let diskEnglish = diskPickerText(.enUS)
         suite.expect(diskEnglish == ["Disk display", "Used percentage", "Available space", "Used space"],
                      "disk picker uses a dedicated label and complete option names")
+        suite.expect(SettingsNavigationStrings.localized(.zhHans).clearSearch == "清空搜索"
+                     && FeatureStrings.killProcess(.zhHans).clearFilter == "清除筛选"
+                     && Strings.zhHans.shortcutClear == "移除快捷键",
+                     "Simplified Chinese distinguishes clearing queries from removing shortcuts")
         for (language, strings) in languages {
+            let search = SettingsNavigationStrings.localized(language).clearSearch
+            let filter = FeatureStrings.killProcess(language).clearFilter
+            suite.expect(Set([search, filter, strings.shortcutClear]).count == 3,
+                         "Search, filter and shortcut actions have distinct titles in \(language.rawValue)")
             if language != .cs {
                 suite.expect(Strings.editMenuTitle(language) == strings.menuEdit,
                              "The Edit menu keeps its existing label in \(language.rawValue)")

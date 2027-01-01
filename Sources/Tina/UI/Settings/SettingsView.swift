@@ -500,7 +500,7 @@ struct SettingsView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
-                Button(l10n.s.shortcutClear) {
+                Button(SettingsNavigationStrings.localized(l10n.language).clearSearch) {
                     searchQuery = ""
                 }
                 .buttonStyle(.bordered)

@@ -6,7 +6,6 @@ import Foundation
 /// Runs the System section's production breakdown refresh with a counting
 /// process sampler and queues that run their work at once.
 enum SystemSectionBreakdownTests {
-    enum BreakdownKind { case cpu, gpu }
     enum Queue {
         enum QoS { case utility }
         static let main = Worker()
@@ -41,6 +40,7 @@ enum SystemSectionBreakdownTests {
     }
 
     static func run(_ suite: TestSuite) {
+        checkEmptyProcessText(suite)
         defer {
             ProcessUsageService.shared.calls = []
             ProcessUsageService.shared.rows = ["app"]
@@ -70,5 +70,27 @@ enum SystemSectionBreakdownTests {
         section.toggleCPUApps()
         suite.expect(section.cpuAppsExpanded && section.breakdownRows.isEmpty,
                      "reopening the folded CPU apps list never shows rows kept while it was folded")
+    }
+
+    private static func checkEmptyProcessText(_ suite: TestSuite) {
+        for language in AppLanguage.allCases {
+            let strings = Strings.localized(language)
+            for kind in [BreakdownKind.cpu, .gpu, .memory, .network, .energy] {
+                suite.expect(kind.emptyProcessText(isLoading: true, language: language) == strings.breakdownMeasuring,
+                             "\(language) \(kind) shows measuring while sampling")
+            }
+            suite.expect(BreakdownKind.network.emptyProcessText(isLoading: false, language: language) == strings.networkAppsIdle,
+                         "\(language) preserves network inactivity")
+            suite.expect(BreakdownKind.energy.emptyProcessText(isLoading: false, language: language) == strings.energyAppsIdle,
+                         "\(language) preserves energy inactivity")
+            for kind in [BreakdownKind.cpu, .gpu, .memory] {
+                let text = kind.emptyProcessText(isLoading: false, language: language)
+                suite.expect(!text.isEmpty && ![strings.breakdownMeasuring, strings.energyAppsIdle, strings.networkAppsIdle].contains(text),
+                             "\(language) \(kind) reports missing process data after sampling")
+                if language == .zhHans {
+                    suite.expect(text == "暂无进程数据", "\(kind) shows the Simplified Chinese empty state")
+                }
+            }
+        }
     }
 }

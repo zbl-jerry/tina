@@ -48,6 +48,12 @@ enum MacSettingsSupportTests {
                      && MacSetting.keyboardRepeatRate.domain == kCFPreferencesAnyApplication as String
                      && MacSetting.finderShowExtensions.domain == kCFPreferencesAnyApplication as String,
                      "settings read their own domains")
+        for language in AppLanguage.allCases {
+            let message = MacSettingsStrings.noChanges(language: language)
+            suite.expect(!message.isEmpty && message != FeatureStrings.macSettings(language).caption
+                         && (language == .enUS || message != MacSettingsStrings.noChanges(language: .enUS)),
+                         "matching snapshots have a localized message distinct from permissions in \(language)")
+        }
         transaction(suite)
     }
 
@@ -68,6 +74,21 @@ enum MacSettingsSupportTests {
             MacSetting.finderShowHidden.rawValue: .bool(false),
             MacSetting.keyboardRepeatRate.rawValue: .number(3),
         ])
+        let current = [MacSetting.dockAutoHide.rawValue: MacSettingValue.bool(true),
+                       MacSetting.finderShowHidden.rawValue: .bool(false)]
+        let matching = MacSettingsProfile(name: "Same", values: current)
+        let unchanged = MacSettingsSupport.ApplyPreview(matching, current: current)
+        suite.expect(!unchanged.canApply && unchanged.changed.isEmpty,
+                     "a matching snapshot offers only dismissal")
+        let noop = MacSettingsSupport.apply(matching, read: { raw[$0] }, write: write)
+        suite.expect(noop.succeeded && writes.isEmpty && noop.undo.isEmpty && noop.changed.isEmpty
+                     && MacSettingsSupport.components(for: noop.changed).isEmpty,
+                     "matching live preferences cause no writes, undo entries or restarts")
+
+        let preview = MacSettingsSupport.ApplyPreview(profile, current: current)
+        suite.expect(preview.canApply && preview.changed == [.dockAutoHide, .dockOrientation, .keyboardRepeatRate]
+                     && MacSettingsSupport.components(for: preview.changed) == [.dock],
+                     "confirmation includes differing and missing values and excludes the unchanged Finder setting")
         blocked = [.keyboardRepeatRate]
         let apply = MacSettingsSupport.apply(profile, read: { raw[$0] }, write: write)
         suite.expect(!apply.succeeded && apply.changed == [.dockAutoHide, .dockOrientation]

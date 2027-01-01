@@ -3,20 +3,6 @@
 
 import SwiftUI
 
-/// Which per-app breakdown is expanded in the System section.
-enum BreakdownKind {
-    case cpu, gpu, memory, energy, network
-
-    func processRefreshInterval(configuredMonitorInterval: Int) -> TimeInterval {
-        switch self {
-        case .cpu, .gpu, .energy:
-            return TimeInterval(Defaults.sanitizedMonitorInterval(configuredMonitorInterval))
-        case .memory, .network:
-            return 4
-        }
-    }
-}
-
 /// The "System" section of the panel: component temperatures, hardware usage
 /// and memory pressure, only the readings that matter, presented cleanly.
 /// Tapping CPU, GPU or Memory expands the top consumers of that resource;
@@ -272,7 +258,7 @@ struct SystemSection: View {
         if expanded == kind {
             VStack(alignment: .leading, spacing: 4) {
                 if breakdownRows.isEmpty {
-                    Text(breakdownIsLoading ? l10n.s.breakdownMeasuring : emptyBreakdownText(for: kind))
+                    Text(kind.emptyProcessText(isLoading: breakdownIsLoading, language: l10n.language))
                         .font(.system(size: 10.5))
                         .foregroundStyle(.tertiary)
                         .padding(.leading, 38)
@@ -286,10 +272,6 @@ struct SystemSection: View {
                 }
             }
         }
-    }
-
-    private func emptyBreakdownText(for kind: BreakdownKind) -> String {
-        l10n.s.energyAppsIdle
     }
 
     private func breakdownValue(_ row: ProcessUsage, for kind: BreakdownKind) -> String {

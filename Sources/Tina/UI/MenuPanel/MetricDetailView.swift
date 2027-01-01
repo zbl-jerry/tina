@@ -171,8 +171,8 @@ struct MetricDetailView: View {
             if kind == .network {
                 speedTestCard
             }
-            if kind.processKind != nil {
-                processCard
+            if let processKind = kind.processKind {
+                processCard(for: processKind)
             }
         }
         .onAppear {
@@ -347,7 +347,7 @@ struct MetricDetailView: View {
         .panelCard()
     }
 
-    private var processCard: some View {
+    private func processCard(for processKind: BreakdownKind) -> some View {
         VStack(alignment: .leading, spacing: 7) {
             HStack(spacing: 6) {
                 Text(processTitle)
@@ -357,7 +357,7 @@ struct MetricDetailView: View {
                 ActivityMonitorButton()
             }
             if processRows.isEmpty {
-                Text(processRowsLoading ? l10n.s.breakdownMeasuring : emptyProcessText)
+                Text(processKind.emptyProcessText(isLoading: processRowsLoading, language: l10n.language))
                     .font(.system(size: 10.5))
                     .foregroundStyle(.tertiary)
             } else {
@@ -576,14 +576,6 @@ struct MetricDetailView: View {
             return PanelMetricColor.orange(for: colorScheme)
         case .fan, .connectedDevices:
             return PanelMetricColor.cyan(for: colorScheme)
-        }
-    }
-
-    private var emptyProcessText: String {
-        switch kind {
-        case .power: return l10n.s.energyAppsIdle
-        case .network: return l10n.s.networkAppsIdle
-        default: return l10n.s.breakdownMeasuring
         }
     }
 

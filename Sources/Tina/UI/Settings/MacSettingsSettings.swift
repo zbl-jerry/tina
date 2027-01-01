@@ -12,7 +12,7 @@ struct MacSettingsSettings: View {
     @State private var current: [String: MacSettingValue] = [:]
     @State private var name = ""
     @State private var errorText: String?
-    @State private var pendingApply: MacSettingsProfile?
+    @State private var pendingApply: MacSettingsSupport.ApplyPreview?
     @State private var pendingDelete: MacSettingsProfile?
 
     private var text: MacSettingsStrings { FeatureStrings.macSettings(l10n.language) }
@@ -81,25 +81,23 @@ struct MacSettingsSettings: View {
         .formStyle(.grouped)
         .onAppear(perform: refresh)
         .alert(
-            pendingApply.map { "\(text.apply): \($0.name)" } ?? text.apply,
+            pendingApply.map { $0.canApply ? "\(text.apply): \($0.profile.name)" : $0.profile.name } ?? text.apply,
             isPresented: Binding(get: { pendingApply != nil },
-                                 set: { if !$0 { pendingApply = nil } })
-        ) {
-            Button(l10n.s.uninstallerCancel, role: .cancel) { pendingApply = nil }
-            Button(text.apply) {
-                if let profile = pendingApply {
-                    errorText = nil
-                    if !store.apply(profile) {
-                        errorText = text.failed
-                    }
+                                 set: { if !$0 { pendingApply = nil } }),
+            presenting: pendingApply
+        ) { preview in
+            if preview.canApply {
+                Button(l10n.s.uninstallerCancel, role: .cancel) { pendingApply = nil }
+                Button(text.apply) {
+                    errorText = store.apply(preview.profile) ? nil : text.failed
                     refresh()
+                    pendingApply = nil
                 }
-                pendingApply = nil
+            } else {
+                Button(l10n.s.menuClose, role: .cancel) { pendingApply = nil }
             }
-        } message: {
-            if let profile = pendingApply {
-                Text(applyPreviewMessage(for: profile))
-            }
+        } message: { preview in
+            Text(applyPreviewMessage(for: preview))
         }
         .confirmationDialog(
             pendingDelete?.name ?? l10n.s.actionRemove,
@@ -135,7 +133,7 @@ struct MacSettingsSettings: View {
                     Spacer()
                     Button(text.apply) {
                         refresh()
-                        pendingApply = profile
+                        pendingApply = MacSettingsSupport.ApplyPreview(profile, current: current)
                     }
                     Button(role: .destructive) {
                         pendingDelete = profile
@@ -166,20 +164,16 @@ struct MacSettingsSettings: View {
         }
     }
 
-    private func applyPreviewMessage(for profile: MacSettingsProfile) -> String {
-        let changed = MacSetting.allCases.filter { setting in
-            guard let wanted = profile.values[setting.rawValue] else { return false }
-            return current[setting.rawValue] != wanted
+    private func applyPreviewMessage(for preview: MacSettingsSupport.ApplyPreview) -> String {
+        guard preview.canApply else {
+            return MacSettingsStrings.noChanges(language: l10n.language)
         }
-        guard !changed.isEmpty else {
-            return text.caption
-        }
-        let lines = changed.map { setting in
+        let lines = preview.changed.map { setting in
             let from = displayValue(current[setting.rawValue])
-            let to = displayValue(profile.values[setting.rawValue])
+            let to = displayValue(preview.profile.values[setting.rawValue])
             return "• \(displayName(for: setting)): \(from) → \(to)"
         }
-        let components = MacSettingsSupport.components(for: changed)
+        let components = MacSettingsSupport.components(for: preview.changed)
         var summary = lines.joined(separator: "\n")
         if !components.isEmpty {
             let names = [

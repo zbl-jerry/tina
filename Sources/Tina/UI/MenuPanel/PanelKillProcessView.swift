@@ -138,7 +138,7 @@ struct PanelKillProcessView: View {
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(.secondary)
             if !service.query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                Button(l10n.s.shortcutClear) {
+                Button(strings.clearFilter) {
                     service.query = ""
                 }
                 .buttonStyle(.bordered)

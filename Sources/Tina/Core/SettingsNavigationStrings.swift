@@ -8,6 +8,7 @@ struct SettingsNavigationStrings {
     /// The names macOS gives its own sidebar command in each language.
     let showSidebar: String
     let hideSidebar: String
+    let clearSearch: String
     let sectionPinned: String
     let sectionWorkspace: String
     let sectionPreferences: String
@@ -37,6 +38,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "Go", back: "Back", forward: "Forward",
                 showSidebar: "Show Sidebar", hideSidebar: "Hide Sidebar",
+                clearSearch: "Clear Search",
                 sectionPinned: "Pinned", sectionWorkspace: "Workspace", sectionPreferences: "Preferences",
                 workspaceTitle: "Management Tools",
                 workspaceDescription: "Open installed editors, lists and system managers. Pin frequent tools to the sidebar.",
@@ -56,6 +58,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "Ga", back: "Vorige", forward: "Volgende",
                 showSidebar: "Toon navigatiekolom", hideSidebar: "Verberg navigatiekolom",
+                clearSearch: "Zoekopdracht wissen",
                 sectionPinned: "Vastgezet", sectionWorkspace: "Werkruimte", sectionPreferences: "Voorkeuren",
                 workspaceTitle: "Beheertools",
                 workspaceDescription: "Open geïnstalleerde editors, lijsten en systeembeheer. Zet veelgebruikte tools vast in de navigatiekolom.",
@@ -75,6 +78,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "Ir", back: "Voltar", forward: "Avançar",
                 showSidebar: "Mostrar Barra Lateral", hideSidebar: "Ocultar Barra Lateral",
+                clearSearch: "Limpar busca",
                 sectionPinned: "Fixados", sectionWorkspace: "Espaço de Trabalho", sectionPreferences: "Preferências",
                 workspaceTitle: "Ferramentas de Gestão",
                 workspaceDescription: "Abra editores, listas e gerenciadores instalados. Fixe as ferramentas mais usadas na barra lateral.",
@@ -94,6 +98,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "Git", back: "Geri", forward: "İleri",
                 showSidebar: "Kenar Çubuğunu Göster", hideSidebar: "Kenar Çubuğunu Gizle",
+                clearSearch: "Aramayı temizle",
                 sectionPinned: "Sabitlenenler", sectionWorkspace: "Çalışma Alanı", sectionPreferences: "Tercihler",
                 workspaceTitle: "Yönetim Araçları",
                 workspaceDescription: "Yüklü düzenleyicileri, listeleri ve sistem yöneticilerini açın. Sık kullanılanları kenar çubuğuna sabitleyin.",
@@ -113,6 +118,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "Переход", back: "Назад", forward: "Вперёд",
                 showSidebar: "Показать боковое меню", hideSidebar: "Скрыть боковое меню",
+                clearSearch: "Очистить поиск",
                 sectionPinned: "Закреплённые", sectionWorkspace: "Рабочая область", sectionPreferences: "Параметры",
                 workspaceTitle: "Инструменты управления",
                 workspaceDescription: "Установленные редакторы, списки и системные утилиты. Закрепляйте частые инструменты в боковом меню.",
@@ -132,6 +138,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "Ir", back: "Atrás", forward: "Adelante",
                 showSidebar: "Mostrar barra lateral", hideSidebar: "Ocultar barra lateral",
+                clearSearch: "Borrar búsqueda",
                 sectionPinned: "Fijados", sectionWorkspace: "Espacio de trabajo", sectionPreferences: "Preferencias",
                 workspaceTitle: "Herramientas de gestión",
                 workspaceDescription: "Abre editores, listas y gestores instalados. Fija las herramientas frecuentes en la barra lateral.",
@@ -151,6 +158,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "Ves‑hi", back: "Enrere", forward: "Endavant",
                 showSidebar: "Mostra la barra lateral", hideSidebar: "Oculta la barra lateral",
+                clearSearch: "Esborra la cerca",
                 sectionPinned: "Fixats", sectionWorkspace: "Espai de treball", sectionPreferences: "Preferències",
                 workspaceTitle: "Eines de gestió",
                 workspaceDescription: "Obre editors, llistes i gestors instal·lats. Fixa les eines freqüents a la barra lateral.",
@@ -170,6 +178,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "Prejsť", back: "Späť", forward: "Vpred",
                 showSidebar: "Zobraziť postranný panel", hideSidebar: "Skryť postranný panel",
+                clearSearch: "Vymazať vyhľadávanie",
                 sectionPinned: "Pripnuté", sectionWorkspace: "Pracovná plocha", sectionPreferences: "Predvoľby",
                 workspaceTitle: "Nástroje na správu",
                 workspaceDescription: "Otvorte nainštalované editory, zoznamy a správcov systému. Časté nástroje pripnite do panela.",
@@ -189,6 +198,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "Přejít", back: "Zpět", forward: "Vpřed",
                 showSidebar: "Zobrazit boční panel", hideSidebar: "Skrýt boční panel",
+                clearSearch: "Vymazat hledání",
                 sectionPinned: "Připnuté", sectionWorkspace: "Pracovní plocha", sectionPreferences: "Předvolby",
                 workspaceTitle: "Nástroje pro správu",
                 workspaceDescription: "Otevřete nainstalované editory, seznamy a správce systému. Časté nástroje připněte do panelu.",
@@ -208,6 +218,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "Gehe zu", back: "Zurück", forward: "Vorwärts",
                 showSidebar: "Seitenleiste einblenden", hideSidebar: "Seitenleiste ausblenden",
+                clearSearch: "Suche löschen",
                 sectionPinned: "Angeheftet", sectionWorkspace: "Arbeitsbereich", sectionPreferences: "Einstellungen",
                 workspaceTitle: "Verwaltungstools",
                 workspaceDescription: "Installierte Editoren, Listen und Systemmanager öffnen. Häufige Tools in der Seitenleiste anheften.",
@@ -227,6 +238,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "Aller", back: "Précédent", forward: "Suivant",
                 showSidebar: "Afficher la barre latérale", hideSidebar: "Masquer la barre latérale",
+                clearSearch: "Effacer la recherche",
                 sectionPinned: "Épinglés", sectionWorkspace: "Espace de travail", sectionPreferences: "Préférences",
                 workspaceTitle: "Outils de gestion",
                 workspaceDescription: "Ouvrez les éditeurs, listes et gestionnaires installés. Épinglez les outils fréquents dans la barre latérale.",
@@ -246,6 +258,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "Vai", back: "Indietro", forward: "Avanti",
                 showSidebar: "Mostra barra laterale", hideSidebar: "Nascondi barra laterale",
+                clearSearch: "Cancella ricerca",
                 sectionPinned: "Fissati", sectionWorkspace: "Area di lavoro", sectionPreferences: "Preferenze",
                 workspaceTitle: "Strumenti di gestione",
                 workspaceDescription: "Apri editor, elenchi e gestori di sistema installati. Fissa gli strumenti frequenti nella barra laterale.",
@@ -265,6 +278,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "移動", back: "戻る", forward: "進む",
                 showSidebar: "サイドバーを表示", hideSidebar: "サイドバーを非表示",
+                clearSearch: "検索をクリア",
                 sectionPinned: "ピン留め", sectionWorkspace: "ワークスペース", sectionPreferences: "環境設定",
                 workspaceTitle: "管理ツール",
                 workspaceDescription: "インストール済みのエディタや一覧、システム管理を開きます。よく使うツールはサイドバーにピン留めできます。",
@@ -284,6 +298,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "이동", back: "뒤로", forward: "앞으로",
                 showSidebar: "사이드바 보기", hideSidebar: "사이드바 가리기",
+                clearSearch: "검색어 지우기",
                 sectionPinned: "고정됨", sectionWorkspace: "작업 공간", sectionPreferences: "환경설정",
                 workspaceTitle: "관리 도구",
                 workspaceDescription: "설치된 편집기, 목록 및 시스템 관리 도구를 엽니다. 자주 쓰는 도구는 사이드바에 고정하세요.",
@@ -303,6 +318,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "Перейти", back: "Назад", forward: "Уперед",
                 showSidebar: "Показати бічну панель", hideSidebar: "Сховати бічну панель",
+                clearSearch: "Очистити пошук",
                 sectionPinned: "Закріплені", sectionWorkspace: "Робоча область", sectionPreferences: "Налаштування",
                 workspaceTitle: "Інструменти керування",
                 workspaceDescription: "Установлені редактори, списки й системні менеджери. Закріплюйте часті інструменти на бічній панелі.",
@@ -322,6 +338,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "前往", back: "后退", forward: "前进",
                 showSidebar: "显示边栏", hideSidebar: "隐藏边栏",
+                clearSearch: "清空搜索",
                 sectionPinned: "已固定", sectionWorkspace: "工作台", sectionPreferences: "偏好设置",
                 workspaceTitle: "管理工具",
                 workspaceDescription: "集中打开已安装的编辑、列表与系统管理工具，点按图钉可将常用项固定到侧栏。",
@@ -341,6 +358,7 @@ struct SettingsNavigationStrings {
             return Self(
                 go: "前往", back: "上一頁", forward: "下一頁",
                 showSidebar: "顯示側邊欄", hideSidebar: "隱藏側邊欄",
+                clearSearch: "清除搜尋",
                 sectionPinned: "已釘選", sectionWorkspace: "工作台", sectionPreferences: "偏好設定",
                 workspaceTitle: "管理工具",
                 workspaceDescription: "集中開啟已安裝的編輯、清單與系統管理工具，點按圖釘可將常用項目釘選至側邊欄。",

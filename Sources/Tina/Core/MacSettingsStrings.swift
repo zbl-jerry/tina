@@ -230,6 +230,28 @@ extension MacSettingsStrings {
         failed: "Деякі значення не вдалося записати."
     )
 
+    static func noChanges(language: AppLanguage) -> String {
+        switch language {
+        case .enUS: return "This Mac’s settings already match the snapshot. There are no changes to apply."
+        case .nl: return "De instellingen op deze Mac komen al overeen met de momentopname. Er zijn geen wijzigingen om toe te passen."
+        case .ptBR: return "As configurações deste Mac já correspondem ao instantâneo. Não há alterações para aplicar."
+        case .tr: return "Bu Mac’in ayarları anlık görüntüyle zaten aynı. Uygulanacak değişiklik yok."
+        case .ru: return "Настройки этого Mac уже совпадают со снимком. Применять изменения не нужно."
+        case .es: return "Los ajustes de este Mac ya coinciden con la instantánea. No hay cambios que aplicar."
+        case .sk: return "Nastavenia tohto Macu sa už zhodujú so snímkou. Nie je potrebné použiť žiadne zmeny."
+        case .cs: return "Nastavení tohoto Macu se už shodují se snímkem. Není třeba použít žádné změny."
+        case .de: return "Die Einstellungen dieses Mac stimmen bereits mit dem Snapshot überein. Es gibt keine Änderungen anzuwenden."
+        case .fr: return "Les réglages de ce Mac correspondent déjà à l’instantané. Aucune modification à appliquer."
+        case .it: return "Le impostazioni di questo Mac corrispondono già all’istantanea. Non ci sono modifiche da applicare."
+        case .ja: return "このMacの設定はすでにスナップショットと一致しています。適用する変更はありません。"
+        case .ko: return "이 Mac의 설정이 이미 스냅샷과 일치합니다. 적용할 변경 사항이 없습니다."
+        case .uk: return "Налаштування цього Mac уже збігаються зі знімком. Застосовувати зміни не потрібно."
+        case .zhHans: return "这台 Mac 的设置已与快照一致，无需应用更改。"
+        case .zhTW, .zhHK: return "這台 Mac 的設定已與快照一致，無需套用變更。"
+        case .ca: return "La configuració d’aquest Mac ja coincideix amb la instantània. No hi ha canvis per aplicar."
+        }
+    }
+
     static func boolLabel(_ enabled: Bool, language: AppLanguage) -> String {
         switch language {
         case .zhHans: return enabled ? "开启" : "关闭"

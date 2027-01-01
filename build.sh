@@ -547,6 +547,7 @@ if (( TEST )); then
         Sources/Tina/Core/Localizations/Strings+*.swift
         Sources/Tina/Core/FeatureStrings.swift
         Sources/Tina/Core/KillProcessStrings.swift
+        Sources/Tina/Core/ProcessBreakdown.swift
         Sources/Tina/Core/PortManagerStrings.swift
         Sources/Tina/Core/HostsProfilesStrings.swift
         Sources/Tina/Core/AutoInputSourceStrings.swift

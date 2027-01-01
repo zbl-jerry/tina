@@ -116,6 +116,20 @@ struct MacSettingsProfile: Codable, Equatable, Identifiable {
 }
 
 enum MacSettingsSupport {
+    struct ApplyPreview {
+        let profile: MacSettingsProfile
+        let changed: [MacSetting]
+        var canApply: Bool { !changed.isEmpty }
+
+        init(_ profile: MacSettingsProfile, current: [String: MacSettingValue]) {
+            self.profile = profile
+            changed = MacSetting.allCases.filter { setting in
+                guard let wanted = profile.values[setting.rawValue] else { return false }
+                return current[setting.rawValue] != wanted
+            }
+        }
+    }
+
     /// A single application only journals touched keys. An entry with no
     /// previous value means Undo removes the key from this exact domain.
     struct UndoEntry {
