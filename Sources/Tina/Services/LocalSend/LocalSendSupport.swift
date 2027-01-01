@@ -8,6 +8,115 @@ import Security
 
 enum LocalSendSupport {
     static let previewLimit = 16 * 1024
+    static let maxFileCount = 10_000
+    static let prepareBodyLimit: Int64 = 4 * 1024 * 1024
+
+    static func isIgnoredSystemFile(_ name: String) -> Bool {
+        name == ".DS_Store" || name == ".localized" || name.hasPrefix("._")
+    }
+
+    static func parseHashtag(_ raw: String) -> UInt8? {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.hasPrefix("#") else { return nil }
+        let suffix = trimmed.dropFirst()
+        guard let octet = UInt8(suffix), String(octet) == suffix else { return nil }
+        return octet
+    }
+
+    static func localHashtag(from ips: [String]) -> String? {
+        for ip in ips where isLocalIP(ip) && !ip.hasPrefix("127.") {
+            if let last = ip.split(separator: ".").last { return "#\(last)" }
+        }
+        return nil
+    }
+
+    static func validManualInput(_ input: String, hasLocalIP: Bool) -> Bool {
+        if parseHashtag(input) != nil { return hasLocalIP }
+        return validHost(input)
+    }
+
+    static func resolveManualTargets(_ input: String, localIPs: [String]) -> [String] {
+        if let octet = parseHashtag(input) {
+            var seen = Set<String>()
+            var candidates: [String] = []
+            for ip in localIPs where isLocalIP(ip) && !ip.hasPrefix("127.") {
+                let parts = ip.split(separator: ".")
+                guard parts.count == 4 else { continue }
+                let target = "\(parts[0]).\(parts[1]).\(parts[2]).\(octet)"
+                if target != ip, isLocalIP(target), seen.insert(target).inserted {
+                    candidates.append(target)
+                }
+            }
+            return candidates
+        }
+        return resolveLocalHost(input).map { [$0] } ?? []
+    }
+
+    static func activeIPv4Addresses() -> [String] {
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let head else { return [] }
+        defer { freeifaddrs(head) }
+        var seen = Set<String>()
+        var result: [String] = []
+        let required = UInt32(IFF_UP | IFF_RUNNING)
+        var buffer = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+        for node in sequence(first: head, next: { $0.pointee.ifa_next }) {
+            let item = node.pointee
+            guard item.ifa_flags & required == required,
+                  item.ifa_flags & UInt32(IFF_LOOPBACK | IFF_POINTOPOINT) == 0,
+                  let addr = item.ifa_addr, addr.pointee.sa_family == AF_INET else { continue }
+            var sin = addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
+            guard inet_ntop(AF_INET, &sin, &buffer, socklen_t(INET_ADDRSTRLEN)) != nil else { continue }
+            let ip = String(cString: buffer)
+            if isLocalIP(ip) && !ip.hasPrefix("169.254.") && seen.insert(ip).inserted {
+                result.append(ip)
+            }
+        }
+        return result
+    }
+
+    static func isVPNActive() -> Bool {
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let head else { return false }
+        defer { freeifaddrs(head) }
+        let required = UInt32(IFF_UP | IFF_RUNNING)
+        var buffer = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+        for node in sequence(first: head, next: { $0.pointee.ifa_next }) {
+            let item = node.pointee
+            guard item.ifa_flags & required == required, let addr = item.ifa_addr else { continue }
+            let name = String(cString: item.ifa_name)
+            guard name.hasPrefix("utun") || name.hasPrefix("ppp") || name.hasPrefix("ipsec") else { continue }
+            if addr.pointee.sa_family == AF_INET {
+                var sin = addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
+                if inet_ntop(AF_INET, &sin, &buffer, socklen_t(INET_ADDRSTRLEN)) != nil {
+                    let ip = String(cString: buffer)
+                    if !ip.hasPrefix("169.254.") && !ip.hasPrefix("127.") { return true }
+                }
+            }
+        }
+        return false
+    }
+
+    static func formatISO8601(_ ts: timespec) -> String? {
+        guard ts.tv_sec > 0 else { return nil }
+        let date = Date(timeIntervalSince1970: Double(ts.tv_sec) + Double(ts.tv_nsec) / 1_000_000_000.0)
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.string(from: date)
+    }
+
+    static func parseISO8601(_ value: String) -> timespec? {
+        let withFraction = ISO8601DateFormatter()
+        withFraction.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        let standard = ISO8601DateFormatter()
+        standard.formatOptions = [.withInternetDateTime]
+        guard let date = withFraction.date(from: value) ?? standard.date(from: value) else { return nil }
+        let interval = date.timeIntervalSince1970
+        guard interval > 0, interval < 4_102_444_800 else { return nil }
+        let sec = Int(interval)
+        let nsec = Int((interval - Double(sec)) * 1_000_000_000.0)
+        return timespec(tv_sec: sec, tv_nsec: max(0, min(999_999_999, nsec)))
+    }
 
     static func sanitizedRelativePath(_ name: String) -> String? {
         let path = name.precomposedStringWithCanonicalMapping

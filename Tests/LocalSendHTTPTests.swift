@@ -88,7 +88,7 @@ func testLocalSendHTTP() throws {
     }
     try largePrepare.beginBody(prepareOk, limit: .max)
     var hugePrepare = Parser()
-    guard let prepareTooBig = try hugePrepare.readHead(request("Content-Length: 1048577\r\n", route: "prepare-upload")) else {
+    guard let prepareTooBig = try hugePrepare.readHead(request("Content-Length: 4194305\r\n", route: "prepare-upload")) else {
         throw Failure(line: #line)
     }
     try reject { try hugePrepare.beginBody(prepareTooBig, limit: .max) }

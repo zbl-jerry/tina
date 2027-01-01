@@ -61,12 +61,28 @@ func testLocalSendSupport() throws {
     let salt = { (data: Data) in (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["salt"] as? String }
     try checkLocalSend(salt(encoded) != nil && salt(other) != salt(encoded))
 
+    try checkLocalSend(LocalSendSupport.parseHashtag("#123") == 123
+                       && LocalSendSupport.parseHashtag("#0") == 0
+                       && LocalSendSupport.parseHashtag("#256") == nil
+                       && LocalSendSupport.parseHashtag("123") == nil)
+    try checkLocalSend(LocalSendSupport.localHashtag(from: ["127.0.0.1", "192.168.1.42"]) == "#42")
+    try checkLocalSend(LocalSendSupport.validManualInput("#42", hasLocalIP: true)
+                       && !LocalSendSupport.validManualInput("#42", hasLocalIP: false))
+    try checkLocalSend(LocalSendSupport.resolveManualTargets("#99", localIPs: ["192.168.1.42", "10.0.0.5"])
+                       == ["192.168.1.99", "10.0.0.99"])
+    try checkLocalSend(LocalSendSupport.isIgnoredSystemFile(".DS_Store")
+                       && LocalSendSupport.isIgnoredSystemFile("._photo.jpg")
+                       && LocalSendSupport.isIgnoredSystemFile(".localized")
+                       && !LocalSendSupport.isIgnoredSystemFile("photo.jpg"))
+
     let text = String(repeating: "é", count: 8192)
     for value in [text, text + "x"] {
         let plan = try LocalSendOutgoingFile.prepare(.text(value), cancelled: { false }, progress: { _ in })
         try checkLocalSend(plan.count == 1 && plan[0].url == nil && plan[0].data == Data(value.utf8))
         let dto = plan[0].dto
-        try checkLocalSend(dto.fileName == dto.id + ".txt" && dto.size == value.utf8.count && dto.sha256?.count == 64)
+        try checkLocalSend(dto.fileName == dto.id + ".txt" && dto.size == value.utf8.count && dto.sha256 == nil)
+        let hashed = try LocalSendOutgoingFile.prepare(.text(value), includeChecksum: true, cancelled: { false }, progress: { _ in })
+        try checkLocalSend(hashed[0].dto.sha256?.count == 64)
         try checkLocalSend(dto.preview == (value == text ? text : nil))
         try checkLocalSend(LocalSendSupport.message([dto.id: dto]) == dto.preview)
         try checkLocalSend(LocalSendSupport.message(["a": dto, "b": dto]) == nil)
@@ -92,6 +108,12 @@ private func testLocalSendDisk() throws {
     let bytes = Data("abc".utf8)
     let original = source.appendingPathComponent("a.txt")
     try bytes.write(to: original)
+    // System junk files inside directories must be skipped automatically.
+    try Data("junk".utf8).write(to: source.appendingPathComponent(".DS_Store"))
+    try Data("junk".utf8).write(to: source.appendingPathComponent("._a.txt"))
+    try Data("junk".utf8).write(to: source.appendingPathComponent(".localized"))
+    let expectedMTime = Date(timeIntervalSince1970: 1_700_000_000)
+    try manager.setAttributes([.modificationDate: expectedMTime], ofItemAtPath: original.path)
     try manager.createSymbolicLink(at: source.appendingPathComponent("loop"), withDestinationURL: root)
     let urls = [root.appendingPathComponent("Folder")]
     let dirSource = try LocalSendSource(urls[0])
@@ -99,16 +121,26 @@ private func testLocalSendDisk() throws {
     try checkLocalSend(dirSource.isDirectory && dirSource.size == 0)
     try checkLocalSend(!fileSource.isDirectory && fileSource.size == Int64(bytes.count))
     var progress = [Double]()
-    let plan = try LocalSendOutgoingFile.prepare(.bind(urls), cancelled: { false }, progress: { progress.append($0) })
-    try checkLocalSend(plan.count == 1 && progress.last == 1 && plan[0].url?.resolvingSymlinksInPath() == original.resolvingSymlinksInPath())
+    let defaultPlan = try LocalSendOutgoingFile.prepare(.bind(urls), cancelled: { false }, progress: { progress.append($0) })
+    try checkLocalSend(defaultPlan.count == 1 && progress.last == 1 && defaultPlan[0].dto.sha256 == nil
+                       && defaultPlan[0].dto.metadata?.modified != nil)
+    let plan = try LocalSendOutgoingFile.prepare(.bind(urls), includeChecksum: true, cancelled: { false }, progress: { _ in })
+    try checkLocalSend(plan.count == 1 && plan[0].url?.resolvingSymlinksInPath() == original.resolvingSymlinksInPath())
     let dto = plan[0].dto
     try checkLocalSend(dto.fileName == "Folder/sub/a.txt" && dto.fileType == "text/plain")
     try checkLocalSend(dto.sha256 == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad")
+    // Partial retry skips already-uploaded relative paths.
+    let secondFile = source.appendingPathComponent("b.txt")
+    try Data("def".utf8).write(to: secondFile)
+    let remainingPlan = try LocalSendOutgoingFile.prepare(.bind(urls), skipRelativePaths: ["Folder/sub/a.txt"],
+                                                          cancelled: { false }, progress: { _ in })
+    try checkLocalSend(remainingPlan.map(\.dto.fileName) == ["Folder/sub/b.txt"])
+    try manager.removeItem(at: secondFile)
     try expectLocalSendFailure(.cancelled) {
         _ = try LocalSendOutgoingFile.prepare(.bind(urls), cancelled: { true }, progress: { _ in })
     }
-    try expectLocalSendFailure(.invalid) {
-        _ = try LocalSendOutgoingFile.prepare(.bind(Array(repeating: original, count: 1001)),
+    try expectLocalSendFailure(.tooManyFiles) {
+        _ = try LocalSendOutgoingFile.prepare(.bind(Array(repeating: original, count: LocalSendSupport.maxFileCount + 1)),
                                               cancelled: { false }, progress: { _ in })
     }
     let selected = root.appendingPathComponent("selected.txt")
@@ -123,14 +155,14 @@ private func testLocalSendDisk() throws {
             _ = try LocalSendOutgoingFile.prepare(payload, cancelled: { false }, progress: { _ in })
         }
     }
-    let fresh = try LocalSendOutgoingFile.prepare(.bind([selected]), cancelled: { false }, progress: { _ in })
+    let fresh = try LocalSendOutgoingFile.prepare(.bind([selected]), includeChecksum: true, cancelled: { false }, progress: { _ in })
     try checkLocalSend(fresh.count == 1 && fresh[0].dto.sha256 != dto.sha256)
     let large = root.appendingPathComponent("large")
     try Data().write(to: large)
     let handle = try FileHandle(forWritingTo: large)
     try handle.truncate(atOffset: 64 * 1024 * 1024 + 1)
     try handle.close()
-    let big = try LocalSendOutgoingFile.prepare(.bind([large]), cancelled: { false }, progress: { _ in })
+    let big = try LocalSendOutgoingFile.prepare(.bind([large]), includeChecksum: true, cancelled: { false }, progress: { _ in })
     try checkLocalSend(big.first?.dto.size == 64 * 1024 * 1024 + 1 && big.first?.dto.sha256 == nil)
 
     func partials() throws -> [String] { try manager.contentsOfDirectory(atPath: root.path).filter { $0.hasSuffix(".partial") } }
@@ -143,6 +175,9 @@ private func testLocalSendDisk() throws {
         try writer.write(bytes.dropFirst())
         let saved = try writer.finish()
         try checkLocalSend(saved.lastPathComponent == "a (\(i)).txt" && (try Data(contentsOf: saved)) == bytes)
+        let attrs = try manager.attributesOfItem(atPath: saved.path)
+        let savedMTime = attrs[.modificationDate] as? Date
+        try checkLocalSend(savedMTime != nil && abs(savedMTime!.timeIntervalSince(expectedMTime)) < 2)
         try checkLocalSend(Data(contentsOf: original) == Data("existing".utf8))
     }
     let short = try LocalSendWriter(folder: root, file: dto)

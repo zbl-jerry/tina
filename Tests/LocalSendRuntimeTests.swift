@@ -90,10 +90,22 @@ func testLocalSendRuntime(_ suite: TestSuite) throws {
     let bytes = Data(repeating: 7, count: 128 * 1024)
     try bytes.write(to: source.appendingPathComponent("测试 🐾.bin"))
     try Data().write(to: source.appendingPathComponent("empty.txt"))
-    suite.expect(try send(.bind([source]), pin: "0123") == .finished, "trusted folder transfer completes")
+    for i in 1...4 {
+        try Data(repeating: UInt8(i), count: 8192).write(to: source.appendingPathComponent("concurrent-\(i).bin"))
+    }
+    suite.expect(try send(.bind([source]), pin: "0123") == .finished, "trusted concurrent folder transfer completes")
     suite.expect(queue.sync { prompts == 1 }, "trusted fingerprint skips the second confirmation")
     suite.expect(try Data(contentsOf: folder.appendingPathComponent("multi/测试 🐾.bin")) == bytes, "folder bytes intact")
     suite.expect(try Data(contentsOf: folder.appendingPathComponent("multi/empty.txt")).isEmpty, "empty file sent")
+    for i in 1...4 {
+        suite.expect(try Data(contentsOf: folder.appendingPathComponent("multi/concurrent-\(i).bin"))
+                     == Data(repeating: UInt8(i), count: 8192), "concurrent upload file \(i) intact")
+    }
+    // HTTPS trust record must NOT authorize plaintext HTTP.
+    let httpsTrust = LocalSendTrusted(fingerprint: peer.fingerprint, alias: "Sender", autoSave: true, httpIP: nil, transport: .https)
+    suite.expect(httpsTrust.accepts(peer.fingerprint, transport: .https, ip: "127.0.0.1")
+                 && !httpsTrust.accepts(peer.fingerprint, transport: .http, ip: "127.0.0.1"),
+                 "explicit HTTPS trust only authorizes HTTPS")
     guard let png = Data(base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="),
           let capture = LocalSendPayload.capture(png), case .screenshot(_, let name) = capture else {
         throw LocalSendFailure.invalid

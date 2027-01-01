@@ -134,7 +134,7 @@ struct LocalSendHTTPParser {
         let cap: Int64
         switch head.route {
         case "upload": cap = limit
-        case "prepare-upload": cap = min(limit, 1024 * 1024)
+        case "prepare-upload": cap = min(limit, LocalSendSupport.prepareBodyLimit)
         default: cap = min(limit, 256 * 1024)
         }
         try beginBody(length: head.length, limit: cap)

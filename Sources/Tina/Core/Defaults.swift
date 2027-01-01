@@ -985,6 +985,8 @@ enum DefaultsKey {
     static let localSendPINEnabled = "localSendPINEnabled"
     static let localSendManualDevices = "localSendManualDevices"
     static let localSendLastPort = "localSendLastPort"
+    static let localSendSendChecksum = "localSendSendChecksum"
+    static let localSendLastTargetID = "localSendLastTargetID"
     static let panelUtilityLocalSend = "panelUtilityLocalSend"
     static let panelUtilityHostsProfiles = "panelUtilityHostsProfiles"
     static let panelUtilityAutoInputSource = "panelUtilityAutoInputSource"
@@ -2324,6 +2326,8 @@ enum Defaults {
         DefaultsKey.localSendPINEnabled: false,
         DefaultsKey.localSendManualDevices: Data(),
         DefaultsKey.localSendLastPort: 0,
+        DefaultsKey.localSendSendChecksum: false,
+        DefaultsKey.localSendLastTargetID: "",
         DefaultsKey.panelUtilityLocalSend: true,
         DefaultsKey.panelUtilityHostsProfiles: true,
         DefaultsKey.hostsProfilesData: "",

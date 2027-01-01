@@ -9,7 +9,7 @@ private struct LocalSendStringFailure: Error {
 
 func testLocalSendStrings() throws {
     typealias Key = LocalSendStrings.Key
-    guard Key.allCases.count == 127 else {
+    guard Key.allCases.count == 158 else {
         throw LocalSendStringFailure(detail: "Unexpected LocalSend key count")
     }
     guard LocalSendStrings.text(.history, language: .enUS) == "Transfer history" else {
@@ -33,7 +33,7 @@ func testLocalSendStrings() throws {
         .history: "传输历史", .historyEmpty: "暂无传输记录", .historyAll: "全部",
         .historyIncoming: "接收", .historyOutgoing: "发送", .clearHistory: "清空传输历史",
         .showAllHistory: "显示全部", .collapseHistory: "收起",
-        .historyHelp: "仅在本次会话中保留最近的收发记录。停用、切换接收协议、Mac 睡眠或退出时清空。清除记录不会删除文件。",
+        .historyHelp: "在这台 Mac 上保留最近 50 条收发记录（仅存元数据，不保存文字内容）。清除记录不会删除文件。",
     ]
     for (key, expected) in compactLabels where LocalSendStrings.text(key, language: .zhHans) != expected {
         throw LocalSendStringFailure(detail: "Unexpected zhHans LocalSend.\(key)")
@@ -58,7 +58,14 @@ func testLocalSendStrings() throws {
                               .addManually, .manage, .change, .restoreDefault, .trustedAutoAccept,
                               .disablePINFirst, .httpPINUnavailable, .autoSaveEnabled, .httpReceiveWarning,
                               .history, .historyEmpty, .historyAll, .historyIncoming, .historyOutgoing,
-                              .historyHelp, .clearHistory, .showAllHistory, .collapseHistory]
+                              .historyHelp, .clearHistory, .showAllHistory, .collapseHistory,
+                              .localBusy, .clientAuthMissing, .tooManyFiles, .missedRequest, .resend,
+                              .waitingForAcceptance, .sendChecksum, .sendChecksumHelp, .alternatePortNotice,
+                              .refreshOnPhoneHint, .vpnDetected, .currentIP, .hashtagHint, .lastSeen,
+                              .reachabilityBoth, .reachabilityOutboundOnly, .reachabilityInboundOnly,
+                              .showMoreFiles, .acceptAndCopy, .forgetDevice,
+                              .networkErrorHint, .peerBusyHint, .invalidListHint, .identityMismatchHint,
+                              .setupStepPermission, .setupStepSameWifi, .dropToSend]
     for language in AppLanguage.allCases {
         for key in Key.allCases {
             let value = LocalSendStrings.text(key, language: language)

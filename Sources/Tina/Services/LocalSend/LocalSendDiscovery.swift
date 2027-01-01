@@ -20,6 +20,10 @@ final class LocalSendDiscovery {
     private var local: LocalSendDeviceInfo?
     private(set) var interfaceCount = 0
     private(set) var multicastFailed = false
+    var activeInterfaceIPs: [String] {
+        guard loopbackPort == nil else { return [] }
+        return LocalSendSupport.activeIPv4Addresses()
+    }
     // One extra byte distinguishes a truncated datagram from a valid maximum-size packet.
     private var buffer = [UInt8](repeating: 0, count: LocalSendDiscovery.limit + 1)
 

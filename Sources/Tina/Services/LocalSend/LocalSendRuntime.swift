@@ -20,6 +20,7 @@ struct LocalSendPreferences {
     let transport: LocalSendTransport
     let invalidManualRecords: Bool
     let legacyAutoAccept: Bool
+    let sendChecksum: Bool
     let manual: [LocalSendManual]
 
     init(defaults: UserDefaults) {
@@ -29,6 +30,7 @@ struct LocalSendPreferences {
         let mode: LocalSendTransport = defaults.bool(forKey: DefaultsKey.localSendUseHTTP) ? .http : .https
         transport = mode
         legacyAutoAccept = defaults.string(forKey: DefaultsKey.localSendReceivePolicy) == "trustedAutoAccept"
+        sendChecksum = defaults.bool(forKey: DefaultsKey.localSendSendChecksum)
         let raw = defaults.object(forKey: mode.manualKey)
         if raw == nil || (raw as? Data)?.isEmpty == true {
             manual = []
@@ -78,6 +80,12 @@ final class LocalSendRuntime {
     var callbackPort: Int { alternate?.receiver.info.port ?? 0 }
     private var discovery: LocalSendDiscovery?
     private var searchDeadline: DispatchWorkItem?
+    private var subnetScanWork: DispatchWorkItem?
+    private var subnetPending: [(ip: String, transport: LocalSendTransport)] = []
+    private var subnetInFlight: [UUID: (requestID: UUID, transport: LocalSendTransport)] = [:]
+    private var subnetScanning = false
+    private var subnetScanStarted = false
+    private var loopbackOnly = false
     private var probeFailure: LocalSendFailure?
     private var announcements = 0
     private var registrations = 0
@@ -118,6 +126,7 @@ final class LocalSendRuntime {
 
     func start(ports: ClosedRange<Int> = 53317...53327, loopbackOnly: Bool = false,
                loopbackDiscoveryPort: UInt16? = nil) {
+        self.loopbackOnly = loopbackOnly
         // Trust and endpoint pins are security records. Never silently replace
         // unreadable records with first-use state. An explicit reset can recover.
         do {
@@ -128,7 +137,7 @@ final class LocalSendRuntime {
             let migrating = records.contains { $0.autoSave == nil }
             for index in records.indices {
                 let item = records[index]
-                let transport: LocalSendTransport = item.httpIP == nil ? .https : .http
+                let transport = item.effectiveTransport
                 guard LocalSendRegisterResponse.valid(version: "2.2", fingerprint: item.fingerprint, transport: transport),
                       item.httpIP.map({ LocalSendSupport.isLocalIP($0) && item.autoSave != nil }) ?? true
                 else { throw LocalSendFailure.storage }
@@ -158,7 +167,7 @@ final class LocalSendRuntime {
         receiver.update = { [weak self] in self?.emit(.receiving($0, $1)) }
         receiver.registered = { [weak self] address, info in
             self?.registrations += 1
-            self?.record(address, info)
+            self?.record(address, info, reachedUs: true)
         }
         receiver.advertised = { [weak self] address, info in
             guard let self, self.permits(address, info.protocol.identifier(info.fingerprint), info.protocol) else { return }
@@ -261,8 +270,10 @@ final class LocalSendRuntime {
     }
 
     func trust(deviceID: String) {
-        guard !stopped, let peer = devices[deviceID], peer.online, let ip = peer.addresses.first?.ip else { return }
-        remember(peer.fingerprint, alias: peer.alias, ip: ip)
+        guard !stopped, let peer = devices[deviceID], peer.online else { return }
+        let ip = peer.transport == .http ? peer.addresses.first?.ip : nil
+        if peer.transport == .http && ip == nil { return }
+        remember(peer.fingerprint, alias: peer.alias, transport: peer.transport, ip: ip)
     }
 
     func untrust(_ id: String) {
@@ -271,8 +282,9 @@ final class LocalSendRuntime {
         if remaining.count != trusted.count { saveTrusted(remaining) }
     }
 
-    private func remember(_ fingerprint: String, alias: String, ip: String) {
-        let peer = LocalSendTrusted(fingerprint: fingerprint, alias: alias, autoSave: true, httpIP: ip)
+    private func remember(_ fingerprint: String, alias: String, transport: LocalSendTransport, ip: String?) {
+        let peer = LocalSendTrusted(fingerprint: fingerprint, alias: alias, autoSave: true,
+                                    httpIP: transport == .http ? ip : nil, transport: transport, lastSeen: Date())
         saveTrusted(trusted.filter { $0.id != peer.id } + [peer])
     }
 
@@ -302,8 +314,14 @@ final class LocalSendRuntime {
         })
         self.discovery = discovery
         discovery.start(announcement)
-        // Only legacy certificate records identify an offline HTTPS endpoint.
-        for item in trusted where item.httpIP == nil { devices[item.id] = .init(fingerprint: item.id, alias: item.alias) }
+        // Keep trusted devices visible (dimmed) even when offline.
+        for item in trusted {
+            let mode = item.effectiveTransport
+            let addresses: [LocalSendAddress] = mode == .http ? (item.httpIP.map { [.init(ip: $0, port: 53317)] } ?? []) : []
+            let peer = LocalSendDevice(fingerprint: item.id, alias: item.alias, addresses: addresses,
+                                       online: false, lastSeen: item.lastSeen ?? item.addedAt, transport: mode)
+            if devices[peer.id] == nil { devices[peer.id] = peer }
+        }
         for item in preferences.manual {
             let peer = LocalSendDevice(fingerprint: item.fingerprint, alias: item.alias,
                                        addresses: [item.address], transport: preferences.transport)
@@ -323,7 +341,8 @@ final class LocalSendRuntime {
             if device.online, let address = device.addresses.first {
                 let fallbacks = device.transport == .https ? Array(device.addresses.dropFirst()) : []
                 probe(address, expected: device.fingerprint, fallbacks: fallbacks, transport: device.transport)
-            } else if now.timeIntervalSince(device.lastSeen) > 120 && !trusted.contains(where: { $0.id == device.id })
+            } else if now.timeIntervalSince(device.lastSeen) > 120
+                        && !trusted.contains(where: { $0.id == LocalSendTrusted.identifier(device.fingerprint) })
                         && !preferences.manual.contains(where: { preferences.transport.deviceKey($0.fingerprint, at: $0.address) == device.id }) {
                 devices[device.id] = nil
                 publish()
@@ -338,6 +357,8 @@ final class LocalSendRuntime {
         registrations = 0
         probeCount = 0
         probeFailure = nil
+        subnetScanStarted = false
+        cancelSubnetScan()
         emit(.search(.searching))
         let deadline = DispatchWorkItem { [weak self] in self?.finishSearch() }
         searchDeadline = deadline
@@ -352,16 +373,120 @@ final class LocalSendRuntime {
             let fallbacks = device.transport == .https ? Array(device.addresses.dropFirst()) : []
             probe(address, expected: device.fingerprint, fallbacks: fallbacks, transport: device.transport)
         }
+        if !loopbackOnly {
+            if discovery?.multicastFailed == true {
+                startSubnetScan()
+            } else {
+                let fallback = DispatchWorkItem { [weak self] in
+                    guard let self, !self.stopped, self.searchDeadline != nil, !self.subnetScanStarted else { return }
+                    if self.devices.values.filter(\.online).isEmpty {
+                        self.startSubnetScan()
+                    }
+                }
+                subnetScanWork = fallback
+                queue.asyncAfter(deadline: .now() + 2.5, execute: fallback)
+            }
+        }
+    }
+
+    private func startSubnetScan() {
+        guard !stopped, !loopbackOnly, !subnetScanStarted else { return }
+        let localIPs = discovery?.activeInterfaceIPs ?? LocalSendSupport.activeIPv4Addresses()
+        guard !localIPs.isEmpty else { return }
+        subnetScanStarted = true
+        subnetScanning = true
+        let selfSet = Set(localIPs)
+        let onlineIPs = Set(devices.values.filter(\.online).flatMap { $0.addresses.map(\.ip) })
+        let initialMode: LocalSendTransport = endpoint(for: .https) != nil ? .https : .http
+        var targets: [(ip: String, transport: LocalSendTransport)] = []
+        var seenSubnets = Set<String>()
+        for ip in localIPs {
+            let parts = ip.split(separator: ".")
+            guard parts.count == 4 else { continue }
+            let prefix = "\(parts[0]).\(parts[1]).\(parts[2])"
+            guard seenSubnets.insert(prefix).inserted, seenSubnets.count <= 2 else { continue }
+            for host in 1...254 {
+                let candidate = "\(prefix).\(host)"
+                if !selfSet.contains(candidate) && !onlineIPs.contains(candidate) {
+                    targets.append((candidate, initialMode))
+                }
+            }
+        }
+        guard !targets.isEmpty else { subnetScanning = false; return }
+        AppLog.notice(.localSend, "discovery subnet_scan_start hosts=\(targets.count)")
+        subnetPending = targets
+        searchDeadline?.cancel()
+        let deadline = DispatchWorkItem { [weak self] in self?.finishSearch() }
+        searchDeadline = deadline
+        queue.asyncAfter(deadline: .now() + 12.0, execute: deadline)
+        pumpSubnetScan()
+    }
+
+    private func pumpSubnetScan() {
+        guard !stopped, subnetScanning else { return }
+        let register = listening
+        let body = register ? try? JSONEncoder().encode(announcement) : nil
+        while subnetInFlight.count < 32, !subnetPending.isEmpty {
+            let next = subnetPending.removeFirst()
+            guard let ep = endpoint(for: next.transport) else { continue }
+            let address = LocalSendAddress(ip: next.ip, port: 53317)
+            let manualID = next.transport == preferences.transport
+                ? preferences.manual.first(where: { $0.address == address })?.fingerprint : nil
+            let route = register ? "register" : "info"
+            let slot = UUID()
+            let reqID = ep.client.request(ip: address.ip, port: address.port, expected: manualID,
+                                          route: route, body: register ? body : nil, timeoutOverride: 1.5) { [weak self] result in
+                guard let self, !self.stopped else { return }
+                self.handleSubnetResult(slot: slot, address: address, mode: next.transport, pin: manualID, result: result)
+            }
+            subnetInFlight[slot] = (reqID, next.transport)
+        }
+        if subnetPending.isEmpty && subnetInFlight.isEmpty {
+            subnetScanning = false
+            AppLog.notice(.localSend, "discovery subnet_scan_complete online=\(devices.values.filter(\.online).count)")
+            if searchDeadline != nil { finishSearch() }
+        }
+    }
+
+    private func handleSubnetResult(slot: UUID, address: LocalSendAddress, mode: LocalSendTransport, pin: String?,
+                                    result: Result<LocalSendHTTPResponse, LocalSendFailure>) {
+        subnetInFlight[slot] = nil
+        switch result {
+        case .success(let response):
+            if let info = try? response.device(port: address.port, transport: mode, expected: pin),
+               permits(address, info.fingerprint, mode) {
+                record(address, info, reachableFromUs: true)
+            }
+        case .failure(let reason):
+            // If HTTPS failed without timing out (e.g. peer speaks HTTP on 53317), try HTTP next.
+            if subnetScanning && mode == .https && reason != .timedOut && reason != .cancelled && endpoint(for: .http) != nil {
+                subnetPending.append((address.ip, .http))
+            }
+        }
+        pumpSubnetScan()
+    }
+
+    private func cancelSubnetScan() {
+        subnetScanWork?.cancel()
+        subnetScanWork = nil
+        subnetScanning = false
+        subnetPending.removeAll()
+        for entry in subnetInFlight.values {
+            endpoint(for: entry.transport)?.client.cancel(entry.requestID)
+        }
+        subnetInFlight.removeAll()
     }
 
     private func finishSearch() {
         guard !stopped, searchDeadline != nil else { return }
+        searchDeadline?.cancel()
         searchDeadline = nil
+        cancelSubnetScan()
         let online = devices.values.filter(\.online)
         let secure = online.filter { $0.transport == .https }.count
         let issue: LocalSendSearchIssue?
-        if discovery?.multicastFailed == true { issue = .multicastFailed }
-        else if discovery?.interfaceCount == 0 { issue = .noInterfaces }
+        if discovery?.multicastFailed == true && online.isEmpty { issue = .multicastFailed }
+        else if discovery?.interfaceCount == 0 && online.isEmpty { issue = .noInterfaces }
         else if alternate == nil { issue = .identity }
         else if !listening || callbackPort == 0 { issue = .noListener }
         else if online.isEmpty, let probeFailure { issue = .probe(probeFailure) }
@@ -455,11 +580,11 @@ final class LocalSendRuntime {
                 guard self.permits(address, info.fingerprint, mode) else { throw LocalSendFailure.invalid }
                 if let manual {
                     self.emit(.candidate(manual, .success(.init(fingerprint: info.fingerprint, alias: info.alias, address: address))))
-                } else { self.record(address, info) }
+                } else { self.record(address, info, reachableFromUs: true) }
                 return
             } catch { reason = error as? LocalSendFailure ?? .invalid }
-            if let next = fallbacks.first, reason != .identityMismatch {
-                self.probe(next, expected: pin, register: register, fallbacks: Array(fallbacks.dropFirst()), transport: mode)
+            if let next = fallbacks.first, reason != .identityMismatch, reason != .clientAuthMissing {
+                self.probe(next, expected: pin, register: register, manual: manual, fallbacks: Array(fallbacks.dropFirst()), transport: mode)
                 return
             }
             if self.searchDeadline != nil, manual == nil { self.probeFailure = reason }
@@ -470,10 +595,12 @@ final class LocalSendRuntime {
                 if let peer = self.devices[key], peer.lastSeen < started,
                    peer.addresses.first == address || fallbacks.isEmpty {
                     self.devices[key]?.online = false
+                    self.devices[key]?.reachableFromUs = false
+                    self.devices[key]?.reachedUs = false
                     self.publish()
                 }
             }
-            if register, reason != .identityMismatch { self.replyWithListener() }
+            if register, reason != .identityMismatch, reason != .clientAuthMissing { self.replyWithListener() }
             if let manual {
                 self.emit(.candidate(manual, .failure(reason)))
             } else if reason == .identityMismatch, mode == self.preferences.transport {
@@ -486,16 +613,31 @@ final class LocalSendRuntime {
         }
     }
 
-    private func record(_ address: LocalSendAddress, _ info: LocalSendDeviceInfo) {
+    private func record(_ address: LocalSendAddress, _ info: LocalSendDeviceInfo,
+                        reachableFromUs: Bool = false, reachedUs: Bool = false) {
         let id = info.protocol.identifier(info.fingerprint)
         let key = info.protocol.deviceKey(id, at: address)
         guard info.discoveryOnly != true, permits(address, id, info.protocol),
-              devices.count < 256 || devices[key] != nil || trusted.contains(where: { $0.id == key }) else { return }
-        let previous = devices[key]?.addresses.filter { $0 != address } ?? []
+              devices.count < 256 || devices[key] != nil || trusted.contains(where: { $0.id == LocalSendTrusted.identifier(id) }) else { return }
+        let existing = devices[key]
+        let previous = existing?.addresses.filter { $0 != address } ?? []
         let model = info.deviceModel.map(LocalSendSupport.deviceName).flatMap { $0.isEmpty ? nil : $0 }
+        let now = Date()
+        let outReachable = reachableFromUs || (existing?.online == true && existing?.reachableFromUs == true)
+        let inReached = reachedUs || (existing?.online == true && existing?.reachedUs == true)
         devices[key] = .init(fingerprint: id, alias: LocalSendSupport.deviceName(info.alias),
                              deviceModel: model, deviceType: info.deviceType,
-                             addresses: [address] + previous.prefix(7), online: true, transport: info.protocol)
+                             addresses: [address] + previous.prefix(7), online: true, lastSeen: now,
+                             transport: info.protocol, reachableFromUs: outReachable, reachedUs: inReached)
+        // Update lastSeen for matching trusted record so offline timestamp stays accurate.
+        let trustID = LocalSendTrusted.identifier(id)
+        if let index = receiver.trusted.firstIndex(where: { $0.id == trustID }) {
+            let prevSeen = receiver.trusted[index].lastSeen ?? .distantPast
+            receiver.trusted[index].lastSeen = now
+            if now.timeIntervalSince(prevSeen) > 300 {
+                try? writeTrusted(receiver.trusted)
+            }
+        }
         updateNetworkStatus(.available)
         publish()
     }
@@ -514,27 +656,30 @@ final class LocalSendRuntime {
         }
     }
 
-    func send(to id: String, payload: LocalSendPayload, pin: String?) {
+    func send(to id: String, payload: LocalSendPayload, pin: String?, skipPaths: Set<String> = []) {
         guard !stopped else { return }
         guard let target = devices[id], target.online, !target.addresses.isEmpty,
               let endpoint = endpoint(for: target.transport) else { emit(.failure(.network)); return }
-        guard sender == nil else { emit(.failure(.busy)); return }
+        guard sender == nil else { emit(.failure(.localBusy)); return }
         var info = endpoint.info
         if info.port == 0 { info.port = receiver.info.port }
         let sender = LocalSendSender(queue: queue, client: endpoint.client, info: info, target: target)
-        sender.connected = { [weak self] in self?.record($0, $1) }
+        sender.connected = { [weak self] in self?.record($0, $1, reachableFromUs: true) }
         sender.update = { [weak self] transfer in
             if !transfer.state.active { self?.sender = nil }
             self?.emit(.sending(transfer))
         }
         self.sender = sender
-        sender.send(payload, pin: pin)
+        sender.send(payload, pin: pin, includeChecksum: preferences.sendChecksum, skipPaths: skipPaths)
     }
 
-    func accept(_ id: String, trust: Bool = false) {
+    func accept(_ id: String, selected: Set<String>? = nil, folder: URL? = nil, trust: Bool = false) {
         guard !stopped else { return }
-        receiver.accept(id) { [weak self] offer in
-            if trust { self?.remember(offer.fingerprint, alias: offer.alias, ip: offer.sourceIP) }
+        receiver.accept(id, selected: selected, folder: folder) { [weak self] offer in
+            if trust {
+                self?.remember(offer.fingerprint, alias: offer.alias, transport: offer.transport,
+                               ip: offer.transport == .http ? offer.sourceIP : nil)
+            }
         }
     }
     func reject(_ id: String) { receiver.reject(id) }
@@ -547,6 +692,7 @@ final class LocalSendRuntime {
         timer?.cancel()
         searchDeadline?.cancel()
         searchDeadline = nil
+        cancelSubnetScan()
         pendingReply?.cancel()
         pendingReply = nil
         discovery?.stop()

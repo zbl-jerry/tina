@@ -79,6 +79,11 @@ struct LocalSendRegisterResponse: Codable, Equatable, Sendable {
     }
 }
 
+struct LocalSendFileMetadata: Codable, Equatable, Sendable {
+    var modified: String?
+    var accessed: String?
+}
+
 struct LocalSendFileDto: Codable, Equatable, Sendable, Identifiable {
     let id: String
     let fileName: String
@@ -86,6 +91,7 @@ struct LocalSendFileDto: Codable, Equatable, Sendable, Identifiable {
     let fileType: String
     var sha256: String?
     var preview: String?
+    var metadata: LocalSendFileMetadata?
 }
 
 struct LocalSendPrepareUploadRequest: Codable, Equatable, Sendable {
@@ -93,7 +99,7 @@ struct LocalSendPrepareUploadRequest: Codable, Equatable, Sendable {
     let files: [String: LocalSendFileDto]
 
     var valid: Bool {
-        guard info.valid, (1...1000).contains(files.count) else { return false }
+        guard info.valid, (1...LocalSendSupport.maxFileCount).contains(files.count) else { return false }
         var remaining: Int64 = 100_000_000_000
         for (key, file) in files {
             guard !key.isEmpty, key.utf8.count <= 256, key == file.id,
@@ -113,7 +119,7 @@ struct LocalSendPrepareUploadResponse: Codable, Equatable, Sendable {
 
 enum LocalSendFailure: Error, Equatable, Sendable {
     case invalid, storage, sourceChanged, checksum, cancelled, identityMismatch, timedOut, network
-    case pinRequired, httpPINUnavailable, rejected, busy, rateLimited
+    case pinRequired, httpPINUnavailable, rejected, busy, localBusy, rateLimited, clientAuthMissing, tooManyFiles
 
     init(status: Int) {
         switch status {
@@ -169,6 +175,8 @@ struct LocalSendDevice: Identifiable, Equatable, Sendable {
     var online = false
     var lastSeen = Date()
     var transport: LocalSendTransport = .https
+    var reachableFromUs = false
+    var reachedUs = false
     var id: String { addresses.first.map { transport.deviceKey(fingerprint, at: $0) } ?? fingerprint }
 }
 
@@ -179,7 +187,13 @@ struct LocalSendTrusted: Codable, Identifiable, Sendable {
     // Older records have neither field. They can only authorize verified TLS peers.
     var autoSave: Bool?
     var httpIP: String?
+    var transport: LocalSendTransport?
+    var lastSeen: Date?
     var id: String { Self.identifier(fingerprint) }
+
+    var effectiveTransport: LocalSendTransport {
+        transport ?? (httpIP == nil ? .https : .http)
+    }
 
     static func identifier(_ value: String) -> String {
         // Official clients can advertise the same certificate digest in either case.
@@ -190,7 +204,7 @@ struct LocalSendTrusted: Codable, Identifiable, Sendable {
         guard autoSave == true, id == Self.identifier(peer) else { return false }
         switch transport {
         case .https: return true // The receiver has already matched the connection certificate.
-        case .http: return httpIP != nil && httpIP == ip
+        case .http: return self.transport != .https && httpIP != nil && httpIP == ip
         }
     }
 }
@@ -225,16 +239,25 @@ struct LocalSendTransfer: Identifiable, Sendable {
     var fileProgress = 0.0
     var speed = 0.0
     var skipped = 0
+    var failedFiles = 0
+    var totalFiles = 0
+    var totalBytes: Int64 = 0
+    var firstFileName: String?
     var urls: [URL] = []
+    var completedPaths: Set<String> = []
     var folder: URL?
     var isText = false
     var message: String?
 }
 
-/// Session-only history. Failed attempts cannot displace successful transfers,
+/// Transfer history retains up to 50 entries (persisting metadata only; text content
+/// is never written to disk). Failed attempts cannot displace successful transfers,
 /// and opening a notification changes only the panel's selected result.
 struct LocalSendHistory {
-    enum Direction: Hashable { case incoming, outgoing }
+    static let maxPerSuccessGroup = 20
+    static let maxFailures = 10
+
+    enum Direction: String, Codable, Hashable { case incoming, outgoing }
 
     struct Entry: Identifiable {
         let transfer: LocalSendTransfer
@@ -242,6 +265,25 @@ struct LocalSendHistory {
         let date: Date
         var id: String { transfer.id }
         fileprivate var retentionGroup: Direction? { transfer.state == .finished ? direction : nil }
+    }
+
+    struct PersistedEntry: Codable {
+        let id: String
+        let alias: String
+        let direction: Direction
+        let date: Date
+        let transport: LocalSendTransport
+        let status: String
+        let failureCode: String?
+        let name: String
+        let skipped: Int
+        let failedFiles: Int
+        let totalFiles: Int
+        let totalBytes: Int64
+        let firstFileName: String?
+        let filePaths: [String]
+        let folderPath: String?
+        let isText: Bool
     }
 
     private(set) var entries: [Entry] = []
@@ -256,8 +298,9 @@ struct LocalSendHistory {
         guard !transfer.state.active, !entries.contains(where: { $0.id == transfer.id }) else { return }
         let entry = Entry(transfer: transfer, direction: direction, date: date)
         if entry.retentionGroup == .incoming { selectedID = nil }
+        let limit = entry.retentionGroup == nil ? Self.maxFailures : Self.maxPerSuccessGroup
         let group = entries.indices.filter { entries[$0].retentionGroup == entry.retentionGroup }
-        if group.count >= 10, let oldest = group.last { entries.remove(at: oldest) }
+        if group.count >= limit, let oldest = group.last { entries.remove(at: oldest) }
         entries.insert(entry, at: 0)
     }
 
@@ -272,5 +315,80 @@ struct LocalSendHistory {
 
     mutating func selectReceived(_ id: String) {
         if received.contains(where: { $0.id == id }) { selectedID = id }
+    }
+
+    /// Serializes metadata only; text message bodies are intentionally excluded.
+    func persistedEntries() -> [PersistedEntry] {
+        entries.prefix(50).map { entry in
+            let t = entry.transfer
+            let (status, failureCode) = Self.encodeState(t.state)
+            return PersistedEntry(
+                id: t.id, alias: t.alias, direction: entry.direction, date: entry.date,
+                transport: t.transport, status: status, failureCode: failureCode,
+                name: t.isText ? "" : t.name, skipped: t.skipped, failedFiles: t.failedFiles,
+                totalFiles: t.totalFiles, totalBytes: t.totalBytes,
+                firstFileName: t.isText ? nil : t.firstFileName,
+                filePaths: t.urls.map(\.path), folderPath: t.folder?.path, isText: t.isText
+            )
+        }
+    }
+
+    static func load(from persisted: [PersistedEntry]) -> LocalSendHistory {
+        var history = LocalSendHistory()
+        for item in persisted.reversed() {
+            let state = decodeState(status: item.status, failureCode: item.failureCode)
+            let transfer = LocalSendTransfer(
+                id: item.id, alias: item.alias, state: state, transport: item.transport,
+                name: item.name, progress: state == .finished ? 1 : 0, skipped: item.skipped,
+                failedFiles: item.failedFiles, totalFiles: item.totalFiles, totalBytes: item.totalBytes,
+                firstFileName: item.firstFileName,
+                urls: item.filePaths.map { URL(fileURLWithPath: $0) },
+                folder: item.folderPath.map { URL(fileURLWithPath: $0, isDirectory: true) },
+                isText: item.isText, message: nil
+            )
+            history.record(transfer, direction: item.direction, at: item.date)
+        }
+        return history
+    }
+
+    private static func encodeState(_ state: LocalSendTransferState) -> (String, String?) {
+        switch state {
+        case .finished: return ("finished", nil)
+        case .cancelled: return ("cancelled", nil)
+        case .rejected: return ("rejected", nil)
+        case .timedOut: return ("timedOut", nil)
+        case .failed(let failure): return ("failed", String(describing: failure))
+        default: return ("cancelled", nil)
+        }
+    }
+
+    private static func decodeState(status: String, failureCode: String?) -> LocalSendTransferState {
+        switch status {
+        case "finished": return .finished
+        case "rejected": return .rejected
+        case "timedOut": return .timedOut
+        case "failed":
+            let failure: LocalSendFailure
+            switch failureCode {
+            case "invalid": failure = .invalid
+            case "storage": failure = .storage
+            case "sourceChanged": failure = .sourceChanged
+            case "checksum": failure = .checksum
+            case "cancelled": failure = .cancelled
+            case "identityMismatch": failure = .identityMismatch
+            case "timedOut": failure = .timedOut
+            case "pinRequired": failure = .pinRequired
+            case "httpPINUnavailable": failure = .httpPINUnavailable
+            case "rejected": failure = .rejected
+            case "busy": failure = .busy
+            case "localBusy": failure = .localBusy
+            case "rateLimited": failure = .rateLimited
+            case "clientAuthMissing": failure = .clientAuthMissing
+            case "tooManyFiles": failure = .tooManyFiles
+            default: failure = .network
+            }
+            return .failed(failure)
+        default: return .cancelled
+        }
     }
 }

@@ -1337,8 +1337,13 @@ enum BlackHoleGlyph {
 /// reorder). Register only for copies, never a move out of another surface.
 private final class LocalSendStatusDropView: NSView {
     private var highlighted = false {
-        didSet { if oldValue != highlighted { needsDisplay = true } }
+        didSet {
+            guard oldValue != highlighted else { return }
+            needsDisplay = true
+            if highlighted { showDropHint() } else { hideDropHint() }
+        }
     }
+    private var hintPanel: OverlayPanel?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -1348,6 +1353,10 @@ private final class LocalSendStatusDropView: NSView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    deinit {
+        hintPanel?.orderOut(nil)
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         switch NSApp.currentEvent?.type {
@@ -1362,6 +1371,51 @@ private final class LocalSendStatusDropView: NSView {
         guard highlighted else { return }
         NSColor.controlAccentColor.withAlphaComponent(0.35).setFill()
         NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 5, yRadius: 5).fill()
+    }
+
+    private func showDropHint() {
+        guard hintPanel == nil, let window else { return }
+        let online = LocalSendService.shared.devices.filter(\.online).count
+        let base = LocalSendStrings.text(.dropToSend)
+        let message = online > 0 ? "\(base) (\(online) \(LocalSendStrings.text(.online)))" : base
+        let label = NSTextField(labelWithString: message)
+        label.font = .systemFont(ofSize: 12, weight: .medium)
+        label.textColor = .labelColor
+        label.sizeToFit()
+        let padX: CGFloat = 12
+        let padY: CGFloat = 7
+        let size = NSSize(width: label.frame.width + padX * 2, height: label.frame.height + padY * 2)
+        let anchor = window.frame
+        let screen = window.screen ?? NSScreen.main ?? NSScreen.screens.first
+        let maxX = (screen?.visibleFrame.maxX ?? anchor.maxX) - size.width - 8
+        let minX = (screen?.visibleFrame.minX ?? 8) + 8
+        let x = min(max(anchor.midX - size.width / 2, minX), max(minX, maxX))
+        let y = anchor.minY - size.height - 6
+        let panel = OverlayPanel(contentRect: NSRect(x: x, y: y, width: size.width, height: size.height),
+                                 styleMask: [.borderless, .nonactivatingPanel],
+                                 backing: .buffered, defer: false)
+        panel.level = .statusBar
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.ignoresMouseEvents = true
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
+        let effect = NSVisualEffectView(frame: NSRect(origin: .zero, size: size))
+        effect.material = .popover
+        effect.state = .active
+        effect.wantsLayer = true
+        effect.layer?.cornerRadius = 8
+        effect.layer?.masksToBounds = true
+        label.frame.origin = NSPoint(x: padX, y: padY)
+        effect.addSubview(label)
+        panel.contentView = effect
+        panel.orderFrontRegardless()
+        hintPanel = panel
+    }
+
+    private func hideDropHint() {
+        hintPanel?.orderOut(nil)
+        hintPanel = nil
     }
 
     private func accepts(_ sender: NSDraggingInfo) -> Bool {

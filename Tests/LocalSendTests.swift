@@ -76,8 +76,8 @@ private func testLocalSendHistory(_ suite: TestSuite) {
         history.record(.init(id: "live", alias: "peer", state: state), direction: .incoming)
     }
     suite.expect(history.entries.isEmpty, "progress and pending offers do not create history")
-    for index in 0...10 {
-        history.record(.init(id: String(index), alias: "test", state: .finished, message: "text-\(index)"), direction: .incoming)
+    for index in 0...20 {
+        history.record(.init(id: String(index), alias: "test", state: .finished, isText: true, message: "text-\(index)"), direction: .incoming)
     }
     let time = Date()
     let file = URL(fileURLWithPath: "/tmp/example.txt")
@@ -85,25 +85,31 @@ private func testLocalSendHistory(_ suite: TestSuite) {
     history.record(sent, direction: .outgoing, at: time)
     history.record(.init(id: "declined", alias: "peer", state: .rejected), direction: .incoming)
     history.record(sent, direction: .outgoing)
-    suite.expect(history.entries(for: nil).prefix(3).map(\.id) == ["declined", "out", "10"],
+    suite.expect(history.entries(for: nil).prefix(3).map(\.id) == ["declined", "out", "20"],
                  "both directions are newest first and duplicate callbacks do not reorder history")
     let outgoing = history.entries(for: .outgoing)
     suite.expect(outgoing.count == 1 && outgoing.first?.date == time && outgoing.first?.transfer.urls == [file]
                  && outgoing.first?.transfer.transport == .http, "sent history retains the original time, transport and Finder target")
-    suite.expect(history.entries(for: .incoming).count == 11 && history.received.count == 10
-                 && history.received.first?.message == "text-10", "bounded accepted results survive refusal")
+    suite.expect(history.entries(for: .incoming).count == 21 && history.received.count == 20
+                 && history.received.first?.message == "text-20", "bounded accepted results survive refusal")
     history.selectReceived("3")
     suite.expect(history.received.first?.message == "text-3" && history.entries.first?.id == "declined",
                  "notification selects its original result without rewriting chronology")
-    for index in 0...10 {
+    for index in 0...20 {
         history.record(.init(id: "send-\(index)", alias: "Mac", state: .finished), direction: .outgoing)
         history.record(.init(id: "error-\(index)", alias: "Mac", state: .failed(.network)), direction: .outgoing)
     }
     history.record(.init(id: "cancel", alias: "phone", state: .cancelled), direction: .incoming)
     history.record(.init(id: "timeout", alias: "phone", state: .timedOut), direction: .incoming)
-    suite.expect(history.entries.count == 30 && history.entries.first?.transfer.state == .timedOut
+    suite.expect(history.entries.count == 50 && history.entries.first?.transfer.state == .timedOut
                  && !history.entries.contains(where: { $0.id == "out" }) && history.received.first?.id == "3",
-                 "sends and failed attempts are bounded independently and cannot evict accepted content")
+                 "sends and failed attempts are bounded independently up to 50 and cannot evict accepted content")
+    // Persisted history keeps metadata without storing text bodies on disk.
+    let encoded = try? JSONEncoder().encode(history.persistedEntries())
+    let decoded = encoded.flatMap { try? JSONDecoder().decode([LocalSendHistory.PersistedEntry].self, from: $0) }
+    let restored = decoded.map(LocalSendHistory.load(from:))
+    suite.expect(restored?.entries.count == 50 && restored?.entries.allSatisfy({ $0.transfer.message == nil }) == true,
+                 "persisted history retains metadata up to 50 entries and omits text message content")
     history.record(.init(id: "new", alias: "phone", state: .finished), direction: .incoming)
     suite.expect(history.received.first?.id == "new", "next successful receive restores latest-first panel order")
     history = LocalSendHistory()

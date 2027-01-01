@@ -3242,10 +3242,14 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
         let identifier = response.notification.request.identifier
-        if identifier.hasPrefix("localsend."), response.actionIdentifier == UNNotificationDefaultActionIdentifier {
+        let actionID = response.actionIdentifier
+        if identifier.hasPrefix("localsend."),
+           actionID == UNNotificationDefaultActionIdentifier
+            || actionID == Notifier.localSendRevealActionIdentifier
+            || actionID == Notifier.localSendCopyActionIdentifier {
             DispatchQueue.main.async { [weak self] in
                 guard let self, !self.isTerminating, AppFeature.localSend.isAvailable,
-                      LocalSendService.shared.handleNotification(identifier) else { return }
+                      LocalSendService.shared.handleNotification(identifier, actionIdentifier: actionID) else { return }
                 self.showLocalSendPanel()
             }
         } else if let transactionID = Notifier.whatsAppOrganizerTransactionID(from: response) {

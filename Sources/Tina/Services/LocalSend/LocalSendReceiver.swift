@@ -15,12 +15,14 @@ final class LocalSendReceiver {
         let peerTransport: LocalSendTransport
         let certificate: String?
         let cancelled = OSAllocatedUnfairLock(initialState: false)
+        var folder: URL
         var request: LocalSendHTTPRequest?
         var transfer: LocalSendTransfer
         var files: [String: LocalSendFileDto]
         var tokens: [String: String] = [:]
         var uploads: [String: LocalSendHTTPRequest] = [:]
         var writers: [String: LocalSendWriter] = [:]
+        var lastFailure: LocalSendFailure?
         var timer: DispatchSourceTimer?
         var bytes: Int64 = 0
         var total: Int64 = 0
@@ -29,14 +31,18 @@ final class LocalSendReceiver {
 
         init(_ offer: LocalSendOffer, payload: LocalSendPrepareUploadRequest, request: LocalSendHTTPRequest) {
             self.offer = offer
+            self.folder = offer.folder
             self.request = request
             certificate = request.fingerprint
             ip = request.ip
             port = payload.info.port
             peerTransport = payload.info.protocol
             files = payload.files
+            let totalBytes = offer.files.reduce(Int64(0)) { $0 + $1.size }
             transfer = LocalSendTransfer(id: offer.id, alias: offer.alias, state: .pendingConfirmation,
-                                         transport: request.transport, folder: offer.folder, isText: offer.message != nil)
+                                         transport: request.transport, totalFiles: offer.files.count,
+                                         totalBytes: totalBytes, firstFileName: offer.files.first?.fileName,
+                                         folder: offer.folder, isText: offer.message != nil)
         }
 
         func matches(_ request: LocalSendHTTPRequest) -> Bool {
@@ -90,7 +96,7 @@ final class LocalSendReceiver {
             }
         case "register", "prepare-upload":
             var body = Data()
-            let limit: Int64 = request.route == "prepare-upload" ? 1024 * 1024 : 256 * 1024
+            let limit: Int64 = request.route == "prepare-upload" ? LocalSendSupport.prepareBodyLimit : 256 * 1024
             request.readBody(limit: limit, consume: { body.append($0) }) { [weak self, weak request] in
                 guard let self, let request else { return }
                 if request.route == "register" {
@@ -213,11 +219,30 @@ final class LocalSendReceiver {
         session.timer = timer
     }
 
-    func accept(_ id: String, selected: Set<String>? = nil, onAccepted: ((LocalSendOffer) -> Void)? = nil) {
+    private func hasSpace(in destination: URL, for bytes: Int64) -> Bool {
+        let values = try? destination.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+        let capacity = values?.volumeAvailableCapacityForImportantUsage
+            ?? values?.volumeAvailableCapacity.map(Int64.init)
+        guard let path = try? LocalSendSupport.fileSystemPath(destination),
+              FileManager.default.isWritableFile(atPath: path),
+              let capacity, bytes <= capacity / 10 * 9 else { return false }
+        return true
+    }
+
+    func accept(_ id: String, selected: Set<String>? = nil, folder overrideFolder: URL? = nil,
+                onAccepted: ((LocalSendOffer) -> Void)? = nil) {
         guard let session = active, session.offer.id == id, let request = session.request else { return }
         guard session.offer.deadline > Date() else { request.respond(403); finish(session, .timedOut); return }
         if let selected { session.files = session.files.filter { selected.contains($0.key) } }
         guard !session.files.isEmpty else { reject(id); return }
+        if let overrideFolder, session.offer.message == nil {
+            let needed = session.files.values.reduce(Int64(0)) { $0 + $1.size }
+            guard hasSpace(in: overrideFolder, for: needed) else {
+                request.respond(500); finish(session, .failed(.storage)); return
+            }
+            session.folder = overrideFolder
+            session.transfer.folder = overrideFolder
+        }
         request.onDisconnect = nil
         request.onBodyFailure = nil
         if let message = session.offer.message {
@@ -233,6 +258,9 @@ final class LocalSendReceiver {
         }
         session.request = nil
         session.total = session.files.values.reduce(0) { $0 + $1.size }
+        session.transfer.totalFiles = session.files.count
+        session.transfer.totalBytes = session.total
+        session.transfer.firstFileName = session.offer.files.first { session.files[$0.id] != nil }?.fileName
         session.start = ProcessInfo.processInfo.systemUptime
         session.tokens = session.files.mapValues { _ in
             var random = SystemRandomNumberGenerator()
@@ -254,25 +282,46 @@ final class LocalSendReceiver {
         finish(session, .rejected)
     }
 
+    private func failFile(_ key: String, in session: Session, failure: LocalSendFailure) {
+        guard active === session else { return }
+        session.uploads[key] = nil
+        session.writers[key]?.cancel()
+        session.writers[key] = nil
+        session.files[key] = nil
+        session.tokens[key] = nil
+        session.transfer.failedFiles += 1
+        session.lastFailure = session.lastFailure ?? failure
+        if session.files.isEmpty {
+            if session.transfer.urls.isEmpty {
+                finish(session, .failed(session.lastFailure ?? failure))
+            } else {
+                session.transfer.skipped += session.transfer.failedFiles
+                finish(session, .finished)
+            }
+        } else {
+            update?(nil, session.transfer)
+            if session.uploads.isEmpty { schedule(session, after: idle) }
+        }
+    }
+
     private func upload(_ request: LocalSendHTTPRequest) {
         guard let key = request.query["fileId"], let token = request.query["token"], request.query["sessionId"] != nil
         else { request.respond(400); return }
         guard let session = active, session.matches(request), session.tokens[key] == token,
               let file = session.files[key], session.uploads[key] == nil else { request.respond(403); return }
         let writer: LocalSendWriter
-        do { writer = try LocalSendWriter(folder: session.offer.folder, file: file) }
-        catch { request.respond(500); finish(session, .failed(.storage)); return }
+        do { writer = try LocalSendWriter(folder: session.folder, file: file) }
+        catch { request.respond(500); failFile(key, in: session, failure: .storage); return }
         session.uploads[key] = request
         session.writers[key] = writer
         session.timer?.cancel()
         request.onDisconnect = { [weak self, weak session] in
-            if let session { self?.finish(session, .failed(.network)) }
+            if let session { self?.failFile(key, in: session, failure: .network) }
         }
         // Leave the current connection open long enough to deliver its error.
         request.onBodyFailure = { [weak self, weak session] failure in
             guard let self, let session else { return }
-            session.uploads[key] = nil
-            self.finish(session, .failed(failure))
+            self.failFile(key, in: session, failure: failure)
         }
         var received: Int64 = 0
         request.readBody(limit: file.size, consume: { [weak self, weak session] data in
@@ -307,13 +356,20 @@ final class LocalSendReceiver {
                     case .success(let saved):
                         session.transfer.urls.append(saved)
                         session.files[key] = nil
+                        session.tokens[key] = nil
                         request.respond(200)
-                        if session.files.isEmpty { self.finish(session, .finished) }
-                        else if session.uploads.isEmpty { self.schedule(session, after: self.idle) }
+                        if session.files.isEmpty {
+                            if session.transfer.failedFiles > 0 {
+                                session.transfer.skipped += session.transfer.failedFiles
+                            }
+                            self.finish(session, .finished)
+                        } else if session.uploads.isEmpty {
+                            self.schedule(session, after: self.idle)
+                        }
                     case .failure(let error):
                         let failure = error as? LocalSendFailure ?? .storage
                         request.respond(failure == .checksum ? 422 : failure == .invalid ? 400 : 500)
-                        self.finish(session, .failed(failure))
+                        self.failFile(key, in: session, failure: failure)
                     }
                 }
             }

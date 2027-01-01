@@ -250,7 +250,7 @@ final class LocalSendHTTPRequest {
         let done = completion
         self.consume = nil
         completion = nil
-        if route == "prepare-upload" { timer.schedule(deadline: .now() + 70) }
+        if route == "prepare-upload" { timer.schedule(deadline: .now() + 310) }
         done?()
         // Keep a receive outstanding during confirmation so EOF releases the slot.
         if !responding && !closed && !peerEOF { receive { request, _, _ in request.fail(400) } }

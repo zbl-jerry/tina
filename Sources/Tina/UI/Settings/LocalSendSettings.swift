@@ -14,10 +14,13 @@ struct LocalSendSettings: View {
     @AppStorage(DefaultsKey.localSendTextAutoCopy) private var autoCopy = false
     @AppStorage(DefaultsKey.localSendPINEnabled) private var pinEnabled = false
     @AppStorage(DefaultsKey.localSendUseHTTP) private var useHTTP = false
+    @AppStorage(DefaultsKey.localSendSendChecksum) private var sendChecksum = false
     @State private var recipient: LocalSendDestination?
     @State private var showingInfo = false
     @State private var showingManual = false
     @State private var showingTrusted = false
+    @State private var showingAdvanced = false
+    @State private var confirmingReset = false
     @State private var editingPIN = false
     @State private var blockedByPIN = false
     @State private var nameDraft = ""
@@ -82,6 +85,7 @@ struct LocalSendSettings: View {
         }
         .onChange(of: folder) { _, _ in service.syncWithPreferences() }
         .onChange(of: autoCopy) { _, _ in service.syncWithPreferences() }
+        .onChange(of: sendChecksum) { _, _ in service.syncWithPreferences() }
     }
 
     private func dismissTools() {
@@ -130,48 +134,84 @@ struct LocalSendSettings: View {
     }
 
     private var preferences: some View {
-        SettingsCard {
-            VStack(spacing: 0) {
-                deviceName
-                Divider()
-                saveFolder
-                Divider()
-                switchRow(.encryptedReceive, help: .encryptionHelp, isOn: Binding(
-                    get: { !useHTTP },
-                    set: { encrypted in
-                        if !encrypted && hasPIN { blockedByPIN = true }
-                        else { useHTTP = !encrypted }
-                    }
-                ))
-                .disabled(busy || service.status == .starting)
-                .alert(text(.disablePINFirst), isPresented: $blockedByPIN) {
-                    Button(text(.close), role: .cancel) {}
-                }
-                Divider()
-                HStack(spacing: 6) {
-                    Text(text(.trustedDevices))
-                    LocalSendHelp(message: text(.policyHelp))
-                    Spacer()
-                    Button(text(.manage)) { showingTrusted = true }.buttonStyle(.link)
-                        .sheet(isPresented: $showingTrusted) { LocalSendTrustedDevices() }
-                }.frame(minHeight: 35)
-                if !useHTTP {
+        VStack(alignment: .leading, spacing: 14) {
+            SettingsCard {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(text(.sectionGeneral)).font(.headline).padding(.bottom, 6)
+                    deviceName
                     Divider()
-                    switchRow(.requirePIN, help: .pinExplanation, isOn: Binding(
-                        get: { hasPIN },
-                        set: { requested in
-                            // The service commits this switch only after the PIN is stored.
-                            if requested { editingPIN = true }
-                            else { service.setPIN(nil) }
-                        }
-                    ), action: hasPIN ? .change : nil) { editingPIN = true }
-                    .disabled(!service.ready)
-                    .sheet(isPresented: $editingPIN) { LocalSendPINEditor() }
+                    saveFolder
+                    Divider()
+                    switchRow(.autoCopy, isOn: $autoCopy)
+                    Divider()
+                    switchRow(.showInPanel, isOn: $showInPanel)
                 }
-                Divider()
-                switchRow(.autoCopy, isOn: $autoCopy)
-                Divider()
-                switchRow(.showInPanel, isOn: $showInPanel)
+            }
+            SettingsCard {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(text(.sectionSecurity)).font(.headline).padding(.bottom, 6)
+                    HStack(spacing: 6) {
+                        Text(text(.trustedDevices))
+                        LocalSendHelp(message: text(.policyHelp))
+                        Spacer()
+                        Button(text(.manage)) { showingTrusted = true }.buttonStyle(.link)
+                            .sheet(isPresented: $showingTrusted) { LocalSendTrustedDevices() }
+                    }.frame(minHeight: 35)
+                    if !useHTTP {
+                        Divider()
+                        switchRow(.requirePIN, help: .pinExplanation, isOn: Binding(
+                            get: { hasPIN },
+                            set: { requested in
+                                // The service commits this switch only after the PIN is stored.
+                                if requested { editingPIN = true }
+                                else { service.setPIN(nil) }
+                            }
+                        ), action: hasPIN ? .change : nil) { editingPIN = true }
+                        .disabled(!service.ready)
+                        .sheet(isPresented: $editingPIN) { LocalSendPINEditor() }
+                    }
+                }
+            }
+            SettingsCard {
+                DisclosureGroup(isExpanded: $showingAdvanced) {
+                    VStack(spacing: 0) {
+                        Divider().padding(.top, 6)
+                        switchRow(.encryptedReceive, help: .encryptionHelp, isOn: Binding(
+                            get: { !useHTTP },
+                            set: { encrypted in
+                                if !encrypted && hasPIN { blockedByPIN = true }
+                                else { useHTTP = !encrypted }
+                            }
+                        ))
+                        .disabled(busy || service.status == .starting)
+                        .alert(text(.disablePINFirst), isPresented: $blockedByPIN) {
+                            Button(text(.close), role: .cancel) {}
+                        }
+                        Divider()
+                        switchRow(.sendChecksum, help: .sendChecksumHelp, isOn: $sendChecksum)
+                        Divider()
+                        HStack(spacing: 6) {
+                            Text(text(.manualDevices))
+                            Spacer()
+                            Button(text(.manage)) { showingManual = true }.buttonStyle(.link)
+                        }.frame(minHeight: 35)
+                        if !useHTTP {
+                            Divider()
+                            HStack(spacing: 6) {
+                                Text(text(.resetIdentity))
+                                Spacer()
+                                Button(text(.resetIdentity), role: .destructive) { confirmingReset = true }
+                                    .disabled(busy || service.status == .starting)
+                                    .alert(text(.resetIdentity), isPresented: $confirmingReset) {
+                                        Button(text(.resetIdentity), role: .destructive) { service.resetIdentity() }
+                                        Button(text(.cancel), role: .cancel) {}
+                                    } message: { Text(text(.resetWarning)) }
+                            }.frame(minHeight: 35)
+                        }
+                    }
+                } label: {
+                    Text(text(.sectionAdvanced)).font(.headline)
+                }
             }
         }
     }

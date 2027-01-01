@@ -20,7 +20,20 @@ extension LocalSendFailure {
         case .httpPINUnavailable: .httpPINUnavailable
         case .rejected: .rejected
         case .busy: .busy
+        case .localBusy: .localBusy
         case .rateLimited: .rateLimited
+        case .clientAuthMissing: .clientAuthMissing
+        case .tooManyFiles: .tooManyFiles
+        }
+    }
+
+    var hintKey: LocalSendStrings.Key? {
+        switch self {
+        case .network: .networkErrorHint
+        case .busy: .peerBusyHint
+        case .invalid: .invalidListHint
+        case .identityMismatch: .identityMismatchHint
+        default: nil
         }
     }
 }
@@ -35,14 +48,24 @@ struct LocalSendStatusBadge: View {
         LocalSendStrings.text(key, language: l10n.language)
     }
 
+    private var alternatePort: Int? {
+        if case .listening(let port) = service.status, port != 53317 { return port }
+        return nil
+    }
+
     private var badge: (String, Color) {
         guard enabled else { return (text(.disabled), .secondary) }
         switch service.status {
         case .disabled: return (text(.disabled), .secondary)
         case .starting: return (text(.starting), .orange)
         case .listening(let port):
-            if summary { return service.useHTTP ? (text(.plainReceive), .orange) : (text(.readyToReceive), .green) }
-            return ("\(text(.listening)) \(port) · \(service.useHTTP ? "HTTP" : "HTTPS")", service.useHTTP ? .orange : .green)
+            if summary {
+                let base = service.useHTTP ? text(.plainReceive) : text(.readyToReceive)
+                let label = port == 53317 ? base : "\(base) · \(port)"
+                return (label, (service.useHTTP || port != 53317) ? .orange : .green)
+            }
+            return ("\(text(.listening)) \(port) · \(service.useHTTP ? "HTTP" : "HTTPS")",
+                    (service.useHTTP || port != 53317) ? .orange : .green)
         case .sendOnly: return (text(.sendOnly), .orange)
         case .identityError: return (text(.identityError), .red)
         case .storageError: return (text(summary ? .failed : .storage), .red)
@@ -54,6 +77,11 @@ struct LocalSendStatusBadge: View {
             HStack(spacing: 6) {
                 Circle().fill(badge.1).frame(width: 7, height: 7)
                 Text(badge.0)
+            }
+            if !summary, enabled, alternatePort != nil {
+                Label(text(.alternatePortNotice), systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if #available(macOS 15, *), !summary, enabled, case .likelyDenied = service.networkStatus {
                 Label(text(.networkDenied), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
@@ -97,39 +125,90 @@ struct LocalSendDeviceLabel: View {
         }
     }
 
-    private var detail: String {
-        let addresses = device.addresses.map(\.label).joined(separator: ", ")
-        return [device.deviceModel.flatMap { $0 == device.alias ? nil : $0 }, addresses]
-            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+    private func text(_ key: LocalSendStrings.Key) -> String {
+        LocalSendStrings.text(key, language: l10n.language)
+    }
+
+    private var addressesText: String {
+        device.addresses.map(\.label).joined(separator: ", ")
+    }
+
+    private var modelText: String? {
+        device.deviceModel.flatMap { $0 == device.alias || $0.isEmpty ? nil : $0 }
+    }
+
+    private var offlineText: String {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .short
+        let relative = formatter.localizedString(for: device.lastSeen, relativeTo: Date())
+        return "\(text(.offline)) · \(text(.lastSeen)) \(relative)"
+    }
+
+    private var reachabilityHint: (symbol: String, color: Color, tip: String)? {
+        guard device.online else { return nil }
+        if device.reachableFromUs && device.reachedUs {
+            return ("arrow.left.arrow.right", .secondary, text(.reachabilityBoth))
+        }
+        if device.reachableFromUs && !device.reachedUs {
+            return ("arrow.up.right", .secondary, text(.reachabilityOutboundOnly))
+        }
+        if !device.reachableFromUs && device.reachedUs {
+            return ("arrow.down.left", .orange, text(.reachabilityInboundOnly))
+        }
+        return nil
+    }
+
+    private var subtitle: String {
+        if !device.online { return offlineText }
+        if layout == .details {
+            return [modelText, addressesText].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        }
+        return modelText ?? ""
+    }
+
+    private var hoverHelp: String {
+        var parts = [device.alias]
+        if let model = modelText { parts.append(model) }
+        if !addressesText.isEmpty { parts.append(addressesText) }
+        if let reach = reachabilityHint { parts.append(reach.tip) }
+        return parts.joined(separator: " · ")
     }
 
     var body: some View {
         let secure = device.transport == .https
         let protocolName = secure ? "HTTPS" : "HTTP"
-        let status = LocalSendStrings.text(secure ? .encrypted : .unencrypted, language: l10n.language)
+        let status = text(secure ? .encrypted : .unencrypted)
         let description = "\(protocolName) · \(status)"
-        let label = layout == .settings ? status : (layout == .panel ? protocolName : description)
         HStack(spacing: 8) {
             Image(systemName: symbol).frame(width: 18).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    Text(verbatim: device.alias).fontWeight(.medium).lineLimit(1).help(device.alias)
+                    Text(verbatim: device.alias).fontWeight(.medium).lineLimit(1)
                     if autoSave { LocalSendAutoSaveBadge() }
-                    if !device.online {
-                        Text(LocalSendStrings.text(.offline, language: l10n.language)).foregroundStyle(.secondary)
+                    if let reach = reachabilityHint, layout != .settings {
+                        Image(systemName: reach.symbol)
+                            .font(.caption2)
+                            .foregroundStyle(reach.color)
+                            .help(reach.tip)
+                            .accessibilityLabel(reach.tip)
                     }
                 }
-                if layout != .settings, !detail.isEmpty {
-                    Text(verbatim: detail).font(.caption).foregroundStyle(.secondary)
-                        .lineLimit(1).truncationMode(.middle).help(detail)
+                if !subtitle.isEmpty && (layout != .settings || !device.online) {
+                    Text(verbatim: subtitle).font(.caption).foregroundStyle(.secondary)
+                        .lineLimit(1).truncationMode(.middle)
                 }
             }
             Spacer(minLength: 2)
-            Label(label, systemImage: secure ? "lock.fill" : "lock.open.fill")
-                .font(.caption.weight(.medium)).fixedSize()
-                .foregroundStyle(secure ? Color.green : Color.orange)
-                .help(description).accessibilityLabel(description)
+            if !secure || layout == .details {
+                let label = layout == .details ? description : (layout == .settings ? status : protocolName)
+                Label(label, systemImage: secure ? "lock.fill" : "lock.open.fill")
+                    .font(.caption.weight(.medium)).fixedSize()
+                    .foregroundStyle(secure ? Color.green : Color.orange)
+                    .help(description).accessibilityLabel(description)
+            }
         }
+        .opacity(device.online ? 1 : 0.55)
+        .help(hoverHelp)
     }
 }
 
@@ -203,7 +282,10 @@ struct LocalSendSearchControls: View {
             } else if case .finished(let issue?) = service.search {
                 Label(description(issue), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
             } else if addManually != nil, count == 0, case .finished = service.search {
-                Text(text(.emptySearch)).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(text(.emptySearch)).foregroundStyle(.secondary)
+                    Text(text(.refreshOnPhoneHint)).foregroundStyle(.secondary)
+                }
             }
         }
     }
@@ -225,6 +307,13 @@ struct PanelLocalSendView: View {
     @State private var targeted = false
     @State private var dropID = UUID()
     @State private var displayedDraftID: UUID?
+    @State private var localIPs: [String] = []
+    @State private var vpnActive = false
+    @State private var setupNameDraft = ""
+    @State private var showInlineManual = false
+    @State private var manualHost = ""
+    @State private var manualPort = "53317"
+    @State private var manualTested = false
     var standalone = false
     var recipient: LocalSendDestination? = nil
     var onClose: () -> Void
@@ -238,6 +327,15 @@ struct PanelLocalSendView: View {
         return LocalSendSupport.effectiveDeviceName()
     }
 
+    private var localHashtag: String? {
+        LocalSendSupport.localHashtag(from: localIPs)
+    }
+
+    private func refreshDiagnostics() {
+        localIPs = LocalSendSupport.activeIPv4Addresses()
+        vpnActive = LocalSendSupport.isVPNActive()
+    }
+
     private func openSettings() {
         SettingsRouter.shared.request(.localSend)
         appDelegate()?.openSettingsWindow()
@@ -247,7 +345,10 @@ struct PanelLocalSendView: View {
         if let recipient { target = recipient.id; return }
         let online = service.devices.filter(\.online)
         if let current = target, online.contains(where: { $0.id == current }) { return }
-        if online.count == 1 && service.draft?.external != true {
+        let lastID = service.lastTargetID
+        if !lastID.isEmpty, online.contains(where: { $0.id == lastID }) {
+            target = lastID
+        } else if online.count == 1 {
             target = online[0].id
         } else if target != nil {
             target = nil
@@ -256,7 +357,6 @@ struct PanelLocalSendView: View {
 
     private func applyDraft() {
         displayedDraftID = service.draft?.id
-        if service.draft?.external == true { target = nil }
         if case .text(let staged) = service.draft?.payload {
             composerMode = .text
             message = staged
@@ -311,6 +411,22 @@ struct PanelLocalSendView: View {
         service.devices.first { $0.online && $0.id == target }
     }
 
+    private var canQuickSend: Bool {
+        guard ready, service.sending?.state.active != true else { return false }
+        return composerMode == .files ? hasFiles : !message.isEmpty
+    }
+
+    private func sendCurrent(to deviceID: String) {
+        if composerMode == .files {
+            guard hasFiles else { return }
+            service.send(to: deviceID)
+        } else {
+            guard !message.isEmpty else { return }
+            awaitingTextFinish = true
+            service.send(to: deviceID, message: message)
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let recipient {
@@ -330,6 +446,8 @@ struct PanelLocalSendView: View {
         }
         .font(.caption).controlSize(.small)
         .onAppear {
+            setupNameDraft = configuredName
+            refreshDiagnostics()
             if let recipient { composerMode = recipient.textMode ? .text : .files }
             else { applyDraft() }
             syncTarget()
@@ -339,7 +457,13 @@ struct PanelLocalSendView: View {
             if prefill == .reading, (mode == .text) != recipient?.textMode { prefill = .done }
         }
         .onChange(of: ready, initial: true) { _, ready in
-            if ready && recipient == nil { service.refresh() }
+            if ready && recipient == nil {
+                refreshDiagnostics()
+                service.refresh()
+            }
+        }
+        .onChange(of: service.search) { _, _ in
+            refreshDiagnostics()
         }
         .onDisappear {
             prefill = .done
@@ -374,52 +498,94 @@ struct PanelLocalSendView: View {
     }
 
     @ViewBuilder private var panelContent: some View {
-        HStack(spacing: 8) {
-            Label(text(.title), systemImage: AppFeature.localSend.symbolName).font(.headline)
-            Spacer()
-            Button(text(.settings), systemImage: "gearshape") { openSettings() }
-                .labelStyle(.iconOnly).help(text(.settings))
-            Button(text(.close), systemImage: "xmark.circle.fill") {
-                service.stage(nil)
-                onClose()
-            }.labelStyle(.iconOnly).help(text(.close))
-        }
-        .buttonStyle(.plain)
-        LocalSendStatusBadge()
-        if enabled {
-            Text(localAlias).foregroundStyle(.secondary).lineLimit(1)
-            if service.trustWriteFailed { LocalSendTrustWriteError() }
-            if let offer = service.pending {
-                LocalSendOfferCard(offer: offer).id(offer.id).panelCard()
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Label(text(.title), systemImage: AppFeature.localSend.symbolName).font(.headline)
+                Spacer()
+                Button(text(.settings), systemImage: "gearshape") { openSettings() }
+                    .labelStyle(.iconOnly).help(text(.settings))
+                Button(text(.close), systemImage: "xmark.circle.fill") {
+                    service.stage(nil)
+                    onClose()
+                }.labelStyle(.iconOnly).help(text(.close))
             }
-            if let transfer = service.receiving, transfer.state != .finished, service.pending == nil {
-                TransferCard(transfer: transfer, outgoing: false)
-            }
-            outgoing
-            if ready {
-                nearby
-                composer.disabled(service.sending?.state.active == true)
-            }
-            let received = service.history.received
-            if let latest = received.first {
-                TransferCard(transfer: latest, outgoing: false)
-                if received.count > 1 {
-                    DisclosureGroup(text(.received)) {
-                        ForEach(received.dropFirst()) { result in
-                            TransferCard(transfer: result, outgoing: false)
+            .buttonStyle(.plain)
+            LocalSendStatusBadge()
+            if enabled {
+                HStack(spacing: 6) {
+                    Text(localAlias).foregroundStyle(.secondary).lineLimit(1)
+                    if let code = localHashtag {
+                        Button {
+                            service.copy(code)
+                        } label: {
+                            Text(verbatim: code)
+                                .font(.caption.monospaced().weight(.medium))
+                                .padding(.horizontal, 5).padding(.vertical, 1)
+                                .background(.quaternary, in: Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .help("\(text(.currentIP)): \(localIPs.first ?? "")")
+                    }
+                }
+                if service.trustWriteFailed { LocalSendTrustWriteError() }
+                if let offer = service.pending {
+                    LocalSendOfferCard(offer: offer).id(offer.id).panelCard()
+                }
+                if let transfer = service.receiving, transfer.state != .finished, service.pending == nil {
+                    TransferCard(transfer: transfer, outgoing: false)
+                }
+                outgoing
+                if ready {
+                    nearby
+                    composer.disabled(service.sending?.state.active == true)
+                }
+                let received = service.history.received
+                if let latest = received.first {
+                    TransferCard(transfer: latest, outgoing: false)
+                    if received.count > 1 {
+                        DisclosureGroup(text(.received)) {
+                            ForEach(received.dropFirst()) { result in
+                                TransferCard(transfer: result, outgoing: false)
+                            }
                         }
                     }
                 }
+            } else {
+                firstEnableGuide
             }
-        } else {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(text(.subtitle)).foregroundStyle(.secondary)
-                Button(text(.enabled)) {
-                    enabled = true
-                    service.syncWithPreferences()
-                }.buttonStyle(.borderedProminent)
-            }.panelCard()
         }
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .strokeBorder(Color.accentColor, lineWidth: targeted ? 2 : 0)
+                .allowsHitTesting(false)
+        )
+        .onDrop(of: [.fileURL], isTargeted: $targeted, perform: dropFiles)
+    }
+
+    private var firstEnableGuide: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(text(.subtitle)).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 5) {
+                Label(text(.setupStepPermission), systemImage: "1.circle.fill")
+                Label(text(.setupStepSameWifi), systemImage: "2.circle.fill")
+                HStack(spacing: 6) {
+                    Image(systemName: "3.circle.fill").foregroundStyle(.secondary)
+                    Text(text(.deviceName)).foregroundStyle(.secondary)
+                    TextField(localAlias, text: $setupNameDraft)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit {
+                            configuredName = LocalSendSupport.deviceName(setupNameDraft)
+                        }
+                }
+            }
+            .foregroundStyle(.secondary)
+            Button(text(.enabled)) {
+                let cleaned = LocalSendSupport.deviceName(setupNameDraft)
+                if cleaned != configuredName { configuredName = cleaned }
+                enabled = true
+                service.syncWithPreferences()
+            }.buttonStyle(.borderedProminent)
+        }.panelCard()
     }
 
     @ViewBuilder private var outgoing: some View {
@@ -430,7 +596,12 @@ struct PanelLocalSendView: View {
         }
         if let failure = service.failure, service.sending?.state != .failed(failure),
            service.receiving?.state != .failed(failure) {
-            Text(text(failure.displayKey)).foregroundStyle(.orange)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(text(failure.displayKey)).foregroundStyle(.orange)
+                if let hint = failure.hintKey {
+                    Text(text(hint)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+            }
         }
     }
 
@@ -438,33 +609,133 @@ struct PanelLocalSendView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(text(.nearby)).bold()
             LocalSendSearchControls()
-            if !service.devices.contains(where: \.online), case .finished = service.search {
-                Text(text(.troubleshooting)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Button(text(.manualDevices)) { openSettings() }
+            if !service.devices.contains(where: \.online), case .finished(let issue) = service.search {
+                emptySearchChecklist(issue: issue)
             }
             ForEach(service.devices) { device in
                 let selected = target == device.id
-                Button {
-                    target = device.id
-                } label: {
-                    HStack(spacing: 6) {
-                        LocalSendDeviceLabel(device: device, layout: .panel,
-                                             autoSave: service.autoSaves(device))
-                        Image(systemName: selected ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                HStack(spacing: 6) {
+                    Button {
+                        target = device.id
+                    } label: {
+                        HStack(spacing: 6) {
+                            LocalSendDeviceLabel(device: device, layout: .panel,
+                                                 autoSave: service.autoSaves(device))
+                            Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                        }
+                        .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, 6).padding(.vertical, 4)
-                    .background(selected ? Color.accentColor.opacity(0.12) : Color.clear,
-                                in: RoundedRectangle(cornerRadius: 6))
-                    .contentShape(Rectangle())
-                }.buttonStyle(.plain).disabled(!device.online).help(device.fingerprint)
+                    .buttonStyle(.plain)
+                    .disabled(!device.online)
+                    if device.online && canQuickSend {
+                        Button(text(.send)) {
+                            target = device.id
+                            sendCurrent(to: device.id)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .controlSize(.mini)
+                    }
+                }
+                .padding(.horizontal, 6).padding(.vertical, 4)
+                .background(selected ? Color.accentColor.opacity(0.12) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 6))
             }
         }.panelCard()
     }
 
+    @ViewBuilder
+    private func emptySearchChecklist(issue: LocalSendSearchIssue?) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            if #available(macOS 15, *) {
+                HStack(spacing: 6) {
+                    Image(systemName: service.networkStatus == .likelyDenied ? "exclamationmark.triangle.fill" : "checkmark.circle")
+                        .foregroundStyle(service.networkStatus == .likelyDenied ? .orange : .secondary)
+                    Text(text(service.networkStatus == .likelyDenied ? .networkDenied : .localNetwork))
+                        .foregroundStyle(service.networkStatus == .likelyDenied ? .orange : .secondary)
+                    Spacer(minLength: 4)
+                    Button(text(.openSettings)) { Permissions.shared.openLocalNetworkSettings() }
+                        .buttonStyle(.link)
+                }
+            }
+            HStack(spacing: 6) {
+                Image(systemName: localIPs.isEmpty ? "wifi.slash" : "network")
+                    .foregroundStyle(localIPs.isEmpty ? .orange : .secondary)
+                Text(localIPs.isEmpty
+                     ? text(.noInterfaces)
+                     : "\(text(.currentIP)): \(localIPs.joined(separator: ", "))")
+                    .foregroundStyle(localIPs.isEmpty ? .orange : .secondary)
+                    .lineLimit(1).truncationMode(.middle)
+            }
+            if vpnActive {
+                Label(text(.vpnDetected), systemImage: "exclamationmark.shield")
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if issue == .multicastFailed {
+                Label(text(.multicastFailed), systemImage: "exclamationmark.triangle")
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(text(.refreshOnPhoneHint))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            inlineManualAdd
+        }
+        .padding(.vertical, 2)
+    }
+
+    private var inlineManualAdd: some View {
+        let trimmed = manualHost.trimmingCharacters(in: .whitespacesAndNewlines)
+        let validInput = LocalSendSupport.validManualInput(trimmed, hasLocalIP: !localIPs.isEmpty)
+        let validPort = (1...65535).contains(Int(manualPort) ?? 0)
+        return DisclosureGroup(text(.addManually), isExpanded: $showInlineManual) {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    TextField(text(.hashtagHint), text: $manualHost)
+                        .textFieldStyle(.roundedBorder)
+                    TextField(text(.port), text: $manualPort)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(width: 60)
+                    if service.isProbing {
+                        ProgressView().controlSize(.small)
+                    } else {
+                        Button(text(.probe)) {
+                            if let port = Int(manualPort) {
+                                manualTested = true
+                                service.probe(host: trimmed, port: port)
+                            }
+                        }
+                        .disabled(!validInput || !validPort || !service.ready)
+                    }
+                }
+                .onChange(of: manualHost) { manualTested = false }
+                .onChange(of: manualPort) { manualTested = false }
+                if manualTested, let candidate = service.candidate {
+                    HStack {
+                        Text(verbatim: "\(candidate.alias) (\(candidate.address.label))").lineLimit(1)
+                        Spacer()
+                        Button(text(.add)) {
+                            service.addManual()
+                            manualHost = ""
+                            manualTested = false
+                            showInlineManual = false
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(service.manual.contains { $0.address == candidate.address })
+                    }
+                } else if manualTested, let failure = service.probeFailure {
+                    Text(text(failure.displayKey)).foregroundStyle(.orange)
+                }
+            }
+            .padding(.top, 4)
+        }
+    }
+
     private func dropFiles(_ providers: [NSItemProvider]) -> Bool {
-        guard ready, !service.bindingFiles, (1...1000).contains(providers.count) else { return false }
+        guard ready, !service.bindingFiles, (1...LocalSendSupport.maxFileCount).contains(providers.count) else { return false }
         if prefill == .reading { prefill = .done }
+        composerMode = .files
         let draftID = service.draft?.id
         let token = UUID()
         dropID = token
@@ -512,7 +783,6 @@ struct PanelLocalSendView: View {
                 Label(text(.dropFiles), systemImage: "arrow.down.doc")
                     .frame(maxWidth: .infinity).padding(8)
                     .background(Color.accentColor.opacity(targeted ? 0.2 : 0.06), in: RoundedRectangle(cornerRadius: 6))
-                    .onDrop(of: [.fileURL], isTargeted: $targeted, perform: dropFiles)
                 if let draft = service.draft {
                     switch draft.payload {
                     case nil: ProgressView(text(.preparing))
@@ -574,6 +844,7 @@ struct PanelLocalSendView: View {
                         if let destination { service.send(to: destination.id) }
                     }
                     .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.return, modifiers: .command)
                     .disabled(destination == nil || !hasFiles)
                 }
             } else {
@@ -687,22 +958,42 @@ private struct TransferCard: View {
 
     private var stateKey: LocalSendStrings.Key { transfer.stateKey(outgoing: outgoing) }
 
+    private var failureValue: LocalSendFailure? {
+        if case .failed(let error) = transfer.state { return error }
+        return nil
+    }
+
+    private var revealTitle: String {
+        let base = text(.reveal)
+        if !outgoing, transfer.failedFiles > 0 || (transfer.state != .finished && transfer.totalFiles > 0) {
+            let total = max(transfer.totalFiles, transfer.urls.count)
+            return "\(base) (\(transfer.urls.count)/\(total))"
+        }
+        return base
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Image(systemName: outgoing ? "arrow.up.circle" : "arrow.down.circle")
                 Text(transfer.alias).bold().lineLimit(1)
                 Spacer()
-                Text(text(stateKey))
+                Text(transfer.state == .waiting ? text(.waitingForAcceptance) : text(stateKey))
             }
             if transfer.state.active {
                 if !transfer.name.isEmpty {
                     Text(transfer.name).lineLimit(1).truncationMode(.middle)
                     ProgressView(value: transfer.fileProgress)
                 }
-                ProgressView(value: transfer.progress) { Text(text(.transfer)) }
+                if transfer.state == .waiting {
+                    ProgressView().controlSize(.small)
+                } else {
+                    ProgressView(value: transfer.progress) { Text(text(.transfer)) }
+                }
                 HStack {
-                    Text(transfer.progress, format: .percent.precision(.fractionLength(0)))
+                    if transfer.state != .waiting {
+                        Text(transfer.progress, format: .percent.precision(.fractionLength(0)))
+                    }
                     if (transfer.state == .uploading || transfer.state == .receiving),
                        transfer.speed.isFinite, transfer.speed > 0 {
                         let bytesPerSecond = Int64(min(transfer.speed, Double(Int64.max)))
@@ -713,24 +1004,32 @@ private struct TransferCard: View {
                         if outgoing { service.cancelSend() } else { service.cancelReceive() }
                     }
                 }
-            } else if transfer.state == .finished {
-                if !outgoing, let message = transfer.message {
+            } else {
+                if let hint = failureValue?.hintKey {
+                    Text(text(hint)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                if !outgoing, transfer.state == .finished, let message = transfer.message {
                     Text(verbatim: message).lineLimit(5).textSelection(.enabled)
                     Button(text(.copy)) { service.copy(message) }
                 }
                 if !transfer.urls.isEmpty {
-                    Button(text(.reveal)) { service.reveal(transfer) }
+                    Button(revealTitle) { service.reveal(transfer) }
                 }
-            } else if outgoing && service.canRetry && stateKey != .httpPINUnavailable {
-                HStack {
-                    if stateKey == .pinRequired {
-                        SecureField(text(.pin), text: $pin)
-                        Button(text(.retry)) {
-                            service.retry(pin: pin)
-                            pin = ""
-                        }.disabled(pin.isEmpty)
-                    } else {
-                        Button(text(.retry)) { service.retry() }
+                if outgoing && service.canRetry && stateKey != .httpPINUnavailable && stateKey != .clientAuthMissing {
+                    HStack {
+                        if stateKey == .pinRequired {
+                            SecureField(text(.pin), text: $pin)
+                            Button(text(.retry)) {
+                                service.retry(pin: pin)
+                                pin = ""
+                            }.disabled(pin.isEmpty)
+                        } else if failureValue == .identityMismatch, let targetID = transfer.targetID {
+                            Button(text(.forgetDevice)) { service.forgetPeer(targetID: targetID) }
+                        } else if failureValue == .timedOut || transfer.state == .timedOut {
+                            Button(text(.resend)) { service.retry() }
+                        } else {
+                            Button(text(.retry)) { service.retry() }
+                        }
                     }
                 }
             }
@@ -744,60 +1043,163 @@ private struct LocalSendOfferCard: View {
     @ObservedObject private var l10n = L10n.shared
     @AppStorage(DefaultsKey.localSendEnabled) private var enabled = false
     @State private var trust = false
+    @State private var selectedIDs: Set<String>
+    @State private var showAllFiles = false
+    @State private var showDetails = false
+    @State private var saveFolder: URL
     let offer: LocalSendOffer
+
+    init(offer: LocalSendOffer) {
+        self.offer = offer
+        _selectedIDs = State(initialValue: Set(offer.files.map(\.id)))
+        _saveFolder = State(initialValue: offer.folder)
+    }
 
     private func text(_ key: LocalSendStrings.Key) -> String {
         LocalSendStrings.text(key, language: l10n.language)
     }
 
+    private var selectedFiles: [LocalSendFileDto] {
+        offer.files.filter { selectedIDs.contains($0.id) }
+    }
+
+    private var headerTitle: String {
+        if offer.message != nil {
+            return "\(offer.alias) · \(text(.message))"
+        }
+        let totalBytes = selectedFiles.reduce(Int64(0)) { $0 + $1.size }
+        let sizeStr = ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file)
+        return "\(offer.alias) · \(selectedFiles.count) \(text(.files)) (\(sizeStr))"
+    }
+
+    private var quickFolders: [(name: String, url: URL)] {
+        var list: [(String, URL)] = []
+        let candidates: [URL] = [offer.folder, .downloadsDirectory, .desktopDirectory]
+        var seen = Set<String>()
+        for url in candidates {
+            let std = url.standardizedFileURL
+            if seen.insert(std.path).inserted {
+                list.append((FileManager.default.displayName(atPath: std.path), std))
+            }
+        }
+        if seen.insert(saveFolder.standardizedFileURL.path).inserted {
+            list.insert((FileManager.default.displayName(atPath: saveFolder.path), saveFolder), at: 0)
+        }
+        return list
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(text(.receiveRequest)).bold()
-                Spacer()
+            HStack(alignment: .top) {
+                Text(headerTitle).font(.headline).lineLimit(2)
+                Spacer(minLength: 6)
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let seconds = max(0, Int(ceil(offer.deadline.timeIntervalSince(context.date))))
-                    Text("\(seconds) \(text(.seconds))").monospacedDigit()
-                }
-            }
-            HStack {
-                Text(offer.alias).font(.headline).lineLimit(1)
-                if offer.transport == .http {
-                    Text(verbatim: offer.sourceIP).foregroundStyle(.secondary).fixedSize().help(offer.fingerprint)
+                    Text("\(seconds) \(text(.seconds))").monospacedDigit().foregroundStyle(.secondary)
                 }
             }
             if offer.transport == .http {
                 Label(text(.httpReceiveWarning), systemImage: "exclamationmark.triangle").foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)
-            } else {
-                Text(String(offer.fingerprint.prefix(16))).monospaced().help(offer.fingerprint)
             }
-            ScrollView {
-                if let message = offer.message {
-                    Text(verbatim: message).frame(maxWidth: .infinity, alignment: .leading)
-                } else {
-                    LazyVStack(alignment: .leading, spacing: 6) {
-                        ForEach(offer.files) { file in
-                            Text(verbatim: file.fileName)
-                            Text(file.fileType + " · " + ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))
-                                .foregroundStyle(.secondary)
+            if let message = offer.message {
+                ScrollView {
+                    Text(verbatim: message)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .textSelection(.enabled)
+                }
+                .frame(maxHeight: 110)
+            } else {
+                let visibleFiles = showAllFiles ? offer.files : Array(offer.files.prefix(3))
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 4) {
+                        ForEach(visibleFiles) { file in
+                            HStack(spacing: 6) {
+                                if offer.files.count > 1 {
+                                    Toggle("", isOn: Binding(
+                                        get: { selectedIDs.contains(file.id) },
+                                        set: { isOn in
+                                            if isOn { selectedIDs.insert(file.id) }
+                                            else { selectedIDs.remove(file.id) }
+                                        }
+                                    ))
+                                    .toggleStyle(.checkbox)
+                                    .labelsHidden()
+                                }
+                                Text(verbatim: file.fileName).lineLimit(1).truncationMode(.middle)
+                                Spacer(minLength: 4)
+                                Text(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))
+                                    .foregroundStyle(.secondary).monospacedDigit()
+                            }
                         }
                     }
                 }
-            }.frame(height: 100)
-            if offer.message == nil {
-                let totalBytes = offer.files.reduce(Int64(0)) { $0 + $1.size }
-                Text("\(text(.fileCount)) · \(offer.files.count) · \(ByteCountFormatter.string(fromByteCount: totalBytes, countStyle: .file))")
-                Label(offer.folder.path, systemImage: "folder").lineLimit(2).truncationMode(.middle).help(offer.folder.path)
+                .frame(maxHeight: showAllFiles ? 150 : min(CGFloat(visibleFiles.count) * 24 + 4, 82))
+                if offer.files.count > 3 && !showAllFiles {
+                    Button("\(text(.showMoreFiles)) (\(offer.files.count))") { showAllFiles = true }
+                        .buttonStyle(.link)
+                }
+                HStack(spacing: 6) {
+                    Text(text(.saveFolder)).foregroundStyle(.secondary)
+                    Menu {
+                        ForEach(quickFolders, id: \.url.path) { entry in
+                            Button(entry.name) { saveFolder = entry.url }
+                        }
+                        Divider()
+                        Button(text(.chooseFolder)) {
+                            let picker = NSOpenPanel()
+                            picker.canChooseFiles = false
+                            picker.canChooseDirectories = true
+                            picker.canCreateDirectories = true
+                            picker.directoryURL = saveFolder
+                            NSApp.activate(ignoringOtherApps: true)
+                            if picker.runModal() == .OK, let url = picker.url { saveFolder = url }
+                        }
+                    } label: {
+                        Label(FileManager.default.displayName(atPath: saveFolder.path), systemImage: "folder")
+                            .lineLimit(1)
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                }
             }
+            DisclosureGroup(text(.details), isExpanded: $showDetails) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("\(text(.address)): \(offer.sourceIP) · \(offer.transport == .https ? "HTTPS" : "HTTP")")
+                        .font(.caption).foregroundStyle(.secondary)
+                    Text("\(text(.fingerprint)): \(String(offer.fingerprint.prefix(16)))")
+                        .font(.caption.monospaced()).foregroundStyle(.secondary).help(offer.fingerprint)
+                    if offer.message == nil, let first = offer.files.first {
+                        Text(first.fileType).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                .padding(.top, 2)
+            }
+            .font(.caption)
             LocalSendAutoSaveToggle(isOn: $trust)
             HStack {
                 Spacer()
                 Button(text(.reject)) { service.reject(offer.id) }
-                Button(text(.accept)) {
-                    guard offer.deadline > Date.now else { return }
-                    service.accept(offer.id, trust: trust)
-                }.buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.cancelAction)
+                if let message = offer.message {
+                    Button(text(.acceptAndCopy)) {
+                        guard offer.deadline > Date.now else { return }
+                        service.accept(offer.id, trust: trust)
+                        service.copy(message)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+                } else {
+                    Button(text(.accept)) {
+                        guard offer.deadline > Date.now, !selectedIDs.isEmpty else { return }
+                        let subset = selectedIDs.count == offer.files.count ? nil : selectedIDs
+                        let folderOverride = saveFolder.standardizedFileURL == offer.folder.standardizedFileURL ? nil : saveFolder
+                        service.accept(offer.id, selected: subset, folder: folderOverride, trust: trust)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .keyboardShortcut(.defaultAction)
+                    .disabled(selectedIDs.isEmpty)
+                }
             }
         }
         .font(.callout).controlSize(.small)
@@ -805,28 +1207,33 @@ private struct LocalSendOfferCard: View {
     }
 }
 
+private final class LocalSendPromptPanel: OverlayPanel {
+    override var canBecomeKey: Bool { true }
+}
+
 @MainActor
 final class LocalSendReceivePrompt {
     static let shared = LocalSendReceivePrompt()
-    private var panel: OverlayPanel?
+    private var panel: LocalSendPromptPanel?
 
     func show(_ offer: LocalSendOffer) {
         hide()
         guard AppFeature.localSend.isAvailable, UserDefaults.standard.bool(forKey: DefaultsKey.localSendEnabled),
               offer.deadline > Date.now, let screen = NSScreen.main ?? NSScreen.screens.first else { return }
-        let host = NSHostingView(rootView: LocalSendOfferCard(offer: offer).padding(16).frame(width: 380)
+        let host = NSHostingView(rootView: LocalSendOfferCard(offer: offer).padding(16).frame(width: 390)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14)))
         let size = host.fittingSize
         let area = screen.visibleFrame
         let frame = NSRect(x: area.maxX - size.width - 16, y: area.maxY - size.height - 16,
                            width: size.width, height: size.height)
-        let panel = OverlayPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
-                                 backing: .buffered, defer: false)
+        let panel = LocalSendPromptPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
+                                         backing: .buffered, defer: false)
         panel.level = .statusBar
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
         panel.hidesOnDeactivate = false
+        panel.becomesKeyOnlyIfNeeded = true
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle]
         panel.contentView = host
         self.panel = panel

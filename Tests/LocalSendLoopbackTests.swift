@@ -205,6 +205,31 @@ func testLocalSendLoopback(_ suite: TestSuite) throws {
     suite.expect(queue.sync { last?.state == .failed(.checksum) }, "checksum failure terminates session")
     suite.expect(try manager.contentsOfDirectory(atPath: folder.path).isEmpty, "failed transfer removes partial files")
 
+    let partialGood = LocalSendFileDto(id: "ok", fileName: "partial-ok.bin", size: 3, fileType: small.fileType)
+    var partialBad = LocalSendFileDto(id: "bad", fileName: "partial-bad.bin", size: 3, fileType: small.fileType)
+    partialBad.sha256 = String(repeating: "0", count: 64)
+    let partialBatch = try accept([partialGood, partialBad])
+    suite.expect(try request("upload", query: credentials(partialBatch, partialBad.id), body: bytes).status == 422,
+                 "single corrupt file in batch returns 422")
+    suite.expect(queue.sync { last?.state == .receiving && last?.failedFiles == 1 },
+                 "multi-file session continues after single file failure")
+    suite.expect(try request("upload", query: credentials(partialBatch, partialGood.id), body: bytes).status == 200,
+                 "remaining file in batch still uploads")
+    suite.expect(queue.sync { last?.state == .finished && last?.urls.count == 1 && last?.failedFiles == 1 && last?.skipped == 1 },
+                 "batch finishes with partial success preserving received files")
+    try manager.removeItem(at: folder.appendingPathComponent("partial-ok.bin"))
+
+    let overrideFolder = root.appendingPathComponent("override-inbox", isDirectory: true)
+    try manager.createDirectory(at: overrideFolder, withIntermediateDirectories: true)
+    queue.sync { decide = { [weak receiver] in receiver?.accept($0.id, folder: overrideFolder) } }
+    let overrideResp = try request("prepare-upload", body: payload([small]))
+    suite.expect(overrideResp.status == 200, "accept with folder override returns 200")
+    let overrideSession = try JSONDecoder().decode(LocalSendPrepareUploadResponse.self, from: overrideResp.body)
+    suite.expect(try request("upload", query: credentials(overrideSession, small.id), body: bytes).status == 200,
+                 "upload to override folder succeeds")
+    suite.expect((try? Data(contentsOf: overrideFolder.appendingPathComponent(small.fileName))) == bytes,
+                 "override folder receives file bytes")
+
     let data = Data((0...255).map(UInt8.init).flatMap { Array(repeating: $0, count: 2049) })
     let source = root.appendingPathComponent("source")
     try data.write(to: source)
@@ -311,9 +336,9 @@ private struct LoopbackWire {
         }
         let reply = try result.wait("TLS-only peer")
         suite.expect(try observed.wait("TLS-only request bytes") == 0, "TLS-only peer receives no HTTP bytes")
-        if case .failure(.identityMismatch) = reply {
-            suite.expect(true, "TLS-only peer refused")
-        } else { suite.expect(false, "a valid pin without a client certificate challenge must fail") }
+        if case .failure(.clientAuthMissing) = reply {
+            suite.expect(true, "TLS-only peer refused with distinct clientAuthMissing error")
+        } else { suite.expect(false, "a valid pin without a client certificate challenge must fail with clientAuthMissing") }
     }
 
     func checkImmediateClose204(_ suite: TestSuite) throws {

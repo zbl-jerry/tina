@@ -131,6 +131,10 @@ final class LocalSendWriter {
         if let hash = file.sha256, LocalSendSupport.hex(digest.finalize()) != hash.lowercased() {
             throw LocalSendFailure.checksum
         }
+        if let modified = file.metadata?.modified, let mtime = LocalSendSupport.parseISO8601(modified) {
+            var times = [timespec(tv_sec: 0, tv_nsec: Int(UTIME_OMIT)), mtime]
+            _ = futimens(fd, &times)
+        }
         guard fsync(fd) == 0 else { throw LocalSendFailure.storage }
         guard !cancelled() else { throw LocalSendFailure.cancelled }
         try verifyDirectory(root, relative: [])

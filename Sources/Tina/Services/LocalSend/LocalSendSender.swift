@@ -5,6 +5,7 @@ import Foundation
 
 /// One outgoing transfer. Never replay prepare or upload on another address after a peer has answered.
 final class LocalSendSender: @unchecked Sendable {
+    private static let maxConcurrentUploads = 3
     private let queue: DispatchQueue
     private let client: LocalSendHTTPClient
     private let info: LocalSendDeviceInfo
@@ -13,6 +14,9 @@ final class LocalSendSender: @unchecked Sendable {
     private var address: LocalSendAddress?
     private var session: LocalSendPrepareUploadResponse?
     private var task: UUID?
+    private var activeTasks: [String: UUID] = [:]
+    private var inFlightBytes: [String: Int64] = [:]
+    private var nextIndex = 0
     private var preparation: Task<Void, Never>?
     private var files: [LocalSendOutgoingFile] = []
     private var total: Int64 = 0
@@ -29,9 +33,10 @@ final class LocalSendSender: @unchecked Sendable {
         transfer = LocalSendTransfer(id: UUID().uuidString, alias: target.alias, state: .preparing, transport: target.transport, targetID: target.id)
     }
 
-    func send(_ payload: LocalSendPayload, pin: String?) {
+    func send(_ payload: LocalSendPayload, pin: String?, includeChecksum: Bool = false, skipPaths: Set<String> = []) {
         guard info.protocol == client.transport, target.transport == client.transport else { fail(.invalid); return }
         guard pin == nil || client.transport == .https else { fail(.httpPINUnavailable); return }
+        transfer.completedPaths = skipPaths
         switch payload {
         case .files(let sources): transfer.urls = sources.map(\.url)
         case .screenshot(_, let name): transfer.name = name
@@ -41,7 +46,9 @@ final class LocalSendSender: @unchecked Sendable {
         preparation = Task.detached(priority: .utility) { [weak self, queue] in
             var previous = 0.0
             let result = Result {
-                try LocalSendOutgoingFile.prepare(payload, cancelled: { Task.isCancelled },
+                try LocalSendOutgoingFile.prepare(payload, includeChecksum: includeChecksum,
+                                                  skipRelativePaths: skipPaths,
+                                                  cancelled: { Task.isCancelled },
                                                   progress: { value in
                     let now = ProcessInfo.processInfo.systemUptime
                     guard now - previous >= 0.1 else { return }
@@ -59,6 +66,9 @@ final class LocalSendSender: @unchecked Sendable {
                 switch result {
                 case .success(let files):
                     self.files = files
+                    self.transfer.totalFiles = files.count
+                    self.transfer.totalBytes = files.reduce(0) { $0 + $1.dto.size }
+                    self.transfer.firstFileName = files.first?.dto.fileName
                     self.probe(index: 0, pin: pin)
                 case .failure(let error): self.fail(error as? LocalSendFailure ?? .storage)
                 }
@@ -81,7 +91,8 @@ final class LocalSendSender: @unchecked Sendable {
                     self.prepare(at: endpoint, pin: pin)
                 } catch { self.fail(error as? LocalSendFailure ?? .invalid) }
             case .failure(let failure):
-                if self.client.transport == .http || failure == .identityMismatch || index + 1 >= min(self.target.addresses.count, 2) {
+                if self.client.transport == .http || failure == .identityMismatch || failure == .clientAuthMissing
+                    || index + 1 >= min(self.target.addresses.count, 2) {
                     self.fail(failure)
                 }
                 else { self.probe(index: index + 1, pin: pin) }
@@ -91,7 +102,7 @@ final class LocalSendSender: @unchecked Sendable {
 
     private func prepare(at endpoint: LocalSendAddress, pin: String?) {
         let payload = LocalSendPrepareUploadRequest(info: info, files: Dictionary(uniqueKeysWithValues: files.map { ($0.dto.id, $0.dto) }))
-        guard payload.valid, let body = try? JSONEncoder().encode(payload), body.count <= 1024 * 1024 else { fail(.invalid); return }
+        guard payload.valid, let body = try? JSONEncoder().encode(payload), body.count <= Int(LocalSendSupport.prepareBodyLimit) else { fail(.invalid); return }
         transition(.waiting)
         task = client.request(ip: endpoint.ip, port: endpoint.port, expected: target.fingerprint, route: "prepare-upload",
                               query: pin.map { ["pin": $0] } ?? [:], body: body) { [weak self] result in
@@ -110,43 +121,67 @@ final class LocalSendSender: @unchecked Sendable {
                 self.transfer.skipped = self.files.count - accepted.files.count
                 self.files.removeAll { accepted.files[$0.dto.id] == nil }
                 if self.transfer.skipped > 0 { self.transfer.urls = self.files.compactMap(\.url) }
+                self.transfer.totalFiles = self.files.count
                 self.total = self.files.reduce(0) { $0 + $1.dto.size }
+                self.transfer.totalBytes = self.total
+                self.transfer.firstFileName = self.files.first?.dto.fileName
                 self.start = ProcessInfo.processInfo.systemUptime
+                self.nextIndex = 0
                 self.transition(.uploading)
-                self.upload(index: 0)
+                self.pumpUploads()
             }
         }
     }
 
-    private func upload(index: Int) {
-        guard index < files.count else { transition(.finished); return }
-        let file = files[index]
+    private func pumpUploads() {
+        guard transfer.state == .uploading else { return }
+        while activeTasks.count < Self.maxConcurrentUploads && nextIndex < files.count {
+            let file = files[nextIndex]
+            nextIndex += 1
+            startUpload(file)
+        }
+        if activeTasks.isEmpty && nextIndex >= files.count {
+            transition(.finished)
+        }
+    }
+
+    private func startUpload(_ file: LocalSendOutgoingFile) {
         guard let address, let session, let token = session.files[file.dto.id] else { fail(.invalid); return }
         transfer.name = file.dto.fileName
-        transfer.fileProgress = 0
         let query = ["sessionId": session.sessionId, "fileId": file.dto.id, "token": token]
         let source: FileHandle?
         do { source = try file.openSource() }
         catch { fail(.storage); return }
-        task = client.request(ip: address.ip, port: address.port, expected: target.fingerprint, route: "upload",
-                              query: query, body: file.data, file: source, progress: { [weak self] count in
+        inFlightBytes[file.dto.id] = 0
+        let requestID = client.request(ip: address.ip, port: address.port, expected: target.fingerprint, route: "upload",
+                                       query: query, body: file.data, file: source, progress: { [weak self] count in
             guard let self, self.transfer.state == .uploading else { return }
-            let bytes = self.sent + min(count, file.dto.size)
+            let clamped = min(count, file.dto.size)
+            self.inFlightBytes[file.dto.id] = clamped
+            let activeBytes = self.inFlightBytes.values.reduce(Int64(0), +)
+            let bytes = self.sent + activeBytes
+            self.transfer.name = file.dto.fileName
             self.transfer.progress = Double(bytes) / Double(max(self.total, 1))
-            self.transfer.fileProgress = Double(count) / Double(max(file.dto.size, 1))
+            self.transfer.fileProgress = Double(clamped) / Double(max(file.dto.size, 1))
             self.transfer.speed = Double(bytes) / max(0.001, ProcessInfo.processInfo.systemUptime - self.start)
             self.update?(self.transfer)
         }) { [weak self, source] result in
             try? source?.close()
             guard let self, self.transfer.state.active else { return }
+            self.activeTasks[file.dto.id] = nil
+            self.inFlightBytes[file.dto.id] = nil
             switch result {
             case .success(let response) where (200...299).contains(response.status):
                 self.sent += file.dto.size
-                self.upload(index: index + 1)
-            case .success(let response): self.fail(.init(status: response.status))
-            case .failure(let failure): self.fail(failure)
+                self.transfer.completedPaths.insert(file.dto.fileName)
+                self.pumpUploads()
+            case .success(let response):
+                self.fail(.init(status: response.status))
+            case .failure(let failure):
+                self.fail(failure)
             }
         }
+        activeTasks[file.dto.id] = requestID
     }
 
     private func transition(_ state: LocalSendTransferState) {
@@ -154,7 +189,12 @@ final class LocalSendSender: @unchecked Sendable {
         transfer.progress = state == .finished ? 1 : 0
         // Only retain a successfully delivered, size-limited inline preview.
         if state == .finished, transfer.isText { transfer.message = files.first?.dto.preview }
-        if !state.active { files.removeAll() }
+        if !state.active {
+            for id in activeTasks.values { client.cancel(id) }
+            activeTasks.removeAll()
+            inFlightBytes.removeAll()
+            files.removeAll()
+        }
         update?(transfer)
     }
 
@@ -180,6 +220,8 @@ final class LocalSendSender: @unchecked Sendable {
         guard transfer.state.active else { return }
         preparation?.cancel()
         if let task { client.cancel(task) }
+        for id in activeTasks.values { client.cancel(id) }
+        activeTasks.removeAll()
         if notify { notifyPeer() }
         transition(.cancelled)
     }

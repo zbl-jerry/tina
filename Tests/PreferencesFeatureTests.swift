@@ -46,15 +46,16 @@ enum PreferencesFeatureTests {
                "a screenshot subfolder name is a pattern rather than a path, so it still follows settings backups")
         let portableLocalSend: Set<String> = [AppFeature.localSend.availabilityKey, DefaultsKey.localSendEnabled,
             DefaultsKey.localSendDeviceName, DefaultsKey.localSendReceivePolicy, DefaultsKey.localSendTextAutoCopy,
-            DefaultsKey.panelUtilityLocalSend]
+            DefaultsKey.localSendSendChecksum, DefaultsKey.panelUtilityLocalSend]
         let privateLocalSend: Set<String> = [DefaultsKey.localSendSaveFolderPath, DefaultsKey.localSendPINEnabled,
             DefaultsKey.localSendUseHTTP, DefaultsKey.localSendHTTPDeviceID, DefaultsKey.localSendHTTPManualDevices,
-            DefaultsKey.localSendManualDevices, DefaultsKey.localSendLastPort]
+            DefaultsKey.localSendManualDevices, DefaultsKey.localSendLastPort, DefaultsKey.localSendLastTargetID]
         suite.expect(portableLocalSend.isSubset(of: exportedKeys) && privateLocalSend.isSubset(of: machineStateKeys)
                      && privateLocalSend.isDisjoint(with: exportedKeys), "LocalSend backups exclude machine state")
         suite.expect(registeredDefaults[DefaultsKey.localSendEnabled] as? Bool == false
                      && registeredDefaults[DefaultsKey.localSendUseHTTP] as? Bool == false
                      && registeredDefaults[DefaultsKey.localSendTextAutoCopy] as? Bool == false
+                     && registeredDefaults[DefaultsKey.localSendSendChecksum] as? Bool == false
                      && registeredDefaults[DefaultsKey.localSendReceivePolicy] as? String == "confirm"
                      && registeredDefaults[DefaultsKey.panelUtilityLocalSend] as? Bool == true,
                      "LocalSend starts disabled with confirmation and a visible tile")

@@ -38,7 +38,7 @@ enum LocalSendPayload: Sendable {
     case screenshot(Data, name: String)
 
     static func selection(_ urls: [URL]) -> [URL]? {
-        guard (1...1000).contains(urls.count) else { return nil }
+        guard (1...LocalSendSupport.maxFileCount).contains(urls.count) else { return nil }
         var seen = Set<String>()
         var files: [URL] = []
         for url in urls {
@@ -52,7 +52,9 @@ enum LocalSendPayload: Sendable {
     }
 
     static func bind(_ urls: [URL], keeping previous: [LocalSendSource] = []) throws -> Self {
-        guard let selection = selection(previous.map(\.url) + urls) else { throw LocalSendFailure.invalid }
+        let combined = previous.map(\.url) + urls
+        if combined.count > LocalSendSupport.maxFileCount { throw LocalSendFailure.tooManyFiles }
+        guard let selection = selection(combined) else { throw LocalSendFailure.invalid }
         // Appending to a draft must not rebind its earlier paths to replacement files.
         return .files(previous + (try selection.dropFirst(previous.count).map(LocalSendSource.init)))
     }
@@ -85,7 +87,9 @@ struct LocalSendOutgoingFile {
         return FileHandle(fileDescriptor: fd, closeOnDealloc: true)
     }
 
-    static func prepare(_ payload: LocalSendPayload, cancelled: () -> Bool,
+    static func prepare(_ payload: LocalSendPayload, includeChecksum: Bool = false,
+                        skipRelativePaths: Set<String> = [],
+                        cancelled: () -> Bool,
                         progress: (Double) -> Void) throws -> [Self] {
         func checkCancellation() throws {
             if cancelled() { throw LocalSendFailure.cancelled }
@@ -93,8 +97,9 @@ struct LocalSendOutgoingFile {
         try checkCancellation()
         func inline(_ data: Data, name: String? = nil, type: String, preview: String? = nil) throws -> [Self] {
             let id = UUID().uuidString
+            let hash = includeChecksum ? LocalSendSupport.hex(SHA256.hash(data: data)) : nil
             let dto = LocalSendFileDto(id: id, fileName: name ?? id + ".txt", size: Int64(data.count), fileType: type,
-                                       sha256: LocalSendSupport.hex(SHA256.hash(data: data)), preview: preview)
+                                       sha256: hash, preview: preview)
             try checkCancellation()
             progress(1)
             return [Self(dto: dto, url: nil, data: data)]
@@ -111,7 +116,7 @@ struct LocalSendOutgoingFile {
             sources = files
         }
 
-        var plan: [(url: URL, name: String, size: Int64, device: dev_t, inode: ino_t)] = []
+        var plan: [(url: URL, name: String, size: Int64, device: dev_t, inode: ino_t, modified: String?)] = []
         var total: Int64 = 0
         func visit(_ url: URL, relative: String, expected: LocalSendSource? = nil) throws {
             try checkCancellation()
@@ -135,14 +140,20 @@ struct LocalSendOutgoingFile {
             }
             if kind == S_IFDIR {
                 for child in try FileManager.default.contentsOfDirectory(at: url, includingPropertiesForKeys: nil) {
+                    if LocalSendSupport.isIgnoredSystemFile(child.lastPathComponent) { continue }
                     try visit(child, relative: name + "/" + child.lastPathComponent)
                 }
             } else {
-                guard plan.count < 1000, info.st_size >= 0, info.st_size <= 100_000_000_000 - total else {
+                if skipRelativePaths.contains(name) { return }
+                guard plan.count < LocalSendSupport.maxFileCount else {
+                    throw LocalSendFailure.tooManyFiles
+                }
+                guard info.st_size >= 0, info.st_size <= 100_000_000_000 - total else {
                     throw LocalSendFailure.invalid
                 }
                 total += info.st_size
-                plan.append((url, name, info.st_size, info.st_dev, info.st_ino))
+                let modified = LocalSendSupport.formatISO8601(info.st_mtimespec)
+                plan.append((url, name, info.st_size, info.st_dev, info.st_ino, modified))
             }
         }
         for source in sources { try visit(source.url, relative: source.url.lastPathComponent, expected: source) }
@@ -151,7 +162,7 @@ struct LocalSendOutgoingFile {
         for item in plan {
             try checkCancellation()
             var hash: String?
-            if item.size <= 64 * 1024 * 1024 {
+            if includeChecksum && item.size <= 64 * 1024 * 1024 {
                 let fd = open(try LocalSendSupport.fileSystemPath(item.url), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
                 guard fd >= 0 else { throw LocalSendFailure.storage }
                 let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
@@ -178,7 +189,9 @@ struct LocalSendOutgoingFile {
                 hash = LocalSendSupport.hex(digest.finalize())
             }
             let mime = UTType(filenameExtension: item.url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
-            let dto = LocalSendFileDto(id: UUID().uuidString, fileName: item.name, size: item.size, fileType: mime, sha256: hash)
+            let metadata = item.modified.map { LocalSendFileMetadata(modified: $0) }
+            let dto = LocalSendFileDto(id: UUID().uuidString, fileName: item.name, size: item.size,
+                                       fileType: mime, sha256: hash, metadata: metadata)
             result.append(Self(dto: dto, url: item.url, data: nil, device: item.device, inode: item.inode))
             progress(Double(result.count) / Double(plan.count))
         }

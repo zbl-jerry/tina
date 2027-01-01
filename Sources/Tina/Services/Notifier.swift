@@ -5,12 +5,22 @@ import Foundation
 import UserNotifications
 
 enum Notifier {
+    enum LocalSendAction { case reveal, copy }
+
     static let whatsAppOrganizerUndoActionIdentifier =
         "com.tina.notification.whatsapp-organizer.undo"
+    static let localSendRevealActionIdentifier =
+        "com.tina.notification.localsend.reveal"
+    static let localSendCopyActionIdentifier =
+        "com.tina.notification.localsend.copy"
     private static let whatsAppOrganizerTransactionKey =
         "com.tina.notification.whatsapp-organizer.transaction"
     private static let whatsAppOrganizerCategoryIdentifier =
         "com.tina.notification.whatsapp-organizer"
+    private static let localSendFilesCategoryIdentifier =
+        "com.tina.notification.localsend.files"
+    private static let localSendTextCategoryIdentifier =
+        "com.tina.notification.localsend.text"
 
     static func requestPermission() {
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, error in
@@ -30,26 +40,51 @@ enum Notifier {
         post(title: title, body: body, categoryIdentifier: nil, userInfo: [:], completion: completion)
     }
 
-    static func postLocalSend(title: String, body: String, identifier: String) {
-        post(title: title, body: body, identifier: identifier, categoryIdentifier: nil, userInfo: [:])
+    static func postLocalSend(title: String, body: String, identifier: String,
+                              action: LocalSendAction? = nil, actionTitle: String? = nil) {
+        guard let action, let actionTitle, !actionTitle.isEmpty else {
+            post(title: title, body: body, identifier: identifier, categoryIdentifier: nil, userInfo: [:])
+            return
+        }
+        let actionID = action == .reveal ? localSendRevealActionIdentifier : localSendCopyActionIdentifier
+        let categoryID = action == .reveal ? localSendFilesCategoryIdentifier : localSendTextCategoryIdentifier
+        let category = UNNotificationCategory(
+            identifier: categoryID,
+            actions: [UNNotificationAction(identifier: actionID, title: actionTitle, options: [.foreground])],
+            intentIdentifiers: [],
+            options: []
+        )
+        registerCategory(category) {
+            post(title: title, body: body, identifier: identifier, categoryIdentifier: categoryID, userInfo: [:])
+        }
     }
 
     static func postWhatsAppOrganization(title: String,
                                          body: String,
                                          undoTitle: String,
                                          transactionID: UUID) {
-        let center = UNUserNotificationCenter.current()
         let undo = UNNotificationAction(
             identifier: whatsAppOrganizerUndoActionIdentifier,
             title: undoTitle,
             options: [.foreground])
-        center.setNotificationCategories([
-            UNNotificationCategory(identifier: whatsAppOrganizerCategoryIdentifier,
-                                   actions: [undo], intentIdentifiers: [], options: []),
-        ])
-        post(title: title, body: body,
-             categoryIdentifier: whatsAppOrganizerCategoryIdentifier,
-             userInfo: [whatsAppOrganizerTransactionKey: transactionID.uuidString])
+        let category = UNNotificationCategory(
+            identifier: whatsAppOrganizerCategoryIdentifier,
+            actions: [undo], intentIdentifiers: [], options: [])
+        registerCategory(category) {
+            post(title: title, body: body,
+                 categoryIdentifier: whatsAppOrganizerCategoryIdentifier,
+                 userInfo: [whatsAppOrganizerTransactionKey: transactionID.uuidString])
+        }
+    }
+
+    private static func registerCategory(_ category: UNNotificationCategory, then completion: @escaping () -> Void) {
+        let center = UNUserNotificationCenter.current()
+        center.getNotificationCategories { existing in
+            var updated = existing.filter { $0.identifier != category.identifier }
+            updated.insert(category)
+            center.setNotificationCategories(updated)
+            completion()
+        }
     }
 
     static func whatsAppOrganizerTransactionID(from response: UNNotificationResponse) -> UUID? {

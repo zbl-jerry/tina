@@ -18,6 +18,13 @@ struct LocalSendInfo: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             LocalSendStatusBadge()
+            if let code = LocalSendSupport.localHashtag(from: LocalSendSupport.activeIPv4Addresses()) {
+                HStack(spacing: 6) {
+                    Text(verbatim: code).font(.callout.monospaced().bold())
+                    Button(text(.copy), systemImage: "doc.on.doc") { service.copy(code) }
+                        .labelStyle(.iconOnly).buttonStyle(.borderless).help(text(.copy))
+                }
+            }
             ForEach(addresses.localAddresses, id: \.self) { address in
                 Text(verbatim: address).monospacedDigit().textSelection(.enabled)
             }
@@ -118,8 +125,10 @@ struct LocalSendTrustedDevices: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 LocalSendPeerInfo(name: device.alias, fingerprint: device.fingerprint)
-                                if let ip = device.httpIP {
-                                    Text(verbatim: "HTTP · \(ip)").font(.caption).foregroundStyle(.secondary)
+                                if device.effectiveTransport == .http, let ip = device.httpIP {
+                                    Text(verbatim: "HTTP · \(ip)").font(.caption).foregroundStyle(.orange)
+                                } else {
+                                    Text(verbatim: "HTTPS").font(.caption).foregroundStyle(.secondary)
                                 }
                             }
                             if device.autoSave == true { LocalSendAutoSaveBadge() }
@@ -165,7 +174,7 @@ struct LocalSendManualDevices: View {
                     }
             }
             HStack {
-                TextField(text(.address), text: $host)
+                TextField(text(.hashtagHint), text: $host)
                 TextField(text(.port), text: $port).frame(width: 72)
                 if service.isProbing { ProgressView().controlSize(.small) }
                 Button(text(.probe)) {
@@ -173,7 +182,9 @@ struct LocalSendManualDevices: View {
                         testedAddress = true
                         service.probe(host: address, port: port)
                     }
-                }.disabled(service.isProbing || !LocalSendSupport.validHost(address) || !(1...65535).contains(Int(port) ?? 0))
+                }.disabled(service.isProbing
+                           || !LocalSendSupport.validManualInput(address, hasLocalIP: !LocalSendSupport.activeIPv4Addresses().isEmpty)
+                           || !(1...65535).contains(Int(port) ?? 0))
             }.disabled(!service.ready)
             .onChange(of: address) { testedAddress = false }
             .onChange(of: port) { testedAddress = false }

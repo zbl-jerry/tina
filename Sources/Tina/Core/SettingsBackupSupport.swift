@@ -136,7 +136,7 @@ enum SettingsBackupSupport {
     static let machineStateKeys: Set<String> = [
         DefaultsKey.localSendSaveFolderPath, DefaultsKey.localSendPINEnabled,
         DefaultsKey.localSendUseHTTP, DefaultsKey.localSendHTTPDeviceID, DefaultsKey.localSendHTTPManualDevices,
-        DefaultsKey.localSendManualDevices, DefaultsKey.localSendLastPort,
+        DefaultsKey.localSendManualDevices, DefaultsKey.localSendLastPort, DefaultsKey.localSendLastTargetID,
         DefaultsKey.captionsOverlayX, DefaultsKey.captionsOverlayY,
         // Account labels are meaningless without their Keychain secrets, which
         // a settings file cannot carry.

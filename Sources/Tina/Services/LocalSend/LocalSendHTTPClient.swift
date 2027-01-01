@@ -38,15 +38,16 @@ final class LocalSendHTTPClient {
 
     @discardableResult
     func request(ip: String, port: Int, expected: String?, route: String, query: [String: String] = [:],
-                 body: Data? = nil, file: FileHandle? = nil, progress: ((Int64) -> Void)? = nil,
+                 body: Data? = nil, file: FileHandle? = nil, timeoutOverride: TimeInterval? = nil,
+                 progress: ((Int64) -> Void)? = nil,
                  completion: @escaping (Result<LocalSendHTTPResponse, LocalSendFailure>) -> Void) -> UUID {
         let id = UUID()
         let timeout: TimeInterval
         switch route {
-        case "info", "register": timeout = 5
-        case "prepare-upload": timeout = 70
-        case "upload": timeout = 30
-        case "cancel": timeout = 3
+        case "info", "register": timeout = timeoutOverride ?? 5
+        case "prepare-upload": timeout = timeoutOverride ?? 300
+        case "upload": timeout = timeoutOverride ?? 30
+        case "cancel": timeout = timeoutOverride ?? 3
         default: timeout = 0
         }
         let maxBody = route == "prepare-upload" ? LocalSendRequest.prepareLimit : LocalSendRequest.limit
@@ -94,7 +95,7 @@ final class LocalSendHTTPClient {
 // HTTPS gates even the request line (PIN/token) on mTLS readiness.
 private final class LocalSendRequest {
     static let limit = 256 * 1024
-    static let prepareLimit = 1024 * 1024
+    static let prepareLimit = Int(LocalSendSupport.prepareBodyLimit)
     private let queue: DispatchQueue
     private let timer: DispatchSourceTimer
     private let progress: ((Int64) -> Void)?
@@ -160,8 +161,13 @@ private final class LocalSendRequest {
             guard let self, !self.finished else { return }
             switch state {
             case .ready where !self.started:
-                if credentials.transport == .https && (!self.challenged || self.fingerprint == nil) {
-                    self.finish(.failure(.identityMismatch)); return
+                if credentials.transport == .https {
+                    if self.fingerprint == nil {
+                        self.finish(.failure(.identityMismatch)); return
+                    }
+                    if !self.challenged {
+                        self.finish(.failure(.clientAuthMissing)); return
+                    }
                 }
                 self.started = true
                 if timeout > 10 { self.timer.schedule(deadline: .now() + timeout) }
