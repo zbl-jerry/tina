@@ -52,6 +52,8 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.26.11
+        "Disk Image Installer now adds Remove Quarantine and Open with Tina… to Finder's menu for a single disk image or app bundle, shows the code-signature assessment before asking for confirmation, and installs or replaces the app inside an image before opening it with the download quarantine removed.": "「磁盘映像安装器」现会在访达右键菜单中为单个磁盘映像或 App 提供「用 Tina 移除隔离并打开…」：确认框会显示代码签名检查结果，确认后可安装或替换磁盘映像中的 App，并在打开前移除下载文件的隔离属性。",
         "AI Agents can now estimate costs for Claude Opus 5.6, Claude Sonnet 5.6, GPT-6.2 Cyber and GPT-6.3 Astra Law using the updated built-in price list.": "AI 智能体现可使用更新后的内置价格表，估算 Claude Opus 5.6、Claude Sonnet 5.6、GPT-6.2 Cyber 和 GPT-6.3 Astra Law 的费用。",
         // 3.26.9
         "LocalSend now confirms incoming file and text requests in the Dynamic Island, with the same file selection, save folder, details, trust option and Accept / Reject / Accept and Copy actions as the floating prompt; when the island is unavailable or dismissed, the floating prompt takes over.": "LocalSend 收到文件或文本请求时现会在灵动岛中展开确认卡，可直接选择文件、保存目录、查看详情、信任并自动保存，或拒绝、接受、接受并复制；灵动岛不可用或被收起时自动回退到右上角浮动确认框。",
@@ -459,6 +461,8 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.26.11
+        "Disk Image Installer now adds Remove Quarantine and Open with Tina… to Finder's menu for a single disk image or app bundle, shows the code-signature assessment before asking for confirmation, and installs or replaces the app inside an image before opening it with the download quarantine removed.": "「磁碟映像檔安裝器」現會在 Finder 右鍵選單中為單一磁碟映像檔或 App 提供「用 Tina 移除隔離並開啟…」：確認框會顯示程式碼簽署檢查結果，確認後可安裝或取代磁碟映像檔中的 App，並在開啟前移除下載檔案的隔離屬性。",
         "AI Agents can now estimate costs for Claude Opus 5.6, Claude Sonnet 5.6, GPT-6.2 Cyber and GPT-6.3 Astra Law using the updated built-in price list.": "AI 代理程式現可使用更新後的內建價目表，估算 Claude Opus 5.6、Claude Sonnet 5.6、GPT-6.2 Cyber 和 GPT-6.3 Astra Law 的費用。",
         // 3.26.9
         "LocalSend now confirms incoming file and text requests in the Dynamic Island, with the same file selection, save folder, details, trust option and Accept / Reject / Accept and Copy actions as the floating prompt; when the island is unavailable or dismissed, the floating prompt takes over.": "LocalSend 收到檔案或文字請求時現會在 Dynamic Island 中展開確認卡，可直接選擇檔案、儲存資料夾、查看詳細資訊、信任並自動儲存，或拒絕、接受、接受並複製；Dynamic Island 不可用或被收起時自動回退至右上角浮動確認框。",

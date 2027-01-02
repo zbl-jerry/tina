@@ -11,6 +11,11 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.26.11] - 2027-01-02
+
+### Added
+- Disk Image Installer now adds Remove Quarantine and Open with Tina… to Finder's menu for a single disk image or app bundle, shows the code-signature assessment before asking for confirmation, and installs or replaces the app inside an image before opening it with the download quarantine removed.
+
 ## [3.26.10] - 2027-01-02
 
 ### Changed
