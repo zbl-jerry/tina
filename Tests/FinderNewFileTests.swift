@@ -13,6 +13,7 @@ enum FinderNewFileTests {
         checkIsolatedMainRunLoop(suite)
         checkQueuedCreation(suite)
         checkLocalSend(suite)
+        checkQuarantine(suite)
         checkMenuDestination(suite)
         checkMenuImages(suite)
         checkVolumeWatcherStartup(suite)
@@ -316,6 +317,65 @@ enum FinderNewFileTests {
             try FileManager.default.createSymbolicLink(at: link, withDestinationURL: file)
             suite.expect(FinderLocalSendRequest(files: [file, link]).localSources() == nil, "reject symbolic links")
         } catch { suite.expect(false, "could not prepare Finder selection fixture") }
+    }
+
+    private static func checkQuarantine(_ suite: TestSuite) {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent("tina-quarantine-\(UUID().uuidString)", isDirectory: true)
+        defer { try? fm.removeItem(at: root) }
+        do {
+            try fm.createDirectory(at: root, withIntermediateDirectories: true)
+            let dmg = root.appendingPathComponent("Example.dmg", isDirectory: false)
+            let fakeFolder = root.appendingPathComponent("Folder.dmg", isDirectory: true)
+            let app = root.appendingPathComponent("Example.app", isDirectory: true)
+            let fakeFile = root.appendingPathComponent("Fake.app", isDirectory: false)
+            let text = root.appendingPathComponent("notes.txt", isDirectory: false)
+            try Data().write(to: dmg)
+            try fm.createDirectory(at: fakeFolder, withIntermediateDirectories: false)
+            try fm.createDirectory(at: app, withIntermediateDirectories: false)
+            try Data().write(to: fakeFile)
+            try Data().write(to: text)
+
+            var snapshot = FinderNewFileSnapshot(enabled: false, language: "en", entries: [])
+            func selection(_ kind: FIMenuKind, _ items: [URL]?) -> URL? {
+                FinderNewFileExtension.quarantineSelection(for: kind, snapshot: snapshot, selection: items)
+            }
+            suite.expect(selection(.contextualMenuForItems, [dmg]) == nil
+                         && selection(.contextualMenuForItems, [app]) == nil,
+                         "a snapshot without a quarantine title hides the action")
+            snapshot.quarantineTitle = "Remove Quarantine and Open with Tina…"
+            suite.expect(selection(.contextualMenuForItems, [dmg]) == dmg
+                         && selection(.contextualMenuForItems, [app]) == app,
+                         "a single disk image or app bundle offers the action")
+            suite.expect(selection(.contextualMenuForItems, [fakeFolder]) == nil
+                         && selection(.contextualMenuForItems, [fakeFile]) == nil
+                         && selection(.contextualMenuForItems, [text]) == nil
+                         && selection(.contextualMenuForItems, [dmg, app]) == nil
+                         && selection(.toolbarItemMenu, [dmg]) == nil
+                         && selection(.contextualMenuForContainer, [dmg]) == nil
+                         && selection(.contextualMenuForSidebar, [dmg]) == nil,
+                         "folders named like images, files named like apps, other files and multi-selections are skipped")
+
+            let request = FinderQuarantineRequest(target: dmg)
+            guard let url = request.url else { suite.expect(false, "encode quarantine request"); return }
+            suite.expect(FinderQuarantineRequest.decode(url) == request
+                         && FinderNewFileRequest.decode(url) == nil
+                         && FinderLocalSendRequest.decode(url) == nil,
+                         "quarantine request round trips on its own route")
+            suite.expect(FinderQuarantineRequest.decode(URL(string: url.absoluteString + "&other=1")!) == nil
+                         && FinderQuarantineRequest.decode(url, now: request.createdAt.addingTimeInterval(61)) == nil
+                         && FinderQuarantineRequest.decode(url, now: request.createdAt.addingTimeInterval(-3)) == nil,
+                         "reject extra fields, expired and future quarantine requests")
+            suite.expect(FinderQuarantineRequest(target: text).url == nil
+                         && FinderQuarantineRequest(target: URL(string: "https://example.org/x.dmg")!).url == nil
+                         && FinderQuarantineRequest(target: URL(string: "file:///a/../Example.dmg")!).url == nil,
+                         "reject unsafe targets and non-image extensions")
+            var replay = FinderNewFileReplayGuard()
+            suite.expect(replay.accept(request) && !replay.accept(request),
+                         "a Finder quarantine request is single use")
+        } catch {
+            suite.expect(false, "quarantine request fixture failed: \(error)")
+        }
     }
 
     private static func checkMenuDestination(_ suite: TestSuite) {

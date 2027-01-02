@@ -10,6 +10,7 @@ final class FinderNewFileExtension: FIFinderSync {
     private enum Action {
         case create(UUID, URL?)
         case localSend([URL])
+        case quarantine(URL)
     }
 
     // Finder serializes menu items. Tags survive; representedObject may not.
@@ -41,13 +42,15 @@ final class FinderNewFileExtension: FIFinderSync {
         let controller = FIFinderSyncController.default()
         guard let snapshot = FinderNewFileExchange.snapshot() else { return nil }
         let newFile = snapshot.enabled && !snapshot.entries.isEmpty
-        guard newFile || (menuKind == .contextualMenuForItems && snapshot.localSendTitle != nil) else { return nil }
+        guard newFile || (menuKind == .contextualMenuForItems
+                          && (snapshot.localSendTitle != nil || snapshot.quarantineTitle != nil)) else { return nil }
         let selection = menuKind == .contextualMenuForItems ? controller.selectedItemURLs() : nil
         let directory = Self.destination(for: menuKind, snapshot: snapshot,
                                          target: controller.targetedURL, selection: { selection })
         let canCreate = newFile && (menuKind == .toolbarItemMenu || directory.map(FinderNewFileRequest.isLocalDirectoryURL) == true)
         let send = Self.localSendSelection(for: menuKind, snapshot: snapshot, selection: selection)
-        guard canCreate || send != nil else { return nil }
+        let quarantine = Self.quarantineSelection(for: menuKind, snapshot: snapshot, selection: selection)
+        guard canCreate || send != nil || quarantine != nil else { return nil }
         let strings = FinderNewFileStrings.localized(snapshot.language)
         // Finder owns this menu and follows the Mac's appearance, not the
         // app's own light/dark preference. Finder also re-encodes extension
@@ -84,6 +87,15 @@ final class FinderNewFileExtension: FIFinderSync {
             nextTag += 1
             menu.addItem(item)
         }
+        if let quarantine, let title = snapshot.quarantineTitle, nextTag < Int.max {
+            let item = NSMenuItem(title: title, action: #selector(removeQuarantineAndOpen(_:)), keyEquivalent: "")
+            item.image = Self.menuImage("lock.open", dark: dark)
+            item.target = self
+            item.tag = nextTag
+            actions[nextTag] = .quarantine(quarantine)
+            nextTag += 1
+            menu.addItem(item)
+        }
         return menu
     }
 
@@ -91,6 +103,22 @@ final class FinderNewFileExtension: FIFinderSync {
         guard kind == .contextualMenuForItems, snapshot.localSendTitle != nil,
               let selection, FinderLocalSendRequest(files: selection).url != nil else { return nil }
         return selection
+    }
+
+    /// Only a single selected disk image file or app bundle qualifies. The
+    /// extension checks the Finder-provided kind; the host validates the
+    /// path, signature and confirmation again before changing anything.
+    static func quarantineSelection(for kind: FIMenuKind, snapshot: FinderNewFileSnapshot,
+                                    selection: [URL]?) -> URL? {
+        guard kind == .contextualMenuForItems, snapshot.quarantineTitle != nil,
+              let selection, selection.count == 1, let item = selection.first,
+              FinderQuarantineRequest(target: item).isValid() else { return nil }
+        let values = try? item.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        switch item.pathExtension.lowercased() {
+        case "dmg": return values?.isDirectory == false ? item : nil
+        case "app": return values?.isDirectory == true && values?.isPackage == true ? item : nil
+        default: return nil
+        }
     }
 
     /// Finder stops honoring `isTemplate` when it re-encodes extension menu
@@ -145,6 +173,13 @@ final class FinderNewFileExtension: FIFinderSync {
         guard case let .localSend(files)? = actions.removeValue(forKey: item.tag),
               FinderNewFileExchange.snapshot()?.localSendTitle != nil,
               let url = FinderLocalSendRequest(files: files).url else { return }
+        openHost(url)
+    }
+
+    @objc private func removeQuarantineAndOpen(_ item: NSMenuItem) {
+        guard case let .quarantine(target)? = actions.removeValue(forKey: item.tag),
+              FinderNewFileExchange.snapshot()?.quarantineTitle != nil,
+              let url = FinderQuarantineRequest(target: target).url else { return }
         openHost(url)
     }
 

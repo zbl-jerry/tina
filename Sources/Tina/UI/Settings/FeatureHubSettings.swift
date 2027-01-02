@@ -793,7 +793,7 @@ private struct FeatureHubRow: View {
 
     var body: some View {
         Group {
-            if feature == .finderNewFile, installed {
+            if feature == .finderNewFile || feature == .diskImageInstaller, installed {
                 primaryRow.modifier(FinderNewFileExtensionNotice())
             } else {
                 primaryRow

@@ -200,6 +200,7 @@ struct FinderNewFileSnapshot: Codable {
     let language: String
     let entries: [FinderNewFileMenuItem]
     var localSendTitle: String?
+    var quarantineTitle: String?
 }
 
 /// A short-lived request identifies an item and either supplies Finder's
@@ -250,6 +251,19 @@ struct FinderNewFileRequest: Codable, Equatable {
             && url.path.utf8.count <= 8_192
             && url.query == nil && url.fragment == nil
             && url.user == nil && url.password == nil && url.port == nil
+    }
+
+    /// A single concrete path, normalized so escaping or empty components
+    /// cannot smuggle a different location past the host's own checks.
+    static func isLocalFilePathURL(_ url: URL) -> Bool {
+        guard url.baseURL == nil, isLocalDirectoryURL(url),
+              let path = url.path(percentEncoded: true).removingPercentEncoding,
+              !path.contains("\0"), path != "/", !path.contains("//"),
+              !url.path(percentEncoded: true).lowercased().contains("%2f"),
+              !path.utf8.split(separator: 47).contains(where: {
+                  $0.elementsEqual(".".utf8) || $0.elementsEqual("..".utf8)
+              }) else { return false }
+        return true
     }
 
     func isValid(now: Date = Date()) -> Bool {
@@ -317,13 +331,7 @@ struct FinderLocalSendRequest: Codable, Equatable {
         var remaining = FinderNewFileRequest.maximumPayloadBytes
         for file in files {
             remaining -= file.absoluteString.utf8.count
-            guard remaining >= 0, file.baseURL == nil, FinderNewFileRequest.isLocalDirectoryURL(file),
-                  let path = file.path(percentEncoded: true).removingPercentEncoding,
-                  !path.contains("\0"), path != "/", !path.contains("//"),
-                  !file.path(percentEncoded: true).lowercased().contains("%2f"),
-                  !path.utf8.split(separator: 47).contains(where: {
-                      $0.elementsEqual(".".utf8) || $0.elementsEqual("..".utf8)
-                  }),
+            guard remaining >= 0, FinderNewFileRequest.isLocalFilePathURL(file),
                   paths.insert(file.path).inserted else { return false }
         }
         return true
@@ -341,6 +349,38 @@ struct FinderLocalSendRequest: Codable, Equatable {
         return request
     }
 
+}
+
+/// The one selected disk image or app bundle from Finder's context menu.
+/// Like LocalSend, it carries the exact selection; the host still verifies
+/// the sender and asks for confirmation before touching that item.
+struct FinderQuarantineRequest: Codable, Equatable {
+    let target: URL
+    var id = UUID()
+    var createdAt = Date()
+
+    func isValid(now: Date = Date()) -> Bool {
+        let age = now.timeIntervalSince(createdAt)
+        let pathExtension = target.pathExtension.lowercased()
+        guard age >= -2, age <= FinderNewFileRequest.maximumAge,
+              FinderNewFileRequest.isLocalFilePathURL(target),
+              pathExtension == "dmg" || pathExtension == "app",
+              target.absoluteString.utf8.count <= FinderNewFileRequest.maximumPayloadBytes
+        else { return false }
+        return true
+    }
+
+    var url: URL? {
+        guard isValid() else { return nil }
+        return FinderNewFileRequest.actionURL(host: "quarantine", request: self)
+    }
+
+    static func decode(_ url: URL, now: Date = Date()) -> Self? {
+        guard let data = FinderNewFileRequest.payload(url, host: "quarantine"),
+              let request = try? JSONDecoder().decode(Self.self, from: data),
+              request.isValid(now: now) else { return nil }
+        return request
+    }
 }
 
 /// Presentation preferences only. This domain is readable by the sandboxed
@@ -423,6 +463,11 @@ struct FinderNewFileReplayGuard {
     }
 
     mutating func accept(_ request: FinderLocalSendRequest, now: Date = Date()) -> Bool {
+        guard request.isValid(now: now) else { return false }
+        return register(request.id, createdAt: request.createdAt, now: now)
+    }
+
+    mutating func accept(_ request: FinderQuarantineRequest, now: Date = Date()) -> Bool {
         guard request.isValid(now: now) else { return false }
         return register(request.id, createdAt: request.createdAt, now: now)
     }

@@ -9,7 +9,7 @@ import SwiftUI
 final class DiskImageInstallerService {
     static let shared = DiskImageInstallerService()
 
-    private struct FileIdentity: Equatable {
+    struct FileIdentity: Equatable {
         let device: UInt64
         let inode: UInt64
     }
@@ -52,25 +52,41 @@ final class DiskImageInstallerService {
         let destinationURL: URL?
     }
 
-    private struct CommandResult {
+    struct CommandResult {
         let status: Int32
         let output: Data
     }
 
-    private let workQueue = DispatchQueue(label: "com.tina.utils.disk-image-installer",
+    let workQueue = DispatchQueue(label: "com.tina.utils.disk-image-installer",
                                           qos: .utility)
     private var mountObserver: NSObjectProtocol?
     private var pending: [Candidate] = []
     private var processingMounts = Set<String>()
     private var promptActive = false
     private var installPrompt: NonModalAlert?
-    private var progressPanel: NSPanel?
+    var progressPanel: NSPanel?
+    private var finderMenuOffered = false
+
+    // Finder context-menu "remove quarantine and open" state. Main thread only.
+    var pendingTrustTargets: [URL] = []
+    var trustPromptActive = false
+    var trustPrompt: NonModalAlert?
+    // Mount points this feature mounts for its own confirmed work, so the
+    // mount observer does not answer them with the automatic install prompt.
+    var ignoredMountPaths = Set<String>()
 
     private init() {}
 
+    var isObservingMounts: Bool { mountObserver != nil }
+
     func syncWithPreferences() {
         precondition(Thread.isMainThread)
-        AppFeature.diskImageInstaller.isAvailable ? start() : stop()
+        let available = AppFeature.diskImageInstaller.isAvailable
+        if available { start() } else { stop() }
+        if finderMenuOffered != available {
+            finderMenuOffered = available
+            FinderNewFileService.syncWithPreferences()
+        }
     }
 
     private func start() {
@@ -95,11 +111,16 @@ final class DiskImageInstallerService {
         pending.removeAll()
         processingMounts.removeAll()
         installPrompt?.dismiss(with: .alertSecondButtonReturn)
+        pendingTrustTargets.removeAll()
+        trustPromptActive = false
+        trustPrompt?.dismiss(with: .alertSecondButtonReturn)
+        trustPrompt = nil
     }
 
     private func inspect(mountURL: URL) {
         guard mountObserver != nil else { return }
         let path = mountURL.standardizedFileURL.resolvingSymlinksInPath().path
+        guard !ignoredMountPaths.contains(path) else { return }
         guard processingMounts.insert(path).inserted else { return }
 
         workQueue.async { [weak self] in
@@ -256,9 +277,12 @@ final class DiskImageInstallerService {
     /// Copying and verifying take a few seconds with nothing else on screen,
     /// which reads as a failure. A quiet floating card keeps the wait honest.
     private func showProgress(for candidate: Candidate, strings: DiskImageInstallerStrings) {
-        let host = NSHostingController(rootView: DiskImageInstallProgressView(
-            icon: NSWorkspace.shared.icon(forFile: candidate.appURL.path),
-            message: String(format: strings.installingFormat, candidate.displayName)))
+        showProgress(icon: NSWorkspace.shared.icon(forFile: candidate.appURL.path),
+                     message: String(format: strings.installingFormat, candidate.displayName))
+    }
+
+    func showProgress(icon: NSImage, message: String) {
+        let host = NSHostingController(rootView: DiskImageInstallProgressView(icon: icon, message: message))
         host.view.layoutSubtreeIfNeeded()
         let size = host.view.fittingSize
 
@@ -279,12 +303,12 @@ final class DiskImageInstallerService {
         }
     }
 
-    private func hideProgress() {
+    func hideProgress() {
         progressPanel?.orderOut(nil)
         progressPanel?.contentViewController = nil
     }
 
-    private static func makeProgressPanel() -> NSPanel {
+    static func makeProgressPanel() -> NSPanel {
         let panel = OverlayPanel(contentRect: .zero,
                                  styleMask: [.borderless, .nonactivatingPanel],
                                  backing: .buffered,
@@ -441,7 +465,7 @@ final class DiskImageInstallerService {
         NonModalAlert.present(alert) { _ in completion() }
     }
 
-    private static func validBundle(at appURL: URL) -> Bool {
+    static func validBundle(at appURL: URL) -> Bool {
         guard let bundle = Bundle(url: appURL),
               let executableURL = bundle.executableURL,
               FileManager.default.isExecutableFile(atPath: executableURL.path)
@@ -462,7 +486,7 @@ final class DiskImageInstallerService {
         return run("/usr/sbin/spctl", arguments: ["-a", "-t", "exec", appURL.path]).status == 0
     }
 
-    private static func fileIdentity(at url: URL) -> FileIdentity? {
+    static func fileIdentity(at url: URL) -> FileIdentity? {
         var info = stat()
         guard url.path.withCString({ lstat($0, &info) }) == 0,
               (info.st_mode & S_IFMT) == S_IFREG
@@ -470,7 +494,7 @@ final class DiskImageInstallerService {
         return FileIdentity(device: UInt64(info.st_dev), inode: UInt64(info.st_ino))
     }
 
-    private static func run(_ executable: String, arguments: [String]) -> CommandResult {
+    static func run(_ executable: String, arguments: [String]) -> CommandResult {
         let process = Process()
         let output = Pipe()
         process.executableURL = URL(fileURLWithPath: executable)
