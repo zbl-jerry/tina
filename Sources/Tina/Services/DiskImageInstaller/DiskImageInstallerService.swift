@@ -113,6 +113,7 @@ final class DiskImageInstallerService {
         installPrompt?.dismiss(with: .alertSecondButtonReturn)
         pendingTrustTargets.removeAll()
         trustPromptActive = false
+        hideProgress()
         trustPrompt?.dismiss(with: .alertSecondButtonReturn)
         trustPrompt = nil
     }

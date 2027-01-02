@@ -963,6 +963,8 @@ enum FeatureCatalogTests {
                          "\(language.rawValue) trust confirmation body format")
             expectFormat(strings.trustReplacementFormat, ["@"],
                          "\(language.rawValue) trust replacement format")
+            expectFormat(strings.trustCheckingFormat, ["@"],
+                         "\(language.rawValue) trust checking format")
             expectFormat(strings.trustProgressFormat, ["@"],
                          "\(language.rawValue) trust progress format")
             expectFormat(strings.trustInstalledBodyFormat, ["@", "@"],
@@ -972,10 +974,12 @@ enum FeatureCatalogTests {
             let trustStrings = [strings.finderMenuTitle, strings.trustSignatureAccepted,
                                 strings.trustSignatureUnnotarized, strings.trustSignatureInvalid,
                                 strings.trustInstallButton, strings.trustOpenButton,
+                                strings.trustCheckingFormat,
                                 strings.trustFailedTitle, strings.trustFailedBody,
                                 strings.trustLaunchFailedBody]
             suite.expect(trustStrings.allSatisfy { !$0.isEmpty }
-                         && strings.finderMenuTitle.contains("…"),
+                         && strings.finderMenuTitle.contains("…")
+                         && strings.trustCheckingFormat.contains("…"),
                          "\(language.rawValue) trust action copy is complete and progress uses an ellipsis")
         }
 

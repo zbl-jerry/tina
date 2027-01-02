@@ -236,6 +236,8 @@ final class UpdateService: ObservableObject {
         let offered: String?
         if case let .available(version) = state { offered = version } else { offered = nil }
         state = .downloading(progress: nil)
+        let downloadStarted = Date()
+        AppLog.notice(.update, "update_download_started version=\(offered ?? "unknown")")
 
         let expectedBytes = downloadExpectedBytes
         let byteLimit = UpdateInstallerSupport.downloadByteLimit(expectedBytes: expectedBytes)
@@ -261,6 +263,7 @@ final class UpdateService: ObservableObject {
                         self.downloadSession = nil
                     }
                     guard let tempURL, error == nil else {
+                        AppLog.notice(.update, "update_download_failed elapsedMs=\(Self.elapsedMs(since: downloadStarted))")
                         DispatchQueue.main.async {
                             self.state = offered.map { State.available(version: $0) }
                                 ?? .failed(UpdateServiceSupport.checkFailureReason(error: error,
@@ -278,6 +281,7 @@ final class UpdateService: ObservableObject {
                     guard UpdateInstallerSupport.downloadIsUsable(status: status,
                                                                   receivedBytes: received,
                                                                   expectedBytes: expectedBytes) else {
+                        AppLog.notice(.update, "update_download_rejected status=\(status) bytes=\(received) elapsedMs=\(Self.elapsedMs(since: downloadStarted))")
                         try? FileManager.default.removeItem(at: tempURL)
                         DispatchQueue.main.async {
                             self.state = offered.map { State.available(version: $0) }
@@ -298,6 +302,7 @@ final class UpdateService: ObservableObject {
                         }
                         return
                     }
+                    AppLog.notice(.update, "update_download_finished bytes=\(received) elapsedMs=\(Self.elapsedMs(since: downloadStarted))")
                     DispatchQueue.main.async {
                         self.state = .installing
                         self.launchInstaller(dmgPath: dmgURL.path, offered: offered)
@@ -341,8 +346,10 @@ final class UpdateService: ObservableObject {
         // The release is signed with the same certificate as this running app,
         // so its digest is what the installer verifies the download against.
         let certificateSHA1 = CodeSigningIdentity.pinnedCertificateSHA1
-        if fm.isWritableFile(atPath: appDirectory),
-           !UpdateInstallerSupport.shouldForceAdminInstall(afterFailureCode: lastFailure) {
+        let needsAdmin = !fm.isWritableFile(atPath: appDirectory)
+            || UpdateInstallerSupport.shouldForceAdminInstall(afterFailureCode: lastFailure)
+        AppLog.notice(.update, "update_installer_started admin=\(needsAdmin) pid=\(pid)")
+        if !needsAdmin {
             launchUserInstaller(appPath: appPath, dmgPath: dmgPath, pid: pid,
                                 resultPath: resultURL.path, expectedVersion: expectedVersion,
                                 certificateSHA1: certificateSHA1)
@@ -381,7 +388,9 @@ final class UpdateService: ObservableObject {
             return
         }
         // Quit so the installer can replace the bundle; it relaunches us.
+        AppLog.notice(.update, "update_quit_scheduled pid=\(pid) delayMs=400")
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            AppLog.notice(.update, "update_quit_requested pid=\(pid)")
             AppDelegate.terminateForBundleChange()
         }
     }
@@ -444,6 +453,10 @@ final class UpdateService: ObservableObject {
     /// Whether the volume holding `path` is mounted read-only (the DMG). An
     /// unanswerable query counts as read-only: refusing with a clear message
     /// beats quitting for an install that cannot happen.
+    private static func elapsedMs(since start: Date) -> Int {
+        Int((Date().timeIntervalSince(start) * 1000).rounded())
+    }
+
     private static func volumeIsReadOnly(_ path: String) -> Bool {
         let values = try? URL(fileURLWithPath: path)
             .resourceValues(forKeys: [.volumeIsReadOnlyKey])
