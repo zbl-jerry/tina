@@ -11,6 +11,14 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.26.13] - 2027-01-02
+
+### Fixed
+- The Finder trust-and-open action now shows a checking progress card immediately while it mounts and assesses the selected disk image or app, instead of appearing unresponsive until the confirmation dialog appears.
+
+### Changed
+- App updates now record download, verification and auto-quit milestones in Tina's log so a slow or interrupted update can be traced.
+
 ## [3.26.12] - 2027-01-02
 
 ### Fixed

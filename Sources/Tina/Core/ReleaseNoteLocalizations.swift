@@ -52,6 +52,9 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.26.13
+        "The Finder trust-and-open action now shows a checking progress card immediately while it mounts and assesses the selected disk image or app, instead of appearing unresponsive until the confirmation dialog appears.": "访达中的「移除隔离并打开」现在会在挂载并检查所选磁盘映像或 App 时立即显示检查进度卡片，不再等到确认框出现前都看起来毫无反应。",
+        "App updates now record download, verification and auto-quit milestones in Tina's log so a slow or interrupted update can be traced.": "Tina 的更新流程现在会把下载、校验和自动退出等关键节点写入日志，便于排查更新缓慢或中断的原因。",
         // 3.26.12
         "The Finder trust-and-open action no longer moves the selected disk image to Trash, refuses to install while the app is already running instead of silently leaving the old version open, and shows a confirmation before launching a newly installed app.": "访达中的「移除隔离并打开」不再将选中的磁盘映像移到废纸篓；检测到 App 正在运行时先提示退出而不再做任何改动，并在打开新安装的 App 前显示确认结果。",
         // 3.26.11
@@ -463,6 +466,9 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.26.13
+        "The Finder trust-and-open action now shows a checking progress card immediately while it mounts and assesses the selected disk image or app, instead of appearing unresponsive until the confirmation dialog appears.": "Finder 中的「移除隔離並開啟」現在會在裝載並檢查所選磁碟映像檔或 App 時立即顯示檢查進度卡片，不再等到確認框出現前都看起來毫無反應。",
+        "App updates now record download, verification and auto-quit milestones in Tina's log so a slow or interrupted update can be traced.": "Tina 的更新流程現在會將下載、驗證和自動結束等關鍵節點寫入日誌，便於排查更新緩慢或中斷的原因。",
         // 3.26.12
         "The Finder trust-and-open action no longer moves the selected disk image to Trash, refuses to install while the app is already running instead of silently leaving the old version open, and shows a confirmation before launching a newly installed app.": "Finder 中的「移除隔離並開啟」不再將選取的磁碟映像檔移到垃圾桶；偵測到 App 正在執行時會先提示結束而不做任何變更，並在開啟新安裝的 App 前顯示確認結果。",
         // 3.26.11
