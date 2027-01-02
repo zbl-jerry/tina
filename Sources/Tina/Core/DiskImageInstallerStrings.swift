@@ -38,6 +38,8 @@ struct DiskImageInstallerStrings {
     let trustFailedTitle: String
     let trustFailedBody: String
     let trustLaunchFailedBody: String
+    let trustInstalledBodyFormat: String
+    let trustRunningAppBodyFormat: String
 }
 
 extension FeatureStrings {
@@ -100,7 +102,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "Processing %@…",
         trustFailedTitle: "Could not complete",
         trustFailedBody: "This item could not be processed. Nothing was opened or installed. Make sure the file is still available and try again.",
-        trustLaunchFailedBody: "The quarantine attribute was removed, but the app could not be opened. Open it from Finder."
+        trustLaunchFailedBody: "The quarantine attribute was removed, but the app could not be opened. Open it from Finder.",
+        trustInstalledBodyFormat: "%@ is installed in %@. The app will open when you click OK.",
+        trustRunningAppBodyFormat: "“%@” is currently running. Quit it first, then try again. Nothing was changed."
     )
 
     static let nl = DiskImageInstallerStrings(
@@ -137,7 +141,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "Bezig met verwerken van %@…",
         trustFailedTitle: "Kan niet voltooien",
         trustFailedBody: "Dit item kon niet worden verwerkt. Er is niets geopend of geïnstalleerd. Controleer of het bestand nog beschikbaar is en probeer het opnieuw.",
-        trustLaunchFailedBody: "Het quarantaine-kenmerk is verwijderd, maar de app kon niet worden geopend. Open de app vanuit Finder."
+        trustLaunchFailedBody: "Het quarantaine-kenmerk is verwijderd, maar de app kon niet worden geopend. Open de app vanuit Finder.",
+        trustInstalledBodyFormat: "%@ is geïnstalleerd in %@. De app wordt geopend zodra je op OK klikt.",
+        trustRunningAppBodyFormat: "‘%@’ wordt momenteel uitgevoerd. Sluit de app eerst en probeer het opnieuw. Er is niets gewijzigd."
     )
 
     static let ptBR = DiskImageInstallerStrings(
@@ -174,7 +180,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "Processando %@…",
         trustFailedTitle: "Não foi possível concluir",
         trustFailedBody: "Não foi possível processar este item. Nada foi aberto ou instalado. Verifique se o arquivo ainda está disponível e tente novamente.",
-        trustLaunchFailedBody: "O atributo de quarentena foi removido, mas o app não pôde ser aberto. Abra-o pelo Finder."
+        trustLaunchFailedBody: "O atributo de quarentena foi removido, mas o app não pôde ser aberto. Abra-o pelo Finder.",
+        trustInstalledBodyFormat: "%@ foi instalado em %@. O app abrirá quando você clicar em OK.",
+        trustRunningAppBodyFormat: "“%@” está em execução. Encerre-o primeiro e tente novamente. Nada foi alterado."
     )
 
     static let tr = DiskImageInstallerStrings(
@@ -211,7 +219,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "%@ işleniyor…",
         trustFailedTitle: "Tamamlanamadı",
         trustFailedBody: "Bu öğe işlenemedi. Hiçbir şey açılmadı veya yüklenmedi. Dosyanın hâlâ kullanılabilir olduğunu denetleyip yeniden dene.",
-        trustLaunchFailedBody: "Karantina özniteliği kaldırıldı ancak uygulama açılamadı. Uygulamayı Finder’dan aç."
+        trustLaunchFailedBody: "Karantina özniteliği kaldırıldı ancak uygulama açılamadı. Uygulamayı Finder’dan aç.",
+        trustInstalledBodyFormat: "%@, %@ konumuna yüklendi. Tamam’a tıkladığında uygulama açılacak.",
+        trustRunningAppBodyFormat: "“%@” şu anda çalışıyor. Önce onu kapatıp yeniden dene. Hiçbir şey değiştirilmedi."
     )
 
     static let ru = DiskImageInstallerStrings(
@@ -248,7 +258,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "Обработка %@…",
         trustFailedTitle: "Не удалось выполнить",
         trustFailedBody: "Не удалось обработать этот объект. Ничего не открыто и не установлено. Проверьте, что файл доступен, и повторите попытку.",
-        trustLaunchFailedBody: "Атрибут карантина снят, но приложение не удалось открыть. Откройте его через Finder."
+        trustLaunchFailedBody: "Атрибут карантина снят, но приложение не удалось открыть. Откройте его через Finder.",
+        trustInstalledBodyFormat: "%@ установлено в %@. Приложение откроется после нажатия «ОК».",
+        trustRunningAppBodyFormat: "Приложение «%@» сейчас запущено. Завершите его, а затем повторите попытку. Ничего не изменено."
     )
 
     static let es = DiskImageInstallerStrings(
@@ -285,7 +297,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "Procesando %@…",
         trustFailedTitle: "No se pudo completar",
         trustFailedBody: "No se pudo procesar este elemento. No se abrió ni instaló nada. Comprueba que el archivo sigue disponible e inténtalo de nuevo.",
-        trustLaunchFailedBody: "Se quitó el atributo de cuarentena, pero no se pudo abrir la app. Ábrela desde Finder."
+        trustLaunchFailedBody: "Se quitó el atributo de cuarentena, pero no se pudo abrir la app. Ábrela desde Finder.",
+        trustInstalledBodyFormat: "%@ se ha instalado en %@. La app se abrirá cuando hagas clic en Aceptar.",
+        trustRunningAppBodyFormat: "“%@” se está ejecutando. Ciérrala primero e inténtalo de nuevo. No se cambió nada."
     )
 
     static let ca = DiskImageInstallerStrings(
@@ -322,7 +336,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "Processant %@…",
         trustFailedTitle: "No s’ha pogut completar",
         trustFailedBody: "No s’ha pogut processar aquest element. No s’ha obert ni instal·lat res. Comprova que el fitxer encara estigui disponible i torna-ho a provar.",
-        trustLaunchFailedBody: "S’ha tret l’atribut de quarantena, però no s’ha pogut obrir l’app. Obre-la des del Finder."
+        trustLaunchFailedBody: "S’ha tret l’atribut de quarantena, però no s’ha pogut obrir l’app. Obre-la des del Finder.",
+        trustInstalledBodyFormat: "%@ s’ha instal·lat a %@. L’app s’obrirà quan facis clic a D’acord.",
+        trustRunningAppBodyFormat: "“%@” s’està executant. Tanca-la primer i torna-ho a provar. No s’ha canviat res."
     )
 
     static let sk = DiskImageInstallerStrings(
@@ -359,7 +375,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "Spracúva sa %@…",
         trustFailedTitle: "Nepodarilo sa dokončiť",
         trustFailedBody: "Túto položku nebolo možné spracovať. Nič sa neotvorilo ani nenainštalovalo. Skontrolujte, či je súbor stále dostupný, a skúste to znova.",
-        trustLaunchFailedBody: "Atribút karantény bol odstránený, ale aplikáciu nebolo možné otvoriť. Otvorte ju z Finderu."
+        trustLaunchFailedBody: "Atribút karantény bol odstránený, ale aplikáciu nebolo možné otvoriť. Otvorte ju z Finderu.",
+        trustInstalledBodyFormat: "Aplikácia %@ bola nainštalovaná do %@. Po kliknutí na OK sa otvorí.",
+        trustRunningAppBodyFormat: "Aplikácia „%@“ je spustená. Najprv ju ukončite a potom to skúste znova. Nič sa nezmenilo."
     )
 
     static let cs = DiskImageInstallerStrings(
@@ -396,7 +414,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "Zpracovává se %@…",
         trustFailedTitle: "Nepodařilo se dokončit",
         trustFailedBody: "Tuto položku nebylo možné zpracovat. Nic se neotevřelo ani nenainstalovalo. Zkontrolujte, zda je soubor stále dostupný, a zkuste to znovu.",
-        trustLaunchFailedBody: "Atribut karantény byl odstraněn, ale aplikaci nebylo možné otevřít. Otevřete ji z Finderu."
+        trustLaunchFailedBody: "Atribut karantény byl odstraněn, ale aplikaci nebylo možné otevřít. Otevřete ji z Finderu.",
+        trustInstalledBodyFormat: "Aplikace %@ byla nainstalována do %@. Po kliknutí na OK se otevře.",
+        trustRunningAppBodyFormat: "Aplikace „%@“ je spuštěná. Nejprve ji ukončete a poté to zkuste znovu. Nic se nezměnilo."
     )
 
     static let de = DiskImageInstallerStrings(
@@ -433,7 +453,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "%@ wird verarbeitet…",
         trustFailedTitle: "Konnte nicht abgeschlossen werden",
         trustFailedBody: "Dieses Element konnte nicht verarbeitet werden. Es wurde nichts geöffnet oder installiert. Prüfe, ob die Datei noch verfügbar ist, und versuche es erneut.",
-        trustLaunchFailedBody: "Das Quarantäne-Attribut wurde entfernt, aber die App konnte nicht geöffnet werden. Öffne sie im Finder."
+        trustLaunchFailedBody: "Das Quarantäne-Attribut wurde entfernt, aber die App konnte nicht geöffnet werden. Öffne sie im Finder.",
+        trustInstalledBodyFormat: "%@ wurde in %@ installiert. Die App wird geöffnet, sobald du auf OK klickst.",
+        trustRunningAppBodyFormat: "„%@“ läuft gerade. Beende sie zuerst und versuche es dann erneut. Es wurde nichts geändert."
     )
 
     static let fr = DiskImageInstallerStrings(
@@ -470,7 +492,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "Traitement de %@…",
         trustFailedTitle: "Opération impossible",
         trustFailedBody: "Cet élément n’a pas pu être traité. Rien n’a été ouvert ni installé. Vérifiez que le fichier est toujours disponible, puis réessayez.",
-        trustLaunchFailedBody: "L’attribut de quarantaine a été retiré, mais l’app n’a pas pu être ouverte. Ouvrez-la depuis le Finder."
+        trustLaunchFailedBody: "L’attribut de quarantaine a été retiré, mais l’app n’a pas pu être ouverte. Ouvrez-la depuis le Finder.",
+        trustInstalledBodyFormat: "%@ est installée dans %@. L’app s’ouvrira lorsque vous cliquerez sur OK.",
+        trustRunningAppBodyFormat: "«\u{00A0}%@\u{00A0}» est en cours d’exécution. Quittez-la d’abord, puis réessayez. Rien n’a été modifié."
     )
 
     static let it = DiskImageInstallerStrings(
@@ -507,7 +531,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "Elaborazione di %@…",
         trustFailedTitle: "Impossibile completare",
         trustFailedBody: "Non è stato possibile elaborare questo elemento. Non è stato aperto né installato nulla. Verifica che il file sia ancora disponibile e riprova.",
-        trustLaunchFailedBody: "L’attributo di quarantena è stato rimosso, ma non è stato possibile aprire l’app. Aprila dal Finder."
+        trustLaunchFailedBody: "L’attributo di quarantena è stato rimosso, ma non è stato possibile aprire l’app. Aprila dal Finder.",
+        trustInstalledBodyFormat: "%@ è stata installata nella %@. L’app si aprirà quando fai clic su OK.",
+        trustRunningAppBodyFormat: "“%@” è in esecuzione. Chiudila prima e riprova. Non è stato modificato nulla."
     )
 
     static let ja = DiskImageInstallerStrings(
@@ -544,7 +570,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "%@を処理中…",
         trustFailedTitle: "完了できませんでした",
         trustFailedBody: "この項目を処理できませんでした。何も開いたりインストールしたりしていません。ファイルがまだ利用可能か確認して、もう一度お試しください。",
-        trustLaunchFailedBody: "隔離属性は解除されましたが、Appを開けませんでした。Finderから開いてください。"
+        trustLaunchFailedBody: "隔離属性は解除されましたが、Appを開けませんでした。Finderから開いてください。",
+        trustInstalledBodyFormat: "%@を%@にインストールしました。OKをクリックするとAppが開きます。",
+        trustRunningAppBodyFormat: "“%@”は実行中です。先に終了してから、もう一度お試しください。何も変更していません。"
     )
 
     static let ko = DiskImageInstallerStrings(
@@ -581,7 +609,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "%@ 처리 중…",
         trustFailedTitle: "완료할 수 없음",
         trustFailedBody: "이 항목을 처리할 수 없습니다. 아무것도 열거나 설치하지 않았습니다. 파일을 계속 사용할 수 있는지 확인한 후 다시 시도하세요.",
-        trustLaunchFailedBody: "격리 속성은 제거했지만 앱을 열 수 없습니다. Finder에서 직접 여세요."
+        trustLaunchFailedBody: "격리 속성은 제거했지만 앱을 열 수 없습니다. Finder에서 직접 여세요.",
+        trustInstalledBodyFormat: "%@이(가) %@에 설치되었습니다. 확인을 클릭하면 앱이 열립니다.",
+        trustRunningAppBodyFormat: "“%@”이(가) 현재 실행 중입니다. 먼저 종료한 후 다시 시도하세요. 변경된 내용은 없습니다."
     )
 
     static let zhHans = DiskImageInstallerStrings(
@@ -618,7 +648,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "正在处理 %@…",
         trustFailedTitle: "无法完成",
         trustFailedBody: "无法处理此项目。没有打开或安装任何内容。请确认文件仍然可用后重试。",
-        trustLaunchFailedBody: "隔离属性已移除，但无法打开此 App。请在访达中手动打开。"
+        trustLaunchFailedBody: "隔离属性已移除，但无法打开此 App。请在访达中手动打开。",
+        trustInstalledBodyFormat: "%@ 已安装到%@。点击“好”后将打开该 App。",
+        trustRunningAppBodyFormat: "“%@”正在运行。请先退出它，然后再试一次。没有更改任何内容。"
     )
 
     static let zhTW = DiskImageInstallerStrings(
@@ -655,7 +687,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "正在處理 %@…",
         trustFailedTitle: "無法完成",
         trustFailedBody: "無法處理此項目。沒有開啟或安裝任何內容。請確認檔案仍可使用後再試一次。",
-        trustLaunchFailedBody: "隔離屬性已移除，但無法開啟此 App。請在 Finder 中手動開啟。"
+        trustLaunchFailedBody: "隔離屬性已移除，但無法開啟此 App。請在 Finder 中手動開啟。",
+        trustInstalledBodyFormat: "%@ 已安裝到%@。按下「好」後將開啟此 App。",
+        trustRunningAppBodyFormat: "「%@」正在執行。請先結束它，然後再試一次。沒有變更任何內容。"
     )
 
     static let zhHK = DiskImageInstallerStrings(
@@ -692,7 +726,9 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "正在處理 %@…",
         trustFailedTitle: "無法完成",
         trustFailedBody: "無法處理此項目。沒有開啟或安裝任何內容。請確認檔案仍可使用後再試一次。",
-        trustLaunchFailedBody: "隔離屬性已移除，但無法開啟此 App。請在 Finder 中手動開啟。"
+        trustLaunchFailedBody: "隔離屬性已移除，但無法開啟此 App。請在 Finder 中手動開啟。",
+        trustInstalledBodyFormat: "%@ 已安裝到%@。按下「好」後將會開啟此 App。",
+        trustRunningAppBodyFormat: "「%@」正在執行。請先結束它，然後再試一次。沒有變更任何內容。"
     )
     static let uk = DiskImageInstallerStrings(
         title: "Інсталятор образів диска",
@@ -728,6 +764,8 @@ extension DiskImageInstallerStrings {
         trustProgressFormat: "Обробка %@…",
         trustFailedTitle: "Не вдалося завершити",
         trustFailedBody: "Не вдалося обробити цей об’єкт. Нічого не відкрито й не встановлено. Перевірте, чи файл ще доступний, і спробуйте ще раз.",
-        trustLaunchFailedBody: "Атрибут карантину знято, але програму не вдалося відкрити. Відкрийте її у Finder."
+        trustLaunchFailedBody: "Атрибут карантину знято, але програму не вдалося відкрити. Відкрийте її у Finder.",
+        trustInstalledBodyFormat: "%@ встановлено в %@. Програму буде відкрито після натискання «OK».",
+        trustRunningAppBodyFormat: "«\u{00A0}%@\u{00A0}» зараз запущено. Завершіть її, а потім спробуйте ще раз. Нічого не змінено."
     )
 }

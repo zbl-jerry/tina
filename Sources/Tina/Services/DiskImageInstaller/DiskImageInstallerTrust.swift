@@ -32,7 +32,7 @@ extension DiskImageInstallerService {
         let signature: DiskImageTrustSignature?
         let destinationURL: URL?
         let existingAppName: String?
-        let trashesDownload: Bool
+        let bundleIdentifiers: Set<String>
 
         var installs: Bool { destinationURL != nil }
     }
@@ -41,6 +41,7 @@ extension DiskImageInstallerService {
         case installed(URL)
         case openedApp(URL)
         case openedImage(URL)
+        case blockedRunning(String)
         case failed(String)
     }
 
@@ -82,27 +83,22 @@ extension DiskImageInstallerService {
 
     private func analyzeTrustTarget(_ target: URL) -> TrustPlan? {
         let pathExtension = target.pathExtension.lowercased()
-        let fm = FileManager.default
         if pathExtension == "dmg" {
             guard let identity = Self.fileIdentity(at: target) else { return nil }
-            let defaults = UserDefaults.standard
-            let downloads = fm.urls(for: .downloadsDirectory, in: .userDomainMask).first
-            let trashes = defaults.bool(forKey: DefaultsKey.diskImageInstallerTrashesDownload)
-                && DiskImageInstallerSupport.hasDownloadOrigin(target, downloadsURL: downloads)
             return withMountedTrustImage(target, { mountPoint -> TrustPlan? in
                 let apps = Self.topLevelApps(in: mountPoint)
                 guard apps.count == 1, let app = apps.first else {
                     return TrustPlan(targetURL: target, identity: identity, source: .diskImage(target, appFilename: nil),
                                      displayName: target.lastPathComponent, bodyName: target.lastPathComponent,
                                      iconPath: target.path, signature: nil, destinationURL: nil,
-                                     existingAppName: nil, trashesDownload: false)
+                                     existingAppName: nil, bundleIdentifiers: [])
                 }
                 let appName = Self.appDisplayName(app)
                 return installPlan(targetURL: target, identity: identity,
                                    source: .diskImage(target, appFilename: app.lastPathComponent),
                                    sourceApp: app, signature: Self.assessSignature(app),
                                    displayName: appName, bodyName: target.lastPathComponent,
-                                   iconPath: app.path, trashesDownload: trashes)
+                                   iconPath: app.path)
             }) ?? nil
         }
 
@@ -116,18 +112,17 @@ extension DiskImageInstallerService {
                                source: .readOnlyApp(target),
                                sourceApp: target, signature: signature,
                                displayName: appName, bodyName: target.lastPathComponent,
-                               iconPath: target.path, trashesDownload: false)
+                               iconPath: target.path)
         }
         return TrustPlan(targetURL: target, identity: identity, source: .localApp(target),
                          displayName: appName, bodyName: target.lastPathComponent, iconPath: target.path,
                          signature: signature, destinationURL: nil, existingAppName: nil,
-                         trashesDownload: false)
+                         bundleIdentifiers: [])
     }
 
     private func installPlan(targetURL: URL, identity: FileIdentity, source: TrustSource,
                              sourceApp: URL, signature: DiskImageTrustSignature,
-                             displayName: String, bodyName: String, iconPath: String,
-                             trashesDownload: Bool) -> TrustPlan? {
+                             displayName: String, bodyName: String, iconPath: String) -> TrustPlan? {
         let fm = FileManager.default
         let defaults = UserDefaults.standard
         let useUserApplications = defaults.bool(forKey: DefaultsKey.diskImageInstallerUseUserApplications)
@@ -141,14 +136,21 @@ extension DiskImageInstallerService {
         // Another copy elsewhere on the machine keeps the destination
         // ambiguous, so leave it alone instead of replacing the wrong one.
         var existingAppName: String?
+        var existingURL: URL?
         for url in collisions where fm.fileExists(atPath: url.path) {
             guard url == destinationURL else { return nil }
             existingAppName = url.deletingPathExtension().lastPathComponent
+            existingURL = url
+        }
+        var identifiers = Set<String>()
+        if let identifier = Bundle(url: sourceApp)?.bundleIdentifier { identifiers.insert(identifier) }
+        if let existingURL, let identifier = Bundle(url: existingURL)?.bundleIdentifier {
+            identifiers.insert(identifier)
         }
         return TrustPlan(targetURL: targetURL, identity: identity, source: source,
                          displayName: displayName, bodyName: bodyName, iconPath: iconPath,
                          signature: signature, destinationURL: destinationURL,
-                         existingAppName: existingAppName, trashesDownload: trashesDownload)
+                         existingAppName: existingAppName, bundleIdentifiers: identifiers)
     }
 
     private static func appDisplayName(_ appURL: URL) -> String {
@@ -256,6 +258,15 @@ extension DiskImageInstallerService {
 
     private func presentTrustPrompt(for plan: TrustPlan) {
         let strings = FeatureStrings.diskImageInstaller(L10n.shared.language)
+        if plan.installs, Self.runningAppName(for: plan) != nil {
+            AppLog.notice(.diskImageInstaller, "trust_open_blocked app_running")
+            presentTrustAlert(title: strings.trustFailedTitle,
+                              body: String(format: strings.trustRunningAppBodyFormat, plan.displayName)) { [weak self] in
+                self?.trustPromptActive = false
+                self?.presentNextTrustTarget()
+            }
+            return
+        }
         let alert = NSAlert()
         alert.alertStyle = .warning
         alert.icon = NSWorkspace.shared.icon(forFile: plan.iconPath)
@@ -289,10 +300,13 @@ extension DiskImageInstallerService {
         }
     }
 
-    private func presentTrustAlert(title: String?, body: String? = nil, completion: @escaping () -> Void) {
+    private func presentTrustAlert(title: String?, body: String? = nil,
+                                   style: NSAlert.Style = .warning, iconPath: String? = nil,
+                                   completion: @escaping () -> Void) {
         let strings = FeatureStrings.diskImageInstaller(L10n.shared.language)
         let alert = NSAlert()
-        alert.alertStyle = .warning
+        alert.alertStyle = style
+        if let iconPath { alert.icon = NSWorkspace.shared.icon(forFile: iconPath) }
         alert.messageText = title ?? strings.trustFailedTitle
         alert.informativeText = body ?? strings.trustFailedBody
         NonModalAlert.present(alert) { _ in completion() }
@@ -304,6 +318,15 @@ extension DiskImageInstallerService {
             return
         }
         let strings = FeatureStrings.diskImageInstaller(L10n.shared.language)
+        if plan.installs, Self.runningAppName(for: plan) != nil {
+            AppLog.notice(.diskImageInstaller, "trust_open_blocked app_running")
+            presentTrustAlert(title: strings.trustFailedTitle,
+                              body: String(format: strings.trustRunningAppBodyFormat, plan.displayName)) { [weak self] in
+                self?.trustPromptActive = false
+                self?.presentNextTrustTarget()
+            }
+            return
+        }
         showProgress(icon: NSWorkspace.shared.icon(forFile: plan.iconPath),
                      message: String(format: strings.trustProgressFormat, plan.displayName))
         workQueue.async { [weak self] in
@@ -323,6 +346,9 @@ extension DiskImageInstallerService {
     // MARK: - Execution
 
     private func performTrust(_ plan: TrustPlan) -> TrustOutcome {
+        if plan.installs, Self.runningAppName(for: plan) != nil {
+            return .blockedRunning(plan.displayName)
+        }
         switch plan.source {
         case .localApp(let appURL):
             guard Self.itemIdentity(at: appURL) == plan.identity, Self.validBundle(at: appURL) else {
@@ -341,7 +367,9 @@ extension DiskImageInstallerService {
                 return .failed("could not remove quarantine from disk image")
             }
             guard let appFilename else { return .openedImage(imageURL) }
-            let outcome = withMountedTrustImage(imageURL, { mountPoint -> TrustOutcome? in
+            // The download stays where it is: this action never cleans up
+            // the image the person chose from Finder.
+            return withMountedTrustImage(imageURL, { mountPoint -> TrustOutcome? in
                 let apps = Self.topLevelApps(in: mountPoint)
                 guard apps.count == 1, let sourceApp = apps.first,
                       sourceApp.lastPathComponent == appFilename else {
@@ -349,10 +377,6 @@ extension DiskImageInstallerService {
                 }
                 return self.installTrustedApp(sourceApp, plan: plan)
             }) ?? .failed("could not mount disk image")
-            if case .installed = outcome, plan.trashesDownload {
-                Self.trashTrustedDownload(imageURL, identity: plan.identity)
-            }
-            return outcome
 
         case .readOnlyApp(let appURL):
             guard Self.itemIdentity(at: appURL) == plan.identity,
@@ -361,6 +385,31 @@ extension DiskImageInstallerService {
             }
             return installTrustedApp(appURL, plan: plan)
         }
+    }
+
+    /// A running copy keeps its old code in memory even after its bundle on
+    /// disk is replaced, and reopening it only activates that old process.
+    /// Refuse until it is quit so an install is never reported as applied
+    /// while the old version is still what the person sees.
+    private static func runningAppName(for plan: TrustPlan) -> String? {
+        guard plan.installs else { return nil }
+        let check: () -> String? = {
+            let running = NSWorkspace.shared.runningApplications
+                .filter { !$0.isTerminated }
+                .map { app in
+                    DiskImageRunningApp(processIdentifier: app.processIdentifier,
+                                        bundleIdentifier: app.bundleIdentifier,
+                                        executablePath: app.executableURL?.path,
+                                        name: app.localizedName ?? plan.displayName)
+                }
+            return DiskImageInstallerSupport.runningConflict(
+                bundleIdentifiers: plan.bundleIdentifiers,
+                destinationPath: plan.destinationURL?.path,
+                ownProcessIdentifier: ProcessInfo.processInfo.processIdentifier,
+                running: running)
+        }
+        if Thread.isMainThread { return check() }
+        return DispatchQueue.main.sync(execute: check)
     }
 
     private func installTrustedApp(_ sourceApp: URL, plan: TrustPlan) -> TrustOutcome {
@@ -383,6 +432,9 @@ extension DiskImageInstallerService {
         guard QuarantineAttribute.removeRecursively(from: stagedApp) else {
             return .failed("could not remove quarantine from staged app")
         }
+        if Self.runningAppName(for: plan) != nil {
+            return .blockedRunning(plan.displayName)
+        }
         do {
             if fm.fileExists(atPath: destinationURL.path) {
                 _ = try fm.replaceItemAt(destinationURL, withItemAt: stagedApp)
@@ -395,26 +447,21 @@ extension DiskImageInstallerService {
         return .installed(destinationURL)
     }
 
-    private static func trashTrustedDownload(_ imageURL: URL, identity: FileIdentity) {
-        guard fileIdentity(at: imageURL) == identity else {
-            AppLog.warning(.diskImageInstaller, "trust_open_download_changed")
-            return
-        }
-        do {
-            try FileManager.default.trashItem(at: imageURL, resultingItemURL: nil)
-        } catch {
-            AppLog.warning(.diskImageInstaller, "trust_open_trash_failed \(AppLog.errorSummary(error))")
-        }
-    }
-
     // MARK: - Outcome
 
     private func presentTrustOutcome(_ outcome: TrustOutcome, plan: TrustPlan,
                                      completion: @escaping () -> Void) {
+        let strings = FeatureStrings.diskImageInstaller(L10n.shared.language)
         switch outcome {
         case .installed(let appURL):
             AppLog.notice(.diskImageInstaller, "trust_open_installed app=\(appURL.lastPathComponent)")
-            launchTrustedApp(appURL, completion: completion)
+            let folder = appURL.deletingLastPathComponent().path == "/Applications"
+                ? strings.applicationsFolder : strings.userApplicationsFolder
+            presentTrustAlert(title: strings.installedTitle,
+                              body: String(format: strings.trustInstalledBodyFormat, plan.displayName, folder),
+                              style: .informational, iconPath: appURL.path) { [weak self] in
+                self?.launchTrustedApp(appURL, completion: completion)
+            }
         case .openedApp(let appURL):
             AppLog.notice(.diskImageInstaller, "trust_open_opened app=\(appURL.lastPathComponent)")
             launchTrustedApp(appURL, completion: completion)
@@ -426,6 +473,11 @@ extension DiskImageInstallerService {
                 return
             }
             completion()
+        case .blockedRunning(let name):
+            AppLog.notice(.diskImageInstaller, "trust_open_blocked app_running")
+            guard isObservingMounts else { completion(); return }
+            presentTrustAlert(title: strings.trustFailedTitle,
+                              body: String(format: strings.trustRunningAppBodyFormat, name)) { completion() }
         case .failed(let reason):
             AppLog.error(.diskImageInstaller, "trust_open_failed reason=\(reason)")
             guard isObservingMounts else { completion(); return }

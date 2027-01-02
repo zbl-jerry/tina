@@ -965,6 +965,10 @@ enum FeatureCatalogTests {
                          "\(language.rawValue) trust replacement format")
             expectFormat(strings.trustProgressFormat, ["@"],
                          "\(language.rawValue) trust progress format")
+            expectFormat(strings.trustInstalledBodyFormat, ["@", "@"],
+                         "\(language.rawValue) trust installed confirmation format")
+            expectFormat(strings.trustRunningAppBodyFormat, ["@"],
+                         "\(language.rawValue) trust running-app format")
             let trustStrings = [strings.finderMenuTitle, strings.trustSignatureAccepted,
                                 strings.trustSignatureUnnotarized, strings.trustSignatureInvalid,
                                 strings.trustInstallButton, strings.trustOpenButton,
@@ -985,6 +989,29 @@ enum FeatureCatalogTests {
                 && DiskImageTrustSignature.classify(codesignStatus: 0, spctlStatus: 3) == .validUnaccepted
                 && DiskImageTrustSignature.classify(codesignStatus: 1, spctlStatus: 0) == .invalid,
                "signature assessment separates accepted, valid but refused and invalid")
+        let runningApps = [
+            DiskImageRunningApp(processIdentifier: 7, bundleIdentifier: "com.example.other",
+                                executablePath: "/Applications/Other.app/Contents/MacOS/Other", name: "Other"),
+            DiskImageRunningApp(processIdentifier: 42, bundleIdentifier: "com.example.app",
+                                executablePath: "/Users/test/Downloads/App.app/Contents/MacOS/App", name: "App"),
+            DiskImageRunningApp(processIdentifier: 9, bundleIdentifier: nil,
+                                executablePath: "/Applications/App.app/Contents/MacOS/App", name: "App copy"),
+        ]
+        suite.expect(DiskImageInstallerSupport.runningConflict(
+                bundleIdentifiers: ["com.example.app"], destinationPath: "/Applications/App.app",
+                ownProcessIdentifier: 99, running: runningApps) == "App",
+               "a running app with the same bundle identifier blocks replacement even from another path")
+        suite.expect(DiskImageInstallerSupport.runningConflict(
+                bundleIdentifiers: ["com.example.app"], destinationPath: "/Applications/App.app",
+                ownProcessIdentifier: 42, running: [runningApps[1]]) == nil,
+               "the calling app itself never blocks its own install")
+        suite.expect(DiskImageInstallerSupport.runningConflict(
+                bundleIdentifiers: [], destinationPath: "/Applications/App.app",
+                ownProcessIdentifier: 99, running: [runningApps[2]]) == "App copy"
+                && DiskImageInstallerSupport.runningConflict(
+                    bundleIdentifiers: [], destinationPath: "/Applications/App.app",
+                    ownProcessIdentifier: 99, running: [runningApps[0]]) == nil,
+               "a running executable inside the destination bundle blocks replacement by path only")
 
         let quarantineRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("tina-quarantine-probe-\(UUID().uuidString)", isDirectory: true)

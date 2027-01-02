@@ -145,6 +145,13 @@ enum DiskImageTrustSignature: Equatable {
     }
 }
 
+struct DiskImageRunningApp: Equatable {
+    let processIdentifier: Int32
+    let bundleIdentifier: String?
+    let executablePath: String?
+    let name: String
+}
+
 extension DiskImageInstallerSupport {
     static func trustTargetKind(pathExtension: String, isDirectory: Bool, isPackage: Bool) -> DiskImageTrustTargetKind? {
         switch pathExtension.lowercased() {
@@ -152,6 +159,27 @@ extension DiskImageInstallerSupport {
         case "app": return isDirectory && isPackage ? .appBundle : nil
         default: return nil
         }
+    }
+
+    /// An installation replaces a bundle on disk, but a running copy keeps
+    /// its old code in memory and reopening it only activates that process.
+    /// Report any running copy by bundle identifier or by an executable
+    /// inside the destination bundle so the caller can stop before changing
+    /// files. The calling app itself never counts.
+    static func runningConflict(bundleIdentifiers: Set<String>, destinationPath: String?,
+                                ownProcessIdentifier: Int32,
+                                running: [DiskImageRunningApp]) -> String? {
+        let destinationPrefix = destinationPath.map { $0 + "/" }
+        for app in running where app.processIdentifier != ownProcessIdentifier {
+            if let identifier = app.bundleIdentifier, bundleIdentifiers.contains(identifier) {
+                return app.name
+            }
+            if let destinationPrefix, let executable = app.executablePath,
+               executable.hasPrefix(destinationPrefix) {
+                return app.name
+            }
+        }
+        return nil
     }
 }
 
