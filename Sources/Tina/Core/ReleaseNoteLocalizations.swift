@@ -52,6 +52,8 @@ enum ReleaseNoteLocalization {
     }
 
     private static let zhHans: [String: String] = [
+        // 3.26.12
+        "The Finder trust-and-open action no longer moves the selected disk image to Trash, refuses to install while the app is already running instead of silently leaving the old version open, and shows a confirmation before launching a newly installed app.": "访达中的「移除隔离并打开」不再将选中的磁盘映像移到废纸篓；检测到 App 正在运行时先提示退出而不再做任何改动，并在打开新安装的 App 前显示确认结果。",
         // 3.26.11
         "Disk Image Installer now adds Remove Quarantine and Open with Tina… to Finder's menu for a single disk image or app bundle, shows the code-signature assessment before asking for confirmation, and installs or replaces the app inside an image before opening it with the download quarantine removed.": "「磁盘映像安装器」现会在访达右键菜单中为单个磁盘映像或 App 提供「用 Tina 移除隔离并打开…」：确认框会显示代码签名检查结果，确认后可安装或替换磁盘映像中的 App，并在打开前移除下载文件的隔离属性。",
         "AI Agents can now estimate costs for Claude Opus 5.6, Claude Sonnet 5.6, GPT-6.2 Cyber and GPT-6.3 Astra Law using the updated built-in price list.": "AI 智能体现可使用更新后的内置价格表，估算 Claude Opus 5.6、Claude Sonnet 5.6、GPT-6.2 Cyber 和 GPT-6.3 Astra Law 的费用。",
@@ -461,6 +463,8 @@ enum ReleaseNoteLocalization {
     ]
 
     private static let zhHant: [String: String] = [
+        // 3.26.12
+        "The Finder trust-and-open action no longer moves the selected disk image to Trash, refuses to install while the app is already running instead of silently leaving the old version open, and shows a confirmation before launching a newly installed app.": "Finder 中的「移除隔離並開啟」不再將選取的磁碟映像檔移到垃圾桶；偵測到 App 正在執行時會先提示結束而不做任何變更，並在開啟新安裝的 App 前顯示確認結果。",
         // 3.26.11
         "Disk Image Installer now adds Remove Quarantine and Open with Tina… to Finder's menu for a single disk image or app bundle, shows the code-signature assessment before asking for confirmation, and installs or replaces the app inside an image before opening it with the download quarantine removed.": "「磁碟映像檔安裝器」現會在 Finder 右鍵選單中為單一磁碟映像檔或 App 提供「用 Tina 移除隔離並開啟…」：確認框會顯示程式碼簽署檢查結果，確認後可安裝或取代磁碟映像檔中的 App，並在開啟前移除下載檔案的隔離屬性。",
         "AI Agents can now estimate costs for Claude Opus 5.6, Claude Sonnet 5.6, GPT-6.2 Cyber and GPT-6.3 Astra Law using the updated built-in price list.": "AI 代理程式現可使用更新後的內建價目表，估算 Claude Opus 5.6、Claude Sonnet 5.6、GPT-6.2 Cyber 和 GPT-6.3 Astra Law 的費用。",

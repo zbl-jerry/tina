@@ -11,6 +11,11 @@ here before the version in `Resources/Info.plist` is bumped.
 
 ## [Unreleased]
 
+## [3.26.12] - 2027-01-02
+
+### Fixed
+- The Finder trust-and-open action no longer moves the selected disk image to Trash, refuses to install while the app is already running instead of silently leaving the old version open, and shows a confirmation before launching a newly installed app.
+
 ## [3.26.11] - 2027-01-02
 
 ### Added
