@@ -57,12 +57,22 @@ extension DiskImageInstallerService {
         guard !trustPromptActive, isObservingMounts, !pendingTrustTargets.isEmpty else { return }
         let target = pendingTrustTargets.removeFirst()
         trustPromptActive = true
+        // Mounting and assessing take noticeable time on a large image or a
+        // bundle with many nested code items. Show the card before the work
+        // starts so the action never looks ignored while analysis runs.
+        let strings = FeatureStrings.diskImageInstaller(L10n.shared.language)
+        showProgress(icon: NSWorkspace.shared.icon(forFile: target.path),
+                     message: String(format: strings.trustCheckingFormat, target.lastPathComponent))
+        let started = Date()
 
         workQueue.async { [weak self] in
             guard let self else { return }
             let plan = self.analyzeTrustTarget(target)
+            let elapsedMs = Int((Date().timeIntervalSince(started) * 1000).rounded())
             DispatchQueue.main.async { [weak self] in
                 guard let self else { return }
+                self.hideProgress()
+                AppLog.notice(.diskImageInstaller, "trust_checked elapsed=\(elapsedMs)ms ok=\(plan != nil)")
                 guard self.isObservingMounts else {
                     self.trustPromptActive = false
                     return
