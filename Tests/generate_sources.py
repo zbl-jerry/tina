@@ -1163,13 +1163,13 @@ def main():
     disk_image = "Sources/Tina/Services/DiskImageInstaller/DiskImageInstallerService.swift"
     write("DiskImageHomebrew.swift", "import Foundation\nimport Darwin\nextension DiskImageHomebrewTests {\n"
           + "".join(declaration(disk_image, prefix).replace("private struct", "struct", 1)
-                    for prefix in ["    private struct FileIdentity:", "    private struct Candidate {",
-                                   "    private struct CommandResult {"])
+                    for prefix in ["    struct FileIdentity:", "    private struct Candidate {",
+                                   "    struct CommandResult {"])
           + "final class Service: Fixture {\n"
           + "".join(declaration(disk_image, prefix).replace("private ", "", 1)
                     for prefix in ["    private func inspect(", "    private func candidate(",
                                    "    private static func isHomebrewImage(",
-                                   "    private static func fileIdentity(", "    private static func validBundle("])
+                                   "    static func fileIdentity(", "    static func validBundle("])
           + "}\n}\n")
     cleaner = "Sources/Tina/Services/URLCleanerService.swift"
     write("URLCleanerRewrite.swift", "import AppKit\n"

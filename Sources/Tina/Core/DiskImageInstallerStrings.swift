@@ -24,6 +24,20 @@ struct DiskImageInstallerStrings {
     let revealAppOption: String
     let installedKeptDownloadBodyFormat: String
     let installingFormat: String
+    let finderMenuTitle: String
+    let trustConfirmInstallTitleFormat: String
+    let trustConfirmOpenTitleFormat: String
+    let trustConfirmBodyFormat: String
+    let trustSignatureAccepted: String
+    let trustSignatureUnnotarized: String
+    let trustSignatureInvalid: String
+    let trustReplacementFormat: String
+    let trustInstallButton: String
+    let trustOpenButton: String
+    let trustProgressFormat: String
+    let trustFailedTitle: String
+    let trustFailedBody: String
+    let trustLaunchFailedBody: String
 }
 
 extension FeatureStrings {
@@ -72,7 +86,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "Move the download to Trash",
         revealAppOption: "Show the installed app in Finder",
         installedKeptDownloadBodyFormat: "%@ is ready in %@. The disk image was ejected and its download kept.",
-        installingFormat: "Installing %@…"
+        installingFormat: "Installing %@…",
+        finderMenuTitle: "Remove Quarantine and Open with Tina…",
+        trustConfirmInstallTitleFormat: "Remove quarantine and install “%@”?",
+        trustConfirmOpenTitleFormat: "Remove quarantine and open “%@”?",
+        trustConfirmBodyFormat: "Tina will remove the quarantine attribute from “%@”. After that, macOS will no longer check or block this app. Continue only if you trust where it came from.",
+        trustSignatureAccepted: "The code signature is valid and Gatekeeper accepts it.",
+        trustSignatureUnnotarized: "The code signature is valid, but Gatekeeper does not accept it, as with local or unnotarized signatures.",
+        trustSignatureInvalid: "No valid code signature was found. The app may not run on an Apple silicon Mac.",
+        trustReplacementFormat: "The installed “%@” will be replaced.",
+        trustInstallButton: "Remove Quarantine and Install",
+        trustOpenButton: "Remove Quarantine and Open",
+        trustProgressFormat: "Processing %@…",
+        trustFailedTitle: "Could not complete",
+        trustFailedBody: "This item could not be processed. Nothing was opened or installed. Make sure the file is still available and try again.",
+        trustLaunchFailedBody: "The quarantine attribute was removed, but the app could not be opened. Open it from Finder."
     )
 
     static let nl = DiskImageInstallerStrings(
@@ -95,7 +123,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "Verplaats de download naar de prullenmand",
         revealAppOption: "Toon de geïnstalleerde app in Finder",
         installedKeptDownloadBodyFormat: "%@ staat klaar in %@. De schijfkopie is verwijderd en de download is behouden.",
-        installingFormat: "%@ installeren…"
+        installingFormat: "%@ installeren…",
+        finderMenuTitle: "Quarantaine verwijderen en openen met Tina…",
+        trustConfirmInstallTitleFormat: "Quarantaine verwijderen en ‘%@’ installeren?",
+        trustConfirmOpenTitleFormat: "Quarantaine verwijderen en ‘%@’ openen?",
+        trustConfirmBodyFormat: "Tina verwijdert het quarantaine-kenmerk van ‘%@’. Daarna controleert of blokkeert macOS deze app niet meer. Ga alleen verder als je de bron vertrouwt.",
+        trustSignatureAccepted: "De codehandtekening is geldig en Gatekeeper accepteert deze.",
+        trustSignatureUnnotarized: "De codehandtekening is geldig, maar Gatekeeper accepteert deze niet, zoals bij lokale of niet-genotariseerde handtekeningen.",
+        trustSignatureInvalid: "Er is geen geldige codehandtekening gevonden. De app werkt mogelijk niet op een Mac met Apple-silicon.",
+        trustReplacementFormat: "De geïnstalleerde ‘%@’ wordt vervangen.",
+        trustInstallButton: "Quarantaine verwijderen en installeren",
+        trustOpenButton: "Quarantaine verwijderen en openen",
+        trustProgressFormat: "Bezig met verwerken van %@…",
+        trustFailedTitle: "Kan niet voltooien",
+        trustFailedBody: "Dit item kon niet worden verwerkt. Er is niets geopend of geïnstalleerd. Controleer of het bestand nog beschikbaar is en probeer het opnieuw.",
+        trustLaunchFailedBody: "Het quarantaine-kenmerk is verwijderd, maar de app kon niet worden geopend. Open de app vanuit Finder."
     )
 
     static let ptBR = DiskImageInstallerStrings(
@@ -118,7 +160,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "Mover o download para o Lixo",
         revealAppOption: "Mostrar o app instalado no Finder",
         installedKeptDownloadBodyFormat: "%@ está pronto na %@. A imagem de disco foi ejetada e o download foi mantido.",
-        installingFormat: "Instalando %@…"
+        installingFormat: "Instalando %@…",
+        finderMenuTitle: "Remover quarentena e abrir com o Tina…",
+        trustConfirmInstallTitleFormat: "Remover quarentena e instalar “%@”?",
+        trustConfirmOpenTitleFormat: "Remover quarentena e abrir “%@”?",
+        trustConfirmBodyFormat: "O Tina removerá o atributo de quarentena de “%@”. Depois disso, o macOS não verificará nem bloqueará mais este app. Continue apenas se confiar na origem.",
+        trustSignatureAccepted: "A assinatura de código é válida e o Gatekeeper a aceita.",
+        trustSignatureUnnotarized: "A assinatura de código é válida, mas o Gatekeeper não a aceita, como em assinaturas locais ou não notarizadas.",
+        trustSignatureInvalid: "Nenhuma assinatura de código válida foi encontrada. O app pode não abrir em Macs com chip Apple.",
+        trustReplacementFormat: "O “%@” instalado será substituído.",
+        trustInstallButton: "Remover quarentena e instalar",
+        trustOpenButton: "Remover quarentena e abrir",
+        trustProgressFormat: "Processando %@…",
+        trustFailedTitle: "Não foi possível concluir",
+        trustFailedBody: "Não foi possível processar este item. Nada foi aberto ou instalado. Verifique se o arquivo ainda está disponível e tente novamente.",
+        trustLaunchFailedBody: "O atributo de quarentena foi removido, mas o app não pôde ser aberto. Abra-o pelo Finder."
     )
 
     static let tr = DiskImageInstallerStrings(
@@ -141,7 +197,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "İndirilen dosyayı Çöp Sepeti’ne taşı",
         revealAppOption: "Yüklenen uygulamayı Finder’da göster",
         installedKeptDownloadBodyFormat: "%@, %@ konumunda hazır. Disk görüntüsü çıkarıldı ve indirilen dosya tutuldu.",
-        installingFormat: "%@ yükleniyor…"
+        installingFormat: "%@ yükleniyor…",
+        finderMenuTitle: "Karantinayı kaldır ve Tina ile aç…",
+        trustConfirmInstallTitleFormat: "Karantinayı kaldırıp “%@” yüklensin mi?",
+        trustConfirmOpenTitleFormat: "Karantinayı kaldırıp “%@” açılsın mı?",
+        trustConfirmBodyFormat: "Tina, “%@” öğesinin karantina özniteliğini kaldıracak. Ardından macOS bu uygulamayı artık denetlemeyecek veya engellemeyecek. Yalnızca kaynağına güveniyorsan devam et.",
+        trustSignatureAccepted: "Kod imzası geçerli ve Gatekeeper tarafından kabul ediliyor.",
+        trustSignatureUnnotarized: "Kod imzası geçerli ancak Gatekeeper tarafından kabul edilmiyor; yerel veya noter onayı olmayan imzalarda olduğu gibi.",
+        trustSignatureInvalid: "Geçerli kod imzası bulunamadı. Uygulama Apple silikonlu bir Mac’te çalışmayabilir.",
+        trustReplacementFormat: "Yüklü olan “%@” değiştirilecek.",
+        trustInstallButton: "Karantinayı kaldır ve yükle",
+        trustOpenButton: "Karantinayı kaldır ve aç",
+        trustProgressFormat: "%@ işleniyor…",
+        trustFailedTitle: "Tamamlanamadı",
+        trustFailedBody: "Bu öğe işlenemedi. Hiçbir şey açılmadı veya yüklenmedi. Dosyanın hâlâ kullanılabilir olduğunu denetleyip yeniden dene.",
+        trustLaunchFailedBody: "Karantina özniteliği kaldırıldı ancak uygulama açılamadı. Uygulamayı Finder’dan aç."
     )
 
     static let ru = DiskImageInstallerStrings(
@@ -164,7 +234,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "Переместить загрузку в Корзину",
         revealAppOption: "Показать установленное приложение в Finder",
         installedKeptDownloadBodyFormat: "%@ готово в %@. Образ диска извлечён, а загрузка сохранена.",
-        installingFormat: "Установка %@…"
+        installingFormat: "Установка %@…",
+        finderMenuTitle: "Снять карантин и открыть через Tina…",
+        trustConfirmInstallTitleFormat: "Снять карантин и установить «%@»?",
+        trustConfirmOpenTitleFormat: "Снять карантин и открыть «%@»?",
+        trustConfirmBodyFormat: "Tina снимет атрибут карантина у «%@». После этого macOS больше не будет проверять или блокировать это приложение. Продолжайте, только если доверяете источнику.",
+        trustSignatureAccepted: "Подпись кода действительна, и Gatekeeper её принимает.",
+        trustSignatureUnnotarized: "Подпись кода действительна, но Gatekeeper её не принимает, как это бывает с локальными подписями или без нотариального заверения.",
+        trustSignatureInvalid: "Действительная подпись кода не найдена. Приложение может не запуститься на Mac с чипом Apple.",
+        trustReplacementFormat: "Установленное приложение «%@» будет заменено.",
+        trustInstallButton: "Снять карантин и установить",
+        trustOpenButton: "Снять карантин и открыть",
+        trustProgressFormat: "Обработка %@…",
+        trustFailedTitle: "Не удалось выполнить",
+        trustFailedBody: "Не удалось обработать этот объект. Ничего не открыто и не установлено. Проверьте, что файл доступен, и повторите попытку.",
+        trustLaunchFailedBody: "Атрибут карантина снят, но приложение не удалось открыть. Откройте его через Finder."
     )
 
     static let es = DiskImageInstallerStrings(
@@ -187,7 +271,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "Mover la descarga a la Papelera",
         revealAppOption: "Mostrar la app instalada en Finder",
         installedKeptDownloadBodyFormat: "%@ está lista en %@. La imagen de disco se expulsó y la descarga se conservó.",
-        installingFormat: "Instalando %@…"
+        installingFormat: "Instalando %@…",
+        finderMenuTitle: "Quitar cuarentena y abrir con Tina…",
+        trustConfirmInstallTitleFormat: "¿Quitar la cuarentena e instalar “%@”?",
+        trustConfirmOpenTitleFormat: "¿Quitar la cuarentena y abrir “%@”?",
+        trustConfirmBodyFormat: "Tina quitará el atributo de cuarentena de “%@”. Después, macOS ya no comprobará ni bloqueará esta app. Continúa solo si confías en su origen.",
+        trustSignatureAccepted: "La firma de código es válida y Gatekeeper la acepta.",
+        trustSignatureUnnotarized: "La firma de código es válida, pero Gatekeeper no la acepta, como ocurre con firmas locales o sin notarizar.",
+        trustSignatureInvalid: "No se encontró una firma de código válida. Es posible que la app no se ejecute en un Mac con chip de Apple.",
+        trustReplacementFormat: "La app “%@” instalada se sustituirá.",
+        trustInstallButton: "Quitar cuarentena e instalar",
+        trustOpenButton: "Quitar cuarentena y abrir",
+        trustProgressFormat: "Procesando %@…",
+        trustFailedTitle: "No se pudo completar",
+        trustFailedBody: "No se pudo procesar este elemento. No se abrió ni instaló nada. Comprueba que el archivo sigue disponible e inténtalo de nuevo.",
+        trustLaunchFailedBody: "Se quitó el atributo de cuarentena, pero no se pudo abrir la app. Ábrela desde Finder."
     )
 
     static let ca = DiskImageInstallerStrings(
@@ -210,7 +308,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "Trasllada la descàrrega a la paperera",
         revealAppOption: "Mostra l’app instal·lada al Finder",
         installedKeptDownloadBodyFormat: "%@ ja és a %@, a punt per fer servir. S’ha expulsat la imatge de disc i s’ha conservat la descàrrega.",
-        installingFormat: "S’està instal·lant %@…"
+        installingFormat: "S’està instal·lant %@…",
+        finderMenuTitle: "Treu la quarantena i obre amb la Tina…",
+        trustConfirmInstallTitleFormat: "Treure la quarantena i instal·lar “%@”?",
+        trustConfirmOpenTitleFormat: "Treure la quarantena i obrir “%@”?",
+        trustConfirmBodyFormat: "La Tina treurà l’atribut de quarantena de “%@”. Després, el macOS ja no comprovarà ni bloquejarà aquesta app. Continua només si confies en la seva procedència.",
+        trustSignatureAccepted: "La signatura de codi és vàlida i Gatekeeper l’accepta.",
+        trustSignatureUnnotarized: "La signatura de codi és vàlida, però Gatekeeper no l’accepta, com passa amb les signatures locals o no notaritzades.",
+        trustSignatureInvalid: "No s’ha trobat cap signatura de codi vàlida. Potser l’app no s’executarà en un Mac amb xip d’Apple.",
+        trustReplacementFormat: "L’app “%@” instal·lada se substituirà.",
+        trustInstallButton: "Treure la quarantena i instal·lar",
+        trustOpenButton: "Treure la quarantena i obrir",
+        trustProgressFormat: "Processant %@…",
+        trustFailedTitle: "No s’ha pogut completar",
+        trustFailedBody: "No s’ha pogut processar aquest element. No s’ha obert ni instal·lat res. Comprova que el fitxer encara estigui disponible i torna-ho a provar.",
+        trustLaunchFailedBody: "S’ha tret l’atribut de quarantena, però no s’ha pogut obrir l’app. Obre-la des del Finder."
     )
 
     static let sk = DiskImageInstallerStrings(
@@ -233,7 +345,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "Presunúť stiahnutý súbor do Koša",
         revealAppOption: "Zobraziť nainštalovanú aplikáciu vo Finderi",
         installedKeptDownloadBodyFormat: "Aplikácia %@ bola nainštalovaná do %@. Obraz disku bol vysunutý a stiahnutý súbor zostal zachovaný.",
-        installingFormat: "Inštaluje sa aplikácia %@…"
+        installingFormat: "Inštaluje sa aplikácia %@…",
+        finderMenuTitle: "Odstrániť karanténu a otvoriť v Tine…",
+        trustConfirmInstallTitleFormat: "Odstrániť karanténu a nainštalovať „%@“?",
+        trustConfirmOpenTitleFormat: "Odstrániť karanténu a otvoriť „%@“?",
+        trustConfirmBodyFormat: "Tina odstráni atribút karantény z „%@“. Potom už macOS túto aplikáciu nebude kontrolovať ani blokovať. Pokračujte, len ak dôverujete jej pôvodu.",
+        trustSignatureAccepted: "Podpis kódu je platný a Gatekeeper ho akceptuje.",
+        trustSignatureUnnotarized: "Podpis kódu je platný, ale Gatekeeper ho neakceptuje, rovnako ako pri lokálnych alebo neoverených podpisoch.",
+        trustSignatureInvalid: "Nenašiel sa platný podpis kódu. Aplikácia nemusí fungovať na Macu s čipom Apple.",
+        trustReplacementFormat: "Nainštalovaná aplikácia „%@“ bude nahradená.",
+        trustInstallButton: "Odstrániť karanténu a nainštalovať",
+        trustOpenButton: "Odstrániť karanténu a otvoriť",
+        trustProgressFormat: "Spracúva sa %@…",
+        trustFailedTitle: "Nepodarilo sa dokončiť",
+        trustFailedBody: "Túto položku nebolo možné spracovať. Nič sa neotvorilo ani nenainštalovalo. Skontrolujte, či je súbor stále dostupný, a skúste to znova.",
+        trustLaunchFailedBody: "Atribút karantény bol odstránený, ale aplikáciu nebolo možné otvoriť. Otvorte ju z Finderu."
     )
 
     static let cs = DiskImageInstallerStrings(
@@ -256,7 +382,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "Přesunout stažený soubor do Koše",
         revealAppOption: "Zobrazit nainstalovanou aplikaci ve Finderu",
         installedKeptDownloadBodyFormat: "Aplikace %@ byla nainstalována do %@. Obraz disku byl vysunut a stažený soubor zůstal zachován.",
-        installingFormat: "Instaluje se aplikace %@…"
+        installingFormat: "Instaluje se aplikace %@…",
+        finderMenuTitle: "Odstranit karanténu a otevřít v Tině…",
+        trustConfirmInstallTitleFormat: "Odstranit karanténu a nainstalovat „%@“?",
+        trustConfirmOpenTitleFormat: "Odstranit karanténu a otevřít „%@“?",
+        trustConfirmBodyFormat: "Tina odstraní atribut karantény z „%@“. Poté už macOS tuto aplikaci nebude kontrolovat ani blokovat. Pokračujte, jen pokud důvěřujete jejímu zdroji.",
+        trustSignatureAccepted: "Podpis kódu je platný a Gatekeeper ho přijímá.",
+        trustSignatureUnnotarized: "Podpis kódu je platný, ale Gatekeeper ho nepřijímá, stejně jako u místních nebo neověřených podpisů.",
+        trustSignatureInvalid: "Nebyl nalezen platný podpis kódu. Aplikace nemusí na Macu s čipem Apple fungovat.",
+        trustReplacementFormat: "Nainstalovaná aplikace „%@“ bude nahrazena.",
+        trustInstallButton: "Odstranit karanténu a nainstalovat",
+        trustOpenButton: "Odstranit karanténu a otevřít",
+        trustProgressFormat: "Zpracovává se %@…",
+        trustFailedTitle: "Nepodařilo se dokončit",
+        trustFailedBody: "Tuto položku nebylo možné zpracovat. Nic se neotevřelo ani nenainstalovalo. Zkontrolujte, zda je soubor stále dostupný, a zkuste to znovu.",
+        trustLaunchFailedBody: "Atribut karantény byl odstraněn, ale aplikaci nebylo možné otevřít. Otevřete ji z Finderu."
     )
 
     static let de = DiskImageInstallerStrings(
@@ -279,7 +419,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "Download in den Papierkorb legen",
         revealAppOption: "Installierte App im Finder anzeigen",
         installedKeptDownloadBodyFormat: "%@ wurde in %@ installiert. Das Disk-Image wurde ausgeworfen und der Download behalten.",
-        installingFormat: "%@ wird installiert…"
+        installingFormat: "%@ wird installiert…",
+        finderMenuTitle: "Quarantäne entfernen und mit Tina öffnen…",
+        trustConfirmInstallTitleFormat: "Quarantäne entfernen und „%@“ installieren?",
+        trustConfirmOpenTitleFormat: "Quarantäne entfernen und „%@“ öffnen?",
+        trustConfirmBodyFormat: "Tina entfernt das Quarantäne-Attribut von „%@“. Danach prüft oder blockiert macOS diese App nicht mehr. Fahre nur fort, wenn du der Herkunft vertraust.",
+        trustSignatureAccepted: "Die Codesignatur ist gültig und wird von Gatekeeper akzeptiert.",
+        trustSignatureUnnotarized: "Die Codesignatur ist gültig, aber Gatekeeper akzeptiert sie nicht, wie bei lokalen oder nicht beglaubigten Signaturen.",
+        trustSignatureInvalid: "Es wurde keine gültige Codesignatur gefunden. Die App läuft möglicherweise nicht auf einem Mac mit Apple-Chip.",
+        trustReplacementFormat: "Die installierte App „%@“ wird ersetzt.",
+        trustInstallButton: "Quarantäne entfernen und installieren",
+        trustOpenButton: "Quarantäne entfernen und öffnen",
+        trustProgressFormat: "%@ wird verarbeitet…",
+        trustFailedTitle: "Konnte nicht abgeschlossen werden",
+        trustFailedBody: "Dieses Element konnte nicht verarbeitet werden. Es wurde nichts geöffnet oder installiert. Prüfe, ob die Datei noch verfügbar ist, und versuche es erneut.",
+        trustLaunchFailedBody: "Das Quarantäne-Attribut wurde entfernt, aber die App konnte nicht geöffnet werden. Öffne sie im Finder."
     )
 
     static let fr = DiskImageInstallerStrings(
@@ -302,7 +456,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "Placer le téléchargement dans la Corbeille",
         revealAppOption: "Afficher l’app installée dans le Finder",
         installedKeptDownloadBodyFormat: "%@ est prête dans %@. L’image disque a été éjectée et le téléchargement conservé.",
-        installingFormat: "Installation de %@…"
+        installingFormat: "Installation de %@…",
+        finderMenuTitle: "Retirer la quarantaine et ouvrir avec Tina…",
+        trustConfirmInstallTitleFormat: "Retirer la quarantaine et installer «\u{00A0}%@\u{00A0}»\u{00A0}?",
+        trustConfirmOpenTitleFormat: "Retirer la quarantaine et ouvrir «\u{00A0}%@\u{00A0}»\u{00A0}?",
+        trustConfirmBodyFormat: "Tina va retirer l’attribut de quarantaine de «\u{00A0}%@\u{00A0}». macOS ne vérifiera ni ne bloquera plus cette app ensuite. Continuez uniquement si vous faites confiance à sa provenance.",
+        trustSignatureAccepted: "La signature du code est valide et Gatekeeper l’accepte.",
+        trustSignatureUnnotarized: "La signature du code est valide, mais Gatekeeper ne l’accepte pas, comme pour les signatures locales ou non notariées.",
+        trustSignatureInvalid: "Aucune signature de code valide n’a été trouvée. L’app risque de ne pas fonctionner sur un Mac à puce Apple.",
+        trustReplacementFormat: "L’app installée «\u{00A0}%@\u{00A0}» sera remplacée.",
+        trustInstallButton: "Retirer la quarantaine et installer",
+        trustOpenButton: "Retirer la quarantaine et ouvrir",
+        trustProgressFormat: "Traitement de %@…",
+        trustFailedTitle: "Opération impossible",
+        trustFailedBody: "Cet élément n’a pas pu être traité. Rien n’a été ouvert ni installé. Vérifiez que le fichier est toujours disponible, puis réessayez.",
+        trustLaunchFailedBody: "L’attribut de quarantaine a été retiré, mais l’app n’a pas pu être ouverte. Ouvrez-la depuis le Finder."
     )
 
     static let it = DiskImageInstallerStrings(
@@ -325,7 +493,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "Sposta il download nel Cestino",
         revealAppOption: "Mostra l’app installata nel Finder",
         installedKeptDownloadBodyFormat: "%@ è pronta nella %@. L’immagine disco è stata espulsa e il download conservato.",
-        installingFormat: "Installazione di %@…"
+        installingFormat: "Installazione di %@…",
+        finderMenuTitle: "Rimuovi quarantena e apri con Tina…",
+        trustConfirmInstallTitleFormat: "Rimuovere la quarantena e installare “%@”?",
+        trustConfirmOpenTitleFormat: "Rimuovere la quarantena e aprire “%@”?",
+        trustConfirmBodyFormat: "Tina rimuoverà l’attributo di quarantena da “%@”. Dopo, macOS non controllerà né bloccherà più questa app. Continua solo se ti fidi della sua origine.",
+        trustSignatureAccepted: "La firma del codice è valida e Gatekeeper la accetta.",
+        trustSignatureUnnotarized: "La firma del codice è valida, ma Gatekeeper non la accetta, come per le firme locali o non notarizzate.",
+        trustSignatureInvalid: "Non è stata trovata una firma del codice valida. L’app potrebbe non funzionare su un Mac con chip Apple.",
+        trustReplacementFormat: "L’app installata “%@” verrà sostituita.",
+        trustInstallButton: "Rimuovi quarantena e installa",
+        trustOpenButton: "Rimuovi quarantena e apri",
+        trustProgressFormat: "Elaborazione di %@…",
+        trustFailedTitle: "Impossibile completare",
+        trustFailedBody: "Non è stato possibile elaborare questo elemento. Non è stato aperto né installato nulla. Verifica che il file sia ancora disponibile e riprova.",
+        trustLaunchFailedBody: "L’attributo di quarantena è stato rimosso, ma non è stato possibile aprire l’app. Aprila dal Finder."
     )
 
     static let ja = DiskImageInstallerStrings(
@@ -348,7 +530,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "ダウンロードをゴミ箱に移動",
         revealAppOption: "インストールしたアプリをFinderで表示",
         installedKeptDownloadBodyFormat: "%@を%@にインストールしました。ディスクイメージを取り出し、ダウンロードは残しています。",
-        installingFormat: "%@をインストール中…"
+        installingFormat: "%@をインストール中…",
+        finderMenuTitle: "Tinaで隔離属性を解除して開く…",
+        trustConfirmInstallTitleFormat: "“%@”の隔離属性を解除してインストールしますか？",
+        trustConfirmOpenTitleFormat: "“%@”の隔離属性を解除して開きますか？",
+        trustConfirmBodyFormat: "Tinaは“%@”の隔離属性を解除します。以降、macOSはこのAppを確認もブロックもしません。入手元を信頼できる場合のみ続けてください。",
+        trustSignatureAccepted: "コード署名は有効で、Gatekeeperに受け入れられています。",
+        trustSignatureUnnotarized: "コード署名は有効ですが、ローカル署名や公証されていない署名のようにGatekeeperには受け入れられていません。",
+        trustSignatureInvalid: "有効なコード署名が見つかりません。AppleシリコンのMacではAppが動作しない可能性があります。",
+        trustReplacementFormat: "インストール済みの“%@”は置き換えられます。",
+        trustInstallButton: "隔離属性を解除してインストール",
+        trustOpenButton: "隔離属性を解除して開く",
+        trustProgressFormat: "%@を処理中…",
+        trustFailedTitle: "完了できませんでした",
+        trustFailedBody: "この項目を処理できませんでした。何も開いたりインストールしたりしていません。ファイルがまだ利用可能か確認して、もう一度お試しください。",
+        trustLaunchFailedBody: "隔離属性は解除されましたが、Appを開けませんでした。Finderから開いてください。"
     )
 
     static let ko = DiskImageInstallerStrings(
@@ -371,7 +567,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "다운로드를 휴지통으로 이동",
         revealAppOption: "설치한 앱을 Finder에서 표시",
         installedKeptDownloadBodyFormat: "%@이(가) %@에 준비되었습니다. 디스크 이미지를 추출했고 다운로드는 그대로 두었습니다.",
-        installingFormat: "%@ 설치 중…"
+        installingFormat: "%@ 설치 중…",
+        finderMenuTitle: "격리 속성 제거 후 Tina로 열기…",
+        trustConfirmInstallTitleFormat: "“%@”의 격리 속성을 제거하고 설치할까요?",
+        trustConfirmOpenTitleFormat: "“%@”의 격리 속성을 제거하고 열까요?",
+        trustConfirmBodyFormat: "Tina가 “%@”의 격리 속성을 제거합니다. 이후 macOS는 이 앱을 더 이상 확인하거나 차단하지 않습니다. 출처를 신뢰하는 경우에만 계속하세요.",
+        trustSignatureAccepted: "코드 서명이 유효하며 Gatekeeper가 이를 허용합니다.",
+        trustSignatureUnnotarized: "코드 서명은 유효하지만 로컬 서명이나 공증되지 않은 서명처럼 Gatekeeper가 허용하지 않습니다.",
+        trustSignatureInvalid: "유효한 코드 서명을 찾을 수 없습니다. Apple 실리콘 Mac에서 앱이 실행되지 않을 수 있습니다.",
+        trustReplacementFormat: "설치된 앱 “%@”이 교체됩니다.",
+        trustInstallButton: "격리 속성 제거 및 설치",
+        trustOpenButton: "격리 속성 제거 및 열기",
+        trustProgressFormat: "%@ 처리 중…",
+        trustFailedTitle: "완료할 수 없음",
+        trustFailedBody: "이 항목을 처리할 수 없습니다. 아무것도 열거나 설치하지 않았습니다. 파일을 계속 사용할 수 있는지 확인한 후 다시 시도하세요.",
+        trustLaunchFailedBody: "격리 속성은 제거했지만 앱을 열 수 없습니다. Finder에서 직접 여세요."
     )
 
     static let zhHans = DiskImageInstallerStrings(
@@ -394,7 +604,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "将下载文件移到废纸篓",
         revealAppOption: "在访达中显示已安装的 App",
         installedKeptDownloadBodyFormat: "%@ 已在%@中就绪。磁盘映像已推出，下载文件已保留。",
-        installingFormat: "正在安装 %@…"
+        installingFormat: "正在安装 %@…",
+        finderMenuTitle: "用 Tina 移除隔离并打开…",
+        trustConfirmInstallTitleFormat: "移除隔离并安装“%@”？",
+        trustConfirmOpenTitleFormat: "移除隔离并打开“%@”？",
+        trustConfirmBodyFormat: "Tina 将移除“%@”的隔离属性。此后 macOS 不会再检查或阻止此 App。仅当你信任它的来源时才继续。",
+        trustSignatureAccepted: "代码签名有效，并已通过 Gatekeeper 检查。",
+        trustSignatureUnnotarized: "代码签名有效，但未通过 Gatekeeper 检查（常见于本地签名或未公证的 App）。",
+        trustSignatureInvalid: "未找到有效的代码签名，此 App 可能在 Apple 芯片的 Mac 上无法运行。",
+        trustReplacementFormat: "已安装的“%@”将被替换。",
+        trustInstallButton: "移除隔离并安装",
+        trustOpenButton: "移除隔离并打开",
+        trustProgressFormat: "正在处理 %@…",
+        trustFailedTitle: "无法完成",
+        trustFailedBody: "无法处理此项目。没有打开或安装任何内容。请确认文件仍然可用后重试。",
+        trustLaunchFailedBody: "隔离属性已移除，但无法打开此 App。请在访达中手动打开。"
     )
 
     static let zhTW = DiskImageInstallerStrings(
@@ -417,7 +641,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "將下載檔案移到垃圾桶",
         revealAppOption: "在 Finder 中顯示已安裝的 App",
         installedKeptDownloadBodyFormat: "%@ 已可在%@中使用。磁碟映像檔已退出，下載檔案已保留。",
-        installingFormat: "正在安裝 %@…"
+        installingFormat: "正在安裝 %@…",
+        finderMenuTitle: "用 Tina 移除隔離並開啟…",
+        trustConfirmInstallTitleFormat: "移除隔離並安裝「%@」？",
+        trustConfirmOpenTitleFormat: "移除隔離並開啟「%@」？",
+        trustConfirmBodyFormat: "Tina 將移除「%@」的隔離屬性。此後 macOS 不會再檢查或阻擋此 App。僅在你信任其來源時才繼續。",
+        trustSignatureAccepted: "程式碼簽署有效，並已通過 Gatekeeper 檢查。",
+        trustSignatureUnnotarized: "程式碼簽署有效，但未通過 Gatekeeper 檢查（常見於本機簽署或未公證的 App）。",
+        trustSignatureInvalid: "找不到有效的程式碼簽署，此 App 可能在 Apple 晶片的 Mac 上無法執行。",
+        trustReplacementFormat: "已安裝的「%@」將被取代。",
+        trustInstallButton: "移除隔離並安裝",
+        trustOpenButton: "移除隔離並開啟",
+        trustProgressFormat: "正在處理 %@…",
+        trustFailedTitle: "無法完成",
+        trustFailedBody: "無法處理此項目。沒有開啟或安裝任何內容。請確認檔案仍可使用後再試一次。",
+        trustLaunchFailedBody: "隔離屬性已移除，但無法開啟此 App。請在 Finder 中手動開啟。"
     )
 
     static let zhHK = DiskImageInstallerStrings(
@@ -440,7 +678,21 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "將下載檔案移到垃圾桶",
         revealAppOption: "在 Finder 中顯示已安裝的 App",
         installedKeptDownloadBodyFormat: "%@ 已可在%@中使用。磁碟映像檔已退出，下載檔案已保留。",
-        installingFormat: "正在安裝 %@…"
+        installingFormat: "正在安裝 %@…",
+        finderMenuTitle: "用 Tina 移除隔離並開啟…",
+        trustConfirmInstallTitleFormat: "移除隔離並安裝「%@」？",
+        trustConfirmOpenTitleFormat: "移除隔離並開啟「%@」？",
+        trustConfirmBodyFormat: "Tina 會移除「%@」的隔離屬性。之後 macOS 不會再檢查或阻擋此 App。只在你信任其來源時才繼續。",
+        trustSignatureAccepted: "程式碼簽署有效，並已通過 Gatekeeper 檢查。",
+        trustSignatureUnnotarized: "程式碼簽署有效，但未通過 Gatekeeper 檢查（常見於本機簽署或未公證的 App）。",
+        trustSignatureInvalid: "找不到有效的程式碼簽署，此 App 可能在 Apple 晶片的 Mac 上無法執行。",
+        trustReplacementFormat: "已安裝的「%@」將會被取代。",
+        trustInstallButton: "移除隔離並安裝",
+        trustOpenButton: "移除隔離並開啟",
+        trustProgressFormat: "正在處理 %@…",
+        trustFailedTitle: "無法完成",
+        trustFailedBody: "無法處理此項目。沒有開啟或安裝任何內容。請確認檔案仍可使用後再試一次。",
+        trustLaunchFailedBody: "隔離屬性已移除，但無法開啟此 App。請在 Finder 中手動開啟。"
     )
     static let uk = DiskImageInstallerStrings(
         title: "Інсталятор образів диска",
@@ -462,6 +714,20 @@ extension DiskImageInstallerStrings {
         trashDownloadOption: "Перемістити завантаження в Смітник",
         revealAppOption: "Показати встановлену програму у Finder",
         installedKeptDownloadBodyFormat: "%@ встановлено в %@. Образ диска вийнято, а завантаження збережено.",
-        installingFormat: "Встановлення %@…"
+        installingFormat: "Встановлення %@…",
+        finderMenuTitle: "Зняти карантин і відкрити в Tina…",
+        trustConfirmInstallTitleFormat: "Зняти карантин і встановити «%@»?",
+        trustConfirmOpenTitleFormat: "Зняти карантин і відкрити «%@»?",
+        trustConfirmBodyFormat: "Tina зніме атрибут карантину з «%@». Після цього macOS більше не перевірятиме й не блокуватиме цю програму. Продовжуйте, лише якщо довіряєте джерелу.",
+        trustSignatureAccepted: "Підпис коду дійсний, і Gatekeeper його приймає.",
+        trustSignatureUnnotarized: "Підпис коду дійсний, але Gatekeeper його не приймає, як із локальними або непідтвердженими підписами.",
+        trustSignatureInvalid: "Дійсного підпису коду не знайдено. Програма може не запуститися на Mac із чипом Apple.",
+        trustReplacementFormat: "Встановлену програму «%@» буде замінено.",
+        trustInstallButton: "Зняти карантин і встановити",
+        trustOpenButton: "Зняти карантин і відкрити",
+        trustProgressFormat: "Обробка %@…",
+        trustFailedTitle: "Не вдалося завершити",
+        trustFailedBody: "Не вдалося обробити цей об’єкт. Нічого не відкрито й не встановлено. Перевірте, чи файл ще доступний, і спробуйте ще раз.",
+        trustLaunchFailedBody: "Атрибут карантину знято, але програму не вдалося відкрити. Відкрийте її у Finder."
     )
 }

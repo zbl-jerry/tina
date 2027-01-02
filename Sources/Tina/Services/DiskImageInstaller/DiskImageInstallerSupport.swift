@@ -125,3 +125,77 @@ enum DiskImageInstallerSupport {
         }.path
     }
 }
+
+enum DiskImageTrustTargetKind: Equatable {
+    case diskImage
+    case appBundle
+}
+
+enum DiskImageTrustSignature: Equatable {
+    case accepted
+    case validUnaccepted
+    case invalid
+
+    /// `codesign` proves the bundle was not altered; `spctl` answers whether
+    /// Gatekeeper would let it run. A self-signed or unnotarized app verifies
+    /// but is still refused, which the confirmation explains before asking.
+    static func classify(codesignStatus: Int32, spctlStatus: Int32) -> Self {
+        guard codesignStatus == 0 else { return .invalid }
+        return spctlStatus == 0 ? .accepted : .validUnaccepted
+    }
+}
+
+extension DiskImageInstallerSupport {
+    static func trustTargetKind(pathExtension: String, isDirectory: Bool, isPackage: Bool) -> DiskImageTrustTargetKind? {
+        switch pathExtension.lowercased() {
+        case "dmg": return isDirectory ? nil : .diskImage
+        case "app": return isDirectory && isPackage ? .appBundle : nil
+        default: return nil
+        }
+    }
+}
+
+/// Removes only the download quarantine marker `com.apple.quarantine`, the
+/// same attribute `xattr -d` targets. Other extended attributes are untouched.
+enum QuarantineAttribute {
+    static let name = "com.apple.quarantine"
+
+    static func isPresent(at url: URL) -> Bool {
+        url.path.withCString { getxattr($0, name, nil, 0, 0, XATTR_NOFOLLOW) } >= 0
+    }
+
+    /// Removes the marker from one path without following a symbolic link.
+    /// A path that never had it already counts as done.
+    static func removeSingle(from url: URL) -> Bool {
+        if url.path.withCString({ removexattr($0, name, XATTR_NOFOLLOW) }) == 0 { return true }
+        return errno == ENOATTR
+    }
+
+    /// Strips the marker from an app bundle or file tree without following
+    /// symbolic links, matching `xattr -dr` on the quarantine attribute only.
+    static func removeRecursively(from root: URL, fileManager: FileManager = .default) -> Bool {
+        guard removeSingle(from: root) else { return false }
+        guard let values = try? root.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              values.isDirectory == true, values.isSymbolicLink != true else { return true }
+        return removeFromChildren(of: root, fileManager: fileManager)
+    }
+
+    private static func removeFromChildren(of directory: URL, fileManager: FileManager) -> Bool {
+        guard let children = try? fileManager.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey], options: []
+        ) else { return false }
+        var allRemoved = true
+        for child in children {
+            if !removeSingle(from: child) { allRemoved = false }
+            guard let values = try? child.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]) else {
+                allRemoved = false
+                continue
+            }
+            if values.isSymbolicLink == true { continue }
+            if values.isDirectory == true, !removeFromChildren(of: child, fileManager: fileManager) {
+                allRemoved = false
+            }
+        }
+        return allRemoved
+    }
+}

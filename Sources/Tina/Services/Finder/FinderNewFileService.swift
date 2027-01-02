@@ -30,11 +30,12 @@ enum FinderNewFileService {
     }
 
     static func syncWithPreferences() {
-        publish(enabled: enabled, includeLocalSend: !tearingDown)
+        publish(enabled: enabled, includeLocalSend: !tearingDown,
+                includeQuarantine: !tearingDown && AppFeature.diskImageInstaller.isAvailable)
     }
 
     static func suspend() {
-        publish(enabled: false, includeLocalSend: false)
+        publish(enabled: false, includeLocalSend: false, includeQuarantine: false)
     }
 
     static func beginSystemTeardown() {
@@ -117,13 +118,14 @@ enum FinderNewFileService {
         return ignored
     }
 
-    private static func publish(enabled: Bool, includeLocalSend: Bool) {
+    private static func publish(enabled: Bool, includeLocalSend: Bool, includeQuarantine: Bool) {
         if !enabled { cancelDestinationPanel() }
         let language = L10n.shared.language
         let strings = FeatureStrings.finderNewFile(language)
         let snapshot = FinderNewFileSnapshot(enabled: enabled, language: language.rawValue,
             entries: enabled ? items.filter(\.isEnabled).map { $0.menuItem(strings) } : [],
-            localSendTitle: includeLocalSend && LocalSendEntry.isEnabled ? LocalSendStrings.text(.sendViaLocalSend, language: language) : nil)
+            localSendTitle: includeLocalSend && LocalSendEntry.isEnabled ? LocalSendStrings.text(.sendViaLocalSend, language: language) : nil,
+            quarantineTitle: includeQuarantine ? FeatureStrings.diskImageInstaller(language).finderMenuTitle : nil)
         do { try FinderNewFileExchange.publish(snapshot) }
         catch { AppLog.error(.finder, "Finder menu preferences could not be shared: \(AppLog.errorSummary(error))") }
     }
@@ -140,7 +142,9 @@ enum FinderNewFileService {
         guard !quitting, !tearingDown else { return }
         let send = urls.count == 1 && LocalSendEntry.isEnabled ? FinderLocalSendRequest.decode(urls[0]) : nil
         let requests = enabled ? urls.compactMap { FinderNewFileRequest.decode($0) } : []
-        guard send != nil || !requests.isEmpty else { return }
+        let quarantine = urls.count == 1 && AppFeature.diskImageInstaller.isAvailable
+            ? FinderQuarantineRequest.decode(urls[0]) : nil
+        guard send != nil || !requests.isEmpty || quarantine != nil else { return }
         guard FinderNewFileSender.isEmbeddedExtension() else {
             AppLog.error(.finder, "Finder rejected unauthenticated Apple event")
             return
@@ -148,6 +152,10 @@ enum FinderNewFileService {
         // Register authenticated requests before a subsequent quit can close
         // admission. Only the small preflight runs in the Apple event callback.
         for request in requests { handle(request) }
+        if let quarantine, extensionEnabled, DiskImageInstallerService.shared.isObservingMounts,
+           replayGuard.accept(quarantine) {
+            DiskImageInstallerService.shared.handleFinderRequest(quarantine)
+        }
         guard let send, extensionEnabled, let ticket = io.ticket, replayGuard.accept(send) else { return }
         io.enqueue({
             io.isCurrent(ticket) ? send.localSources() : nil

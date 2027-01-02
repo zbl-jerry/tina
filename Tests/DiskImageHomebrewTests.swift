@@ -46,6 +46,7 @@ enum DiskImageHomebrewTests {
         var mountObserver: Bool? = true
         var processingMounts = Set<String>()
         var pending: [Candidate] = []
+        var ignoredMountPaths = Set<String>()
         var prompts = 0
         func presentNextCandidate() { prompts += 1 }
     }

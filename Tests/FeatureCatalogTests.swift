@@ -955,6 +955,77 @@ enum FeatureCatalogTests {
                          "\(language.rawValue) installer kept-by-choice format")
             expectFormat(strings.installingFormat, ["@"],
                          "\(language.rawValue) installer progress format")
+            expectFormat(strings.trustConfirmInstallTitleFormat, ["@"],
+                         "\(language.rawValue) trust install title format")
+            expectFormat(strings.trustConfirmOpenTitleFormat, ["@"],
+                         "\(language.rawValue) trust open title format")
+            expectFormat(strings.trustConfirmBodyFormat, ["@"],
+                         "\(language.rawValue) trust confirmation body format")
+            expectFormat(strings.trustReplacementFormat, ["@"],
+                         "\(language.rawValue) trust replacement format")
+            expectFormat(strings.trustProgressFormat, ["@"],
+                         "\(language.rawValue) trust progress format")
+            let trustStrings = [strings.finderMenuTitle, strings.trustSignatureAccepted,
+                                strings.trustSignatureUnnotarized, strings.trustSignatureInvalid,
+                                strings.trustInstallButton, strings.trustOpenButton,
+                                strings.trustFailedTitle, strings.trustFailedBody,
+                                strings.trustLaunchFailedBody]
+            suite.expect(trustStrings.allSatisfy { !$0.isEmpty }
+                         && strings.finderMenuTitle.contains("…"),
+                         "\(language.rawValue) trust action copy is complete and progress uses an ellipsis")
+        }
+
+        suite.expect(DiskImageInstallerSupport.trustTargetKind(pathExtension: "DMG", isDirectory: false, isPackage: false) == .diskImage
+                && DiskImageInstallerSupport.trustTargetKind(pathExtension: "app", isDirectory: true, isPackage: true) == .appBundle
+                && DiskImageInstallerSupport.trustTargetKind(pathExtension: "dmg", isDirectory: true, isPackage: false) == nil
+                && DiskImageInstallerSupport.trustTargetKind(pathExtension: "app", isDirectory: false, isPackage: false) == nil
+                && DiskImageInstallerSupport.trustTargetKind(pathExtension: "txt", isDirectory: false, isPackage: false) == nil,
+               "only a dmg file or app bundle qualifies for the quarantine action")
+        suite.expect(DiskImageTrustSignature.classify(codesignStatus: 0, spctlStatus: 0) == .accepted
+                && DiskImageTrustSignature.classify(codesignStatus: 0, spctlStatus: 3) == .validUnaccepted
+                && DiskImageTrustSignature.classify(codesignStatus: 1, spctlStatus: 0) == .invalid,
+               "signature assessment separates accepted, valid but refused and invalid")
+
+        let quarantineRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("tina-quarantine-probe-\(UUID().uuidString)", isDirectory: true)
+        do {
+            defer { try? FileManager.default.removeItem(at: quarantineRoot) }
+            let app = quarantineRoot.appendingPathComponent("Probe.app", isDirectory: true)
+            let nested = app.appendingPathComponent("Contents/Resources", isDirectory: true)
+            let outside = quarantineRoot.appendingPathComponent("outside.bin", isDirectory: false)
+            try FileManager.default.createDirectory(at: nested, withIntermediateDirectories: true)
+            let leaf = nested.appendingPathComponent("data.bin")
+            try Data("x".utf8).write(to: leaf)
+            try Data("y".utf8).write(to: outside)
+            let value = Data("0081;00000000;Safari;".utf8)
+            func set(_ name: String, on file: URL) -> Bool {
+                file.path.withCString { path in
+                    name.withCString { attr in
+                        value.withUnsafeBytes { setxattr(path, attr, $0.baseAddress, value.count, 0, XATTR_NOFOLLOW) }
+                    }
+                } == 0
+            }
+            func has(_ name: String, _ file: URL) -> Bool {
+                file.path.withCString { getxattr($0, name, nil, 0, 0, XATTR_NOFOLLOW) } >= 0
+            }
+            let link = app.appendingPathComponent("link")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: outside)
+            let marked = [app, leaf, outside]
+            suite.expect(marked.allSatisfy { set(QuarantineAttribute.name, on: $0) }
+                    && set("com.tina.keep", on: leaf)
+                    && QuarantineAttribute.isPresent(at: app) && QuarantineAttribute.isPresent(at: leaf),
+                   "the quarantine fixture writes the attribute")
+            suite.expect(QuarantineAttribute.removeRecursively(from: app),
+                   "recursive quarantine removal succeeds on an app tree")
+            suite.expect(!QuarantineAttribute.isPresent(at: app) && !QuarantineAttribute.isPresent(at: leaf)
+                    && !has(QuarantineAttribute.name, link)
+                    && QuarantineAttribute.isPresent(at: outside)
+                    && has("com.tina.keep", leaf),
+                   "recursive removal clears the bundle, keeps other attributes and never follows symlinks")
+            suite.expect(QuarantineAttribute.removeSingle(from: app),
+                   "a path without the quarantine attribute already counts as done")
+        } catch {
+            suite.expect(false, "quarantine removal fixture failed: \(error)")
         }
 
         let installerInfo: [String: Any] = [
